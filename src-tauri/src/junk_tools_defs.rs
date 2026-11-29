@@ -2,7 +2,11 @@
 //! Everything here is re-downloaded or re-generated on demand; none of it is user data.
 
 #[cfg(windows)]
+use crate::junk_defs::caches;
+#[cfg(windows)]
 use crate::junk_defs::needs_closed;
+#[cfg(any(windows, target_os = "macos"))]
+use crate::junk_defs::opt_in;
 use crate::junk_defs::{def, whole, Base, JunkDef};
 #[allow(unused_imports)]
 use crate::junk_groups::*;
@@ -61,12 +65,15 @@ pub fn definitions() -> Vec<JunkDef> {
 #[cfg(any(windows, target_os = "macos"))]
 fn home_cache() -> Vec<JunkDef> {
     vec![
-        def(
-            "ml-models",
-            "Modelos de IA baixados (Hugging Face, PyTorch)",
-            IA,
-            Base::Home,
-            vec![whole(".cache/huggingface/hub"), whole(".cache/torch")],
+        opt_in(
+            def(
+                "ml-models",
+                "Modelos de IA baixados (Hugging Face, PyTorch)",
+                IA,
+                Base::Home,
+                vec![whole(".cache/huggingface/hub"), whole(".cache/torch")],
+            ),
+            "São pesos baixados de repositórios públicos. Voltam a ser baixados quando você usar, o que pode consumir horas e muitos gigabytes.",
         ),
         def(
             "browser-binaries",
@@ -179,6 +186,20 @@ fn windows() -> Vec<JunkDef> {
             DESENVOLVIMENTO,
             Base::Local,
             vec![whole("ruff/cache")],
+        ),
+        caches(
+            "vite-dev-profile",
+            "Vite/Electron (cache de perfil temporário)",
+            SISTEMA,
+            Base::Roaming,
+            &[
+                "temp_vite/Cache",
+                "temp_vite/Code Cache",
+                "temp_vite/GPUCache",
+                "temp_vite/DawnCache",
+                "temp_vite/blob_storage",
+                "temp_vite/Shared Dictionary/cache",
+            ],
         ),
         def(
             "thumbs",

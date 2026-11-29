@@ -38,6 +38,8 @@ pub enum Base {
     PythonProjects,
     /// Project roots found by a manifest file, on every mounted volume.
     Marked(crate::junk_projects::Marker),
+    /// Model stores (Ollama, Hugging Face, plain GGUF/safetensors folders) found on every volume.
+    ModelStores,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -763,7 +765,14 @@ mod tests {
         assert!(defs
             .iter()
             .filter(|d| d.caution.is_none())
-            .all(|d| !d.id.contains("ollama") && !d.id.contains("lmstudio-models")));
+            .all(|d| !matches!(
+                d.id,
+                "ollama-models"
+                    | "lmstudio-models"
+                    | "lmstudio-legacy"
+                    | "gpt4all-models"
+                    | "model-stores"
+            )));
     }
 
     #[test]
