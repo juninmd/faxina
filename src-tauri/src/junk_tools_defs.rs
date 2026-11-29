@@ -3,14 +3,16 @@
 
 #[cfg(windows)]
 use crate::junk_defs::needs_closed;
-use crate::junk_defs::{def, whole, Base, JunkDef, DEV};
+use crate::junk_defs::{def, whole, Base, JunkDef};
+#[allow(unused_imports)]
+use crate::junk_groups::*;
 
 pub fn definitions() -> Vec<JunkDef> {
     let v = vec![
         def(
             "cargo-src",
             "Cargo (fontes extraídos e repositórios git)",
-            DEV,
+            DESENVOLVIMENTO,
             Base::Home,
             vec![
                 whole(".cargo/registry/src"),
@@ -21,21 +23,21 @@ pub fn definitions() -> Vec<JunkDef> {
         def(
             "ivy",
             "Ivy (cache de dependências JVM)",
-            DEV,
+            DESENVOLVIMENTO,
             Base::Home,
             vec![whole(".ivy2/cache")],
         ),
         def(
             "node-gyp-home",
             "node-gyp (headers do Node)",
-            DEV,
+            DESENVOLVIMENTO,
             Base::Home,
             vec![whole(".node-gyp")],
         ),
         def(
             "pub-home",
             "Dart/Flutter (cache de pacotes)",
-            DEV,
+            DESENVOLVIMENTO,
             Base::Home,
             vec![
                 whole(".pub-cache/hosted"),
@@ -62,21 +64,21 @@ fn home_cache() -> Vec<JunkDef> {
         def(
             "ml-models",
             "Modelos de IA baixados (Hugging Face, PyTorch)",
-            DEV,
+            IA,
             Base::Home,
             vec![whole(".cache/huggingface/hub"), whole(".cache/torch")],
         ),
         def(
             "browser-binaries",
             "Navegadores de teste (Puppeteer, Prisma)",
-            DEV,
+            DESENVOLVIMENTO,
             Base::Home,
             vec![whole(".cache/puppeteer"), whole(".cache/prisma")],
         ),
         def(
             "pre-commit",
             "pre-commit (ambientes dos hooks)",
-            DEV,
+            DESENVOLVIMENTO,
             Base::Home,
             vec![whole(".cache/pre-commit")],
         ),
@@ -85,12 +87,13 @@ fn home_cache() -> Vec<JunkDef> {
 
 #[cfg(windows)]
 fn windows() -> Vec<JunkDef> {
-    use crate::junk_defs::{matching, APPS, SYS};
+    use crate::junk_defs::matching;
+    use crate::junk_groups::{COMUNICACAO, DESENVOLVIMENTO, JOGOS, MIDIA, SISTEMA};
     vec![
         def(
             "python-tools",
             "Python (uv, Poetry, Pipenv)",
-            DEV,
+            DESENVOLVIMENTO,
             Base::Local,
             vec![
                 whole("uv/cache"),
@@ -103,7 +106,7 @@ fn windows() -> Vec<JunkDef> {
         def(
             "node-binaries",
             "Binários baixados (Cypress, Electron, Playwright)",
-            DEV,
+            DESENVOLVIMENTO,
             Base::Local,
             vec![
                 whole("Cypress/Cache"),
@@ -116,21 +119,21 @@ fn windows() -> Vec<JunkDef> {
         def(
             "yarn-berry",
             "Yarn Berry (cache global)",
-            DEV,
+            DESENVOLVIMENTO,
             Base::Local,
             vec![whole("Yarn/Berry/cache")],
         ),
         def(
             "jvm-tools",
             "Coursier (cache de dependências JVM)",
-            DEV,
+            DESENVOLVIMENTO,
             Base::Local,
             vec![whole("Coursier/Cache")],
         ),
         def(
             "composer",
             "Composer (PHP)",
-            DEV,
+            DESENVOLVIMENTO,
             Base::Local,
             vec![
                 whole("Composer/files"),
@@ -141,7 +144,7 @@ fn windows() -> Vec<JunkDef> {
         def(
             "pub-local",
             "Dart/Flutter (cache de pacotes)",
-            DEV,
+            DESENVOLVIMENTO,
             Base::Local,
             vec![
                 whole("Pub/Cache/hosted"),
@@ -152,14 +155,14 @@ fn windows() -> Vec<JunkDef> {
         def(
             "sccache",
             "sccache (cache de compilação)",
-            DEV,
+            DESENVOLVIMENTO,
             Base::Local,
             vec![whole("Mozilla/sccache/cache")],
         ),
         def(
             "jetbrains",
             "JetBrains (índices, caches e logs)",
-            DEV,
+            EDITORES,
             Base::Local,
             vec![
                 whole("JetBrains/*/caches"),
@@ -167,12 +170,20 @@ fn windows() -> Vec<JunkDef> {
                 whole("JetBrains/*/tmp"),
                 whole("Google/AndroidStudio*/caches"),
                 whole("Google/AndroidStudio*/log"),
+                whole("Google/AndroidStudio*/tmp"),
             ],
+        ),
+        def(
+            "ruff-cache",
+            "Ruff (cache do linter)",
+            DESENVOLVIMENTO,
+            Base::Local,
+            vec![whole("ruff/cache")],
         ),
         def(
             "thumbs",
             "Miniaturas e ícones do Explorer",
-            SYS,
+            SISTEMA,
             Base::Local,
             vec![matching(
                 "Microsoft/Windows/Explorer",
@@ -184,7 +195,7 @@ fn windows() -> Vec<JunkDef> {
             def(
                 "steam-web",
                 "Steam (cache da loja e da comunidade)",
-                APPS,
+                JOGOS,
                 Base::Local,
                 vec![
                     whole("Steam/htmlcache/Default/Cache"),
@@ -206,7 +217,7 @@ fn windows() -> Vec<JunkDef> {
         def(
             "cursor",
             "Cursor (cache e logs)",
-            APPS,
+            EDITORES,
             Base::Roaming,
             vec![
                 whole("Cursor/Cache"),
@@ -219,7 +230,7 @@ fn windows() -> Vec<JunkDef> {
         def(
             "teams",
             "Microsoft Teams (cache clássico)",
-            APPS,
+            COMUNICACAO,
             Base::Roaming,
             vec![
                 whole("Microsoft/Teams/Cache"),
@@ -232,7 +243,7 @@ fn windows() -> Vec<JunkDef> {
         def(
             "adobe-media",
             "Adobe (cache de mídia e picos de áudio)",
-            APPS,
+            MIDIA,
             Base::Roaming,
             vec![
                 whole("Adobe/Common/Media Cache Files"),

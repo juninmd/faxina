@@ -2,21 +2,23 @@
 //! Model stores the user pulled on purpose (Ollama, LM Studio) and chat transcripts are NOT listed.
 
 #[allow(unused_imports)]
-use crate::junk_defs::{caches, def, matching, opt_in, whole, Base, JunkDef, DEV};
+use crate::junk_defs::{caches, def, matching, opt_in, whole, Base, JunkDef};
+#[allow(unused_imports)]
+use crate::junk_groups::*;
 
 pub fn definitions() -> Vec<JunkDef> {
     let mut v = vec![
         caches(
             "npx-cache",
             "npx e servidores MCP (pacotes baixados)",
-            DEV,
+            DESENVOLVIMENTO,
             Base::Home,
             &[".npm/_npx", ".npm/_logs"],
         ),
         caches(
             "ai-weights",
             "Pesos de IA baixados (OCR, remoção de fundo, rostos, Keras)",
-            DEV,
+            IA,
             Base::Home,
             &[
                 ".u2net",
@@ -31,21 +33,21 @@ pub fn definitions() -> Vec<JunkDef> {
         caches(
             "gpu-jit",
             "Kernels de GPU compilados (Triton, CUDA, TorchInductor)",
-            DEV,
+            IA,
             Base::Home,
             &[".triton/cache", ".nv/ComputeCache"],
         ),
         caches(
             "ai-temp",
             "Compilações temporárias de IA (TorchInductor, TF Hub)",
-            DEV,
+            IA,
             Base::Temp,
             &["torchinductor_*", "tfhub_modules"],
         ),
         caches(
             "ai-agents",
             "Agentes de IA (Claude Code, Codex, Gemini, opencode, Ollama: snapshots e logs)",
-            DEV,
+            IA,
             Base::Home,
             &[
                 ".claude/shell-snapshots",
@@ -59,7 +61,7 @@ pub fn definitions() -> Vec<JunkDef> {
         caches(
             "conda-pkgs",
             "Conda/Mamba (pacotes baixados)",
-            DEV,
+            DESENVOLVIMENTO,
             Base::Home,
             &[
                 ".conda/pkgs",
@@ -83,7 +85,7 @@ fn home_cache() -> Vec<JunkDef> {
             caches(
                 "ai-datasets",
                 "Datasets e modelos baixados (Hugging Face, Whisper)",
-                DEV,
+                IA,
                 Base::Home,
                 &[
                     ".cache/huggingface/datasets",
@@ -96,7 +98,7 @@ fn home_cache() -> Vec<JunkDef> {
         def(
             "huggingface-xet-cache",
             "Hugging Face Xet (cache de transferência)",
-            DEV,
+            IA,
             Base::Home,
             vec![
                 whole(".cache/huggingface/xet/logs"),
@@ -109,16 +111,23 @@ fn home_cache() -> Vec<JunkDef> {
         caches(
             "uv-home",
             "uv (cache de pacotes Python)",
-            DEV,
+            DESENVOLVIMENTO,
             Base::Home,
             &[".cache/uv"],
         ),
         caches(
             "ai-tools-cache",
             "opencode e Unsloth (cache)",
-            DEV,
+            IA,
             Base::Home,
             &[".cache/opencode", ".cache/unsloth"],
+        ),
+        caches(
+            "llama-cache",
+            "llama.cpp (cache de modelos compilados)",
+            IA,
+            Base::Home,
+            &[".cache/llama.cpp"],
         ),
     ]
 }
@@ -130,42 +139,42 @@ fn platform() -> Vec<JunkDef> {
         def(
             "claude-changelog-cache",
             "Claude Code (notas de versão em cache)",
-            DEV,
+            IA,
             Base::Home,
             vec![matching(".claude/cache", &["changelog.md"], false)],
         ),
         caches(
             "npx-cache-local",
             "npx e servidores MCP (pacotes baixados)",
-            DEV,
+            DESENVOLVIMENTO,
             Base::Local,
             &["npm-cache/_npx", "npm-cache/_logs"],
         ),
         caches(
             "uv-local",
             "uv (cache de pacotes Python, Windows)",
-            DEV,
+            DESENVOLVIMENTO,
             Base::Local,
             &["uv/cache"],
         ),
         caches(
             "claude-cli",
             "Claude Code (cache da CLI)",
-            DEV,
+            IA,
             Base::Local,
             &["claude-cli-nodejs/Cache"],
         ),
         caches(
             "cuda-cache",
             "Cache de compilação CUDA (NVIDIA)",
-            DEV,
+            IA,
             Base::Roaming,
             &["NVIDIA/ComputeCache"],
         ),
         caches(
             "jupyter-runtime",
             "Jupyter (arquivos de kernel em execução)",
-            DEV,
+            DESENVOLVIMENTO,
             Base::Roaming,
             &["jupyter/runtime"],
         ),
@@ -179,14 +188,14 @@ fn platform() -> Vec<JunkDef> {
     v.push(caches(
         "uv-macos",
         "uv (cache de pacotes Python, macOS)",
-        DEV,
+        DESENVOLVIMENTO,
         Base::Cache,
         &["uv"],
     ));
     v.push(caches(
         "jupyter-runtime",
         "Jupyter (arquivos de kernel em execução)",
-        DEV,
+        DESENVOLVIMENTO,
         Base::Home,
         &["Library/Jupyter/runtime"],
     ));
@@ -198,7 +207,7 @@ fn platform() -> Vec<JunkDef> {
     vec![caches(
         "jupyter-runtime",
         "Jupyter (arquivos de kernel em execução)",
-        DEV,
+        DESENVOLVIMENTO,
         Base::Local,
         &["jupyter/runtime"],
     )]

@@ -46,6 +46,7 @@ import { useScan } from "./hooks/useScan";
 import { api, type DeleteReport, type DiskInfo, type WorktreeOptIn } from "./lib/api";
 import { flyToOrbit, trackPointer } from "./lib/fly";
 import { formatBytes } from "./lib/format";
+import { GROUP_ORDER } from "./lib/grouping";
 import { kindColor } from "./lib/kinds";
 import { type Mark, toggleMarkMap } from "./lib/marks";
 import { getMotionPref, MOTION_LABELS, type MotionPref, setMotionPref, shouldAnimate } from "./lib/motion";
@@ -74,6 +75,7 @@ export default function App() {
   const [history, setHistory] = useState(readHistory);
   const [totals, setTotals] = useState(() => readTotals(history));
   const [rules, setRules] = useState<Rule[]>(BASE_RULES);
+  const [groups, setGroups] = useState<string[]>(GROUP_ORDER);
   const [scanned, setScanned] = useState(false);
   const [junkLoading, setJunkLoading] = useState(false);
   const [scanError, setScanError] = useState(false);
@@ -141,9 +143,10 @@ export default function App() {
     setJunkLoading(true);
     setScanError(false);
     try {
-      const { items, scanId } = await api.junkScan();
+      const { items, scanId, groups: scannedGroups } = await api.junkScan();
       if (mine !== junkTicket.current) return;
       junkScanId.current = scanId;
+      if (scannedGroups?.length) setGroups(scannedGroups);
       const merged = mergeRulesWithScan(items);
       setRules(merged);
       setScanned(true);
@@ -540,6 +543,7 @@ export default function App() {
             {page === "review" && (
               <Review
                 rules={rules}
+                groups={groups}
                 scanned={scanned}
                 selected={selected}
                 skipped={leftOut}
@@ -569,7 +573,9 @@ export default function App() {
               <WorktreesPanel key={epoch} swallow={swallow} defaultRoot={scan.root || home} onOrbit={addToOrbit} />
             )}
 
-            {page === "coverage" && <Coverage rules={rules} excluded={settings.excluded} onExclude={exclude} />}
+            {page === "coverage" && (
+              <Coverage rules={rules} groups={groups} excluded={settings.excluded} onExclude={exclude} />
+            )}
 
             {page === "routine" && (
               <Routine

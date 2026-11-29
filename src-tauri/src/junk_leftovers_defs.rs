@@ -9,7 +9,9 @@
 use crate::junk_defs::JunkDef;
 
 #[cfg(windows)]
-use crate::junk_defs::{caches, def, matching, opt_in, whole, Base, INSTALLERS, SYS};
+use crate::junk_defs::{caches, def, matching, opt_in, whole, Base};
+#[cfg(windows)]
+use crate::junk_groups::{INSTALADORES, SISTEMA};
 #[cfg(windows)]
 use std::time::Duration;
 
@@ -33,7 +35,7 @@ fn windows() -> Vec<JunkDef> {
         ..def(
             "win-setup-logs",
             "Logs de instalação e atualização do Windows",
-            SYS,
+            SISTEMA,
             Base::Windows,
             vec![
                 whole("Panther"),
@@ -54,7 +56,7 @@ fn windows() -> Vec<JunkDef> {
         ..def(
             "app-update-logs",
             "Logs de atualizações e instaladores",
-            SYS,
+            SISTEMA,
             Base::ProgramData,
             vec![
                 whole("USOShared/Logs"),
@@ -67,7 +69,7 @@ fn windows() -> Vec<JunkDef> {
     let kernel_dumps = def(
         "kernel-reports",
         "Despejos de falha do kernel",
-        SYS,
+        SISTEMA,
         Base::Windows,
         vec![
             matching("Minidump", &["*.dmp"], true),
@@ -78,7 +80,7 @@ fn windows() -> Vec<JunkDef> {
     let prefetch = def(
         "prefetch",
         "Pré-carregamento de programas (Prefetch)",
-        SYS,
+        SISTEMA,
         Base::Windows,
         vec![matching("Prefetch", &["*.pf"], false)],
     );
@@ -86,7 +88,7 @@ fn windows() -> Vec<JunkDef> {
     let shared_wer = def(
         "wer-shared",
         "Relatórios de erro de todos os usuários",
-        SYS,
+        SISTEMA,
         Base::ProgramData,
         vec![
             whole("Microsoft/Windows/WER/ReportArchive"),
@@ -95,12 +97,36 @@ fn windows() -> Vec<JunkDef> {
         ],
     );
 
+    let power_reports = def(
+        "power-reports",
+        "Relatórios de energia do Windows",
+        SISTEMA,
+        Base::ProgramData,
+        vec![whole("Microsoft/Windows/Power Efficiency Diagnostics")],
+    );
+
+    let device_metadata = def(
+        "device-metadata",
+        "Metadados de dispositivos baixados",
+        SISTEMA,
+        Base::ProgramData,
+        vec![whole("Microsoft/Windows/DeviceMetadataCache")],
+    );
+
+    let system_traces = def(
+        "system-traces",
+        "Rastreamentos do sistema (WMI)",
+        SISTEMA,
+        Base::Windows,
+        vec![matching("Logs/WMI", &["*.etl"], true)],
+    );
+
     // Opt-in: what an installer left behind, a big update download or the previous Windows.
     let previous_windows = opt_in(
         caches(
             "windows-old",
             "Instalação anterior do Windows (Windows.old)",
-            INSTALLERS,
+            INSTALADORES,
             Base::SystemDrive,
             &["Windows.old"],
         ),
@@ -114,7 +140,7 @@ fn windows() -> Vec<JunkDef> {
             caches(
                 "windows-update-cache",
                 "Downloads do Windows Update",
-                INSTALLERS,
+                INSTALADORES,
                 Base::Windows,
                 &["SoftwareDistribution/Download"],
             ),
@@ -129,7 +155,7 @@ fn windows() -> Vec<JunkDef> {
             caches(
                 "windows-system-temp",
                 "Temporários do sistema (SystemTemp)",
-                SYS,
+                SISTEMA,
                 Base::Windows,
                 &["SystemTemp"],
             ),
@@ -142,7 +168,7 @@ fn windows() -> Vec<JunkDef> {
         caches(
             "delivery-optimization",
             "Cache da Otimização de Entrega (atualizações)",
-            INSTALLERS,
+            INSTALADORES,
             Base::ProgramData,
             &["Microsoft/Network/Downloader"],
         ),
@@ -154,7 +180,7 @@ fn windows() -> Vec<JunkDef> {
         caches(
             "nvidia-downloader",
             "Instaladores baixados pelo NVIDIA (Downloader)",
-            INSTALLERS,
+            INSTALADORES,
             Base::ProgramData,
             &["NVIDIA Corporation/Downloader"],
         ),
@@ -166,7 +192,7 @@ fn windows() -> Vec<JunkDef> {
         caches(
             "downloaded-installations",
             "Instaladores MSI guardados por aplicativos",
-            INSTALLERS,
+            INSTALADORES,
             Base::Local,
             &["Downloaded Installations"],
         ),
@@ -180,7 +206,7 @@ fn windows() -> Vec<JunkDef> {
             caches(
                 "esd-downloads",
                 "Downloads de atualização do Windows (ESD)",
-                INSTALLERS,
+                INSTALADORES,
                 Base::SystemDrive,
                 &["ESD"],
             ),
@@ -193,7 +219,7 @@ fn windows() -> Vec<JunkDef> {
         caches(
             "adobe-installers",
             "Instaladores e atualizações da Adobe",
-            INSTALLERS,
+            INSTALADORES,
             Base::ProgramData,
             &["Adobe/ARM"],
         ),
@@ -205,7 +231,7 @@ fn windows() -> Vec<JunkDef> {
         caches(
             "driver-installers",
             "Pacotes de driver extraídos (NVIDIA, Intel)",
-            INSTALLERS,
+            INSTALADORES,
             Base::SystemDrive,
             &["NVIDIA", "Intel"],
         ),
@@ -213,16 +239,36 @@ fn windows() -> Vec<JunkDef> {
          de concluir a instalação e reiniciar; será preciso baixar o pacote novamente para reparar.",
     );
 
+    let delivery_system = JunkDef {
+        min_age: DAY,
+        ..opt_in(
+            caches(
+                "delivery-optimization-system",
+                "Cache da Otimização de Entrega (sistema)",
+                INSTALADORES,
+                Base::Windows,
+                &["SoftwareDistribution/DeliveryOptimization"],
+            ),
+            "Blocos de atualização guardados em %SystemRoot% para compartilhar com outros \
+             computadores. O Windows baixa de novo quando precisar; não limpe durante uma \
+             atualização e feche o Windows Update antes.",
+        )
+    };
+
     vec![
         setup_logs,
         shared_logs,
         kernel_dumps,
         prefetch,
         shared_wer,
+        power_reports,
+        device_metadata,
+        system_traces,
         previous_windows,
         update_downloads,
         system_temp,
         delivery,
+        delivery_system,
         installer_payloads,
         downloaded_installations,
         esd,
@@ -234,15 +280,15 @@ fn windows() -> Vec<JunkDef> {
 #[cfg(all(test, windows))]
 mod tests {
     use super::*;
-    use crate::junk_defs::{Scope, SYS};
+    use crate::junk_defs::Scope;
+    use crate::junk_groups::{INSTALADORES, SISTEMA};
 
     #[test]
     fn every_installer_leftover_is_opt_in_with_a_warning() {
-        let defs = windows();
-        let installers: Vec<_> = defs.iter().filter(|d| d.group == INSTALLERS).collect();
-        assert_eq!(
-            installers.len(),
-            8,
+        let defs = crate::junk_defs::definitions();
+        let installers: Vec<_> = defs.iter().filter(|d| d.group == INSTALADORES).collect();
+        assert!(
+            installers.len() >= 10,
             "the installer group lost entries: {:?}",
             installers.iter().map(|d| d.id).collect::<Vec<_>>()
         );
@@ -267,9 +313,12 @@ mod tests {
             "kernel-reports",
             "prefetch",
             "wer-shared",
+            "power-reports",
+            "device-metadata",
+            "system-traces",
         ] {
             let d = defs.iter().find(|d| d.id == id).expect(id);
-            assert_eq!(d.group, SYS, "{id}");
+            assert_eq!(d.group, SISTEMA, "{id}");
             assert!(d.caution.is_none(), "{id} is cheap to lose");
         }
     }
