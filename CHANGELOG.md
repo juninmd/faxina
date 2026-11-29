@@ -1,5 +1,12 @@
 # Changelog
 
+# [1.37.0](https://github.com/juninmd/faxina/compare/v1.36.0...v1.37.0) (2026-11-29)
+
+
+### Features
+
+* **review:** add search, filters and sorting to the cache list ([#135](https://github.com/juninmd/faxina/issues/135)) ([b35ede8](https://github.com/juninmd/faxina/commit/b35ede8f4c1ca59413552f7c8fcb56cef5843ab1))
+
 # [1.36.0](https://github.com/juninmd/faxina/compare/v1.35.0...v1.36.0) (2026-11-29)
 
 
