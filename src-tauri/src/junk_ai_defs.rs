@@ -178,6 +178,84 @@ fn platform() -> Vec<JunkDef> {
             Base::Roaming,
             &["jupyter/runtime"],
         ),
+        caches(
+            "chrome-devtools-mcp",
+            "Chrome DevTools MCP (navegador baixado)",
+            IA,
+            Base::Home,
+            &[".cache/chrome-devtools-mcp"],
+        ),
+        caches(
+            "whichllm-cache",
+            "whichllm (cache)",
+            IA,
+            Base::Home,
+            &[".cache/whichllm"],
+        ),
+        caches(
+            "vscode-ripgrep",
+            "VS Code Ripgrep (binário baixado)",
+            EDITORES,
+            Base::Home,
+            &[".cache/vscode-ripgrep"],
+        ),
+        opt_in(
+            caches(
+                "unsloth-studio",
+                "Unsloth Studio (modelos, runtimes e ambiente)",
+                IA,
+                Base::Home,
+                &[".unsloth"],
+            ),
+            "Apaga os modelos baixados, os runtimes compilados (llama.cpp, whisper.cpp) e o ambiente Python do Unsloth Studio; ele baixa e recompila de novo. Ajustes finos salvos dentro dessa pasta não têm outra cópia.",
+        ),
+        opt_in(
+            caches(
+                "litert-models",
+                "LiteRT-LM (modelos baixados)",
+                IA,
+                Base::Home,
+                &[".litert-lm/models"],
+            ),
+            "São os modelos de linguagem baixados pelo LiteRT-LM. Voltam a ser baixados quando você abrir o app de novo.",
+        ),
+        opt_in(
+            caches(
+                "coqui-tts-models",
+                "Coqui TTS (modelos de voz)",
+                IA,
+                Base::Local,
+                &["tts"],
+            ),
+            "Modelos de síntese de voz (XTTS e outros) baixados pelo Coqui TTS. O próximo uso baixa de novo; vozes clonadas a partir deles precisam ser recriadas.",
+        ),
+        opt_in(
+            caches(
+                "onnx-runtime-binaries",
+                "ONNX Runtime (binários baixados)",
+                IA,
+                Base::Local,
+                &["ort.pyke.io"],
+            ),
+            "Binários do ONNX Runtime baixados por ferramentas Rust. A próxima execução baixa de novo.",
+        ),
+        opt_in(
+            caches(
+                "ollama-installers",
+                "Ollama (instaladores baixados)",
+                INSTALADORES,
+                Base::Local,
+                &["Ollama/updates_v2"],
+            ),
+            "Instaladores antigos que o Ollama guardou para atualizar. A próxima atualização baixa de novo.",
+        ),
+        def(
+            "ollama-logs",
+            "Ollama (logs)",
+            IA,
+            Base::Local,
+            vec![matching("Ollama", &["*.log"], false)],
+        ),
     ]);
     v
 }

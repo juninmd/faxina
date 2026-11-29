@@ -55,6 +55,8 @@ pub struct Projects {
     rust: Vec<PathBuf>,
     python: Vec<PathBuf>,
     marked: HashMap<Marker, Vec<PathBuf>>,
+    /// Model stores discovered by `junk_models`; empty for the test constructor.
+    models: Vec<PathBuf>,
 }
 
 struct Discovery<'a> {
@@ -81,7 +83,14 @@ impl Projects {
                     })
             })
             .collect();
-        Self::from_roots_excluding(&roots, &excluded)
+        Self::from_roots_excluding(&roots, &excluded).with_model_stores(&roots)
+    }
+
+    /// Model stores found on the same volumes; only `discover` fills them, so tests that build a
+    /// fake tree never read the real disks.
+    pub fn with_model_stores(mut self, roots: &[PathBuf]) -> Self {
+        self.models = crate::junk_models::discover(roots);
+        self
     }
 
     #[cfg(test)]
@@ -131,6 +140,7 @@ impl Projects {
             Base::RustProjects => &self.rust,
             Base::PythonProjects => &self.python,
             Base::Marked(marker) => self.marked.get(&marker).map_or(&[], Vec::as_slice),
+            Base::ModelStores => &self.models,
             _ => &[],
         }
     }

@@ -103,6 +103,7 @@ pub fn base_dir(base: Base) -> Option<PathBuf> {
         #[cfg(windows)]
         Base::SteamLibraries => None,
         Base::NodeProjects | Base::RustProjects | Base::PythonProjects | Base::Marked(_) => None,
+        Base::ModelStores => None,
     }
 }
 
@@ -320,6 +321,11 @@ fn resolve(def: &JunkDef, rule: &Rule, projects: &Projects) -> Vec<PathBuf> {
                 .filter(|p| !protection.is_protected(p))
                 .collect()
         }
+        Base::ModelStores => projects
+            .roots(def.base)
+            .iter()
+            .flat_map(|base| expand(base, rule.path))
+            .collect(),
         #[cfg(windows)]
         Base::SteamLibraries => base_dirs(def.base)
             .iter()
@@ -1233,5 +1239,61 @@ mod tests {
         let r = clean_dir(tmp.path(), &whole(""), Duration::ZERO, true);
         assert_eq!((r.freed, r.removed, r.skipped), (2, 1, 0));
         assert_eq!(tmp.path().read_dir().unwrap().count(), 0);
+    }
+
+    #[test]
+    fn a_discovered_model_store_becomes_one_opt_in_location() {
+        let volume = tempfile::tempdir().unwrap();
+        let store = volume.path().join("models");
+        fs::create_dir_all(store.join("blobs")).unwrap();
+        fs::create_dir_all(store.join("manifests/registry.ollama.ai")).unwrap();
+        fs::write(store.join("blobs/sha256-abc"), [0u8; 1024]).unwrap();
+
+        let root = volume.path().to_path_buf();
+        let projects = Projects::from_roots(std::slice::from_ref(&root))
+            .with_model_stores(std::slice::from_ref(&root));
+        let defs: Vec<_> = definitions()
+            .into_iter()
+            .filter(|d| matches!(d.base, Base::ModelStores))
+            .collect();
+        let items = scan_definitions(&defs, &projects);
+        let item = items.iter().find(|i| i.id == "model-stores").unwrap();
+        assert_eq!(item.paths, vec![store.to_string_lossy().into_owned()]);
+        assert_eq!(item.size, 1024);
+        assert!(item.caution.is_some(), "a model store is never pre-ticked");
+    }
+
+    /// Manual smoke on the real profile: what the model/cache definitions find today.
+    #[test]
+    #[ignore = "reads the real profile; run explicitly with --ignored --nocapture"]
+    fn model_and_ai_locations_on_this_machine() {
+        let wanted = [
+            "model-stores",
+            "ml-models",
+            "unsloth-studio",
+            "litert-models",
+            "coqui-tts-models",
+            "onnx-runtime-binaries",
+            "ollama-installers",
+            "ollama-logs",
+            "chrome-devtools-mcp",
+            "whichllm-cache",
+            "vscode-ripgrep",
+        ];
+        let projects = Projects::discover();
+        let defs: Vec<_> = definitions()
+            .into_iter()
+            .filter(|d| wanted.contains(&d.id))
+            .collect();
+        for item in scan_definitions(&defs, &projects) {
+            println!(
+                "{:<24} {:>9.1} MB {:>7} files  opt-in={}  {}",
+                item.id,
+                item.size as f64 / 1_048_576.0,
+                item.files,
+                item.caution.is_some(),
+                item.paths.join(" | "),
+            );
+        }
     }
 }

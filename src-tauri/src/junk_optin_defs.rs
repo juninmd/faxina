@@ -86,6 +86,10 @@ pub fn definitions() -> Vec<JunkDef> {
             caches("conan-packages", "Conan (pacotes e receitas locais)", DESENVOLVIMENTO, Base::Home, &[".conan2/p", ".conan/data"]),
             "Inclui pacotes que você criou localmente com `conan create`; esses não podem ser baixados de novo.",
         ),
+        opt_in(
+            caches("model-stores", "Lojas de modelos nas unidades", IA, Base::ModelStores, &[""]),
+            "Apaga os modelos baixados (GGUF, safetensors, ONNX) das pastas de modelos encontradas nas unidades. Eles voltam a ser baixados quando você usar; pesos treinados localmente não têm outra cópia.",
+        ),
     ];
     v.extend(platform());
     v
