@@ -1,5 +1,12 @@
 # Changelog
 
+# [1.36.0](https://github.com/juninmd/faxina/compare/v1.35.0...v1.36.0) (2026-11-29)
+
+
+### Features
+
+* **junk:** discover Cargo build caches and package stores ([#134](https://github.com/juninmd/faxina/issues/134)) ([b33ace4](https://github.com/juninmd/faxina/commit/b33ace43d70332356069f00b8e8869b0a6075a80))
+
 # [1.35.0](https://github.com/juninmd/faxina/compare/v1.34.0...v1.35.0) (2026-11-29)
 
 
