@@ -105,6 +105,14 @@ fn windows() -> Vec<JunkDef> {
         vec![whole("Microsoft/Windows/Power Efficiency Diagnostics")],
     );
 
+    let chocolatey_http = def(
+        "chocolatey-http-cache",
+        "Cache HTTP do Chocolatey",
+        crate::junk_groups::DESENVOLVIMENTO,
+        Base::ProgramData,
+        vec![whole("ChocolateyHttpCache")],
+    );
+
     let device_metadata = def(
         "device-metadata",
         "Metadados de dispositivos baixados",
@@ -262,6 +270,7 @@ fn windows() -> Vec<JunkDef> {
         prefetch,
         shared_wer,
         power_reports,
+        chocolatey_http,
         device_metadata,
         system_traces,
         previous_windows,

@@ -14,6 +14,7 @@ mod junk_defs;
 mod junk_desktop_defs;
 mod junk_groups;
 mod junk_leftovers_defs;
+mod junk_models;
 mod junk_native_defs;
 mod junk_optin_defs;
 mod junk_projects;
