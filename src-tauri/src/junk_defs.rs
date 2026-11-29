@@ -8,6 +8,9 @@
 
 use std::time::Duration;
 
+#[allow(unused_imports)]
+use crate::junk_groups::*;
+
 // Each OS uses a different subset of bases.
 #[allow(dead_code)]
 #[derive(Debug, Clone, Copy)]
@@ -157,17 +160,6 @@ pub(crate) fn caches(
     )
 }
 
-pub(crate) const SYS: &str = "Sistema";
-#[cfg_attr(not(windows), allow(dead_code))]
-const WEB: &str = "Navegadores";
-#[cfg_attr(not(windows), allow(dead_code))]
-pub(crate) const APPS: &str = "Apps";
-pub(crate) const DEV: &str = "Desenvolvimento";
-/// Leftovers of installers and upgrades: payloads kept for repair, update downloads and the copy of
-/// the previous Windows. Big and slow to get back, so these are opt-in.
-#[cfg_attr(not(windows), allow(dead_code))]
-pub(crate) const INSTALLERS: &str = "Instaladores";
-
 /// Caches every Chromium-family browser keeps next to its profiles. `root` is the browser data
 /// folder (the parent of `User Data`); `*Cache*` catches Cache, Code Cache, GPUCache, Media Cache
 /// and the top-level GrShaderCache/ShaderCache/DawnCache that Faxina used to miss.
@@ -181,6 +173,8 @@ macro_rules! chromium_caches {
             whole(concat!($root, "/User Data/*/blob_storage")),
             whole(concat!($root, "/User Data/*/File System")),
             whole(concat!($root, "/User Data/*/Shared Dictionary/cache")),
+            whole(concat!($root, "/User Data/Crashpad")),
+            whole(concat!($root, "/User Data/*/Crashpad")),
         ];
     };
 }
@@ -195,6 +189,12 @@ chromium_caches!(BRAVE_CACHES, "BraveSoftware/Brave-*");
 chromium_caches!(VIVALDI_CACHES, "Vivaldi");
 #[cfg(windows)]
 chromium_caches!(CHROMIUM_CACHES, "Chromium");
+#[cfg(windows)]
+chromium_caches!(YANDEX_CACHES, "Yandex/YandexBrowser");
+#[cfg(windows)]
+chromium_caches!(COMET_CACHES, "Perplexity/Comet");
+#[cfg(windows)]
+chromium_caches!(THORIUM_CACHES, "Thorium");
 
 /// Opera keeps its profile directly under `Opera Software/Opera*` (no `User Data` level).
 #[cfg(windows)]
@@ -210,56 +210,56 @@ fn common() -> Vec<JunkDef> {
         def(
             "bun",
             "Bun (cache de pacotes)",
-            DEV,
+            DESENVOLVIMENTO,
             Base::Home,
             vec![whole(".bun/install/cache")],
         ),
         def(
             "cargo",
             "Cargo (tarballs do registry)",
-            DEV,
+            DESENVOLVIMENTO,
             Base::Home,
             vec![whole(".cargo/registry/cache")],
         ),
         def(
             "gradle",
             "Gradle (caches)",
-            DEV,
+            DESENVOLVIMENTO,
             Base::Home,
             vec![whole(".gradle/caches"), whole(".gradle/wrapper/dists")],
         ),
         def(
             "rustup",
             "Rustup (downloads e temporários)",
-            DEV,
+            DESENVOLVIMENTO,
             Base::Home,
             vec![whole(".rustup/downloads"), whole(".rustup/tmp")],
         ),
         def(
             "maven",
             "Maven (repositório local)",
-            DEV,
+            DESENVOLVIMENTO,
             Base::Home,
             vec![whole(".m2/repository")],
         ),
         def(
             "nuget-home",
             "NuGet (pacotes baixados)",
-            DEV,
+            DESENVOLVIMENTO,
             Base::Home,
             vec![whole(".nuget/packages")],
         ),
         def(
             "gomodcache",
             "Go (cache de módulos)",
-            DEV,
+            DESENVOLVIMENTO,
             Base::Home,
             vec![whole("go/pkg/mod/cache/download")],
         ),
         def(
             "pnpm-store",
             "pnpm (store de pacotes)",
-            DEV,
+            DESENVOLVIMENTO,
             Base::Home,
             vec![whole(".local/share/pnpm/store"), whole(".pnpm-store")],
         ),
@@ -274,14 +274,14 @@ fn common() -> Vec<JunkDef> {
     v.push(caches(
         "project-node-caches",
         "Caches Node nas unidades",
-        DEV,
+        DESENVOLVIMENTO,
         Base::NodeProjects,
         &[".next/cache", ".angular/cache", ".parcel-cache", ".turbo"],
     ));
     v.push(caches(
         "project-python-caches",
         "Caches Python nas unidades",
-        DEV,
+        DESENVOLVIMENTO,
         Base::PythonProjects,
         &["__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache"],
     ));
@@ -297,7 +297,7 @@ pub fn definitions() -> Vec<JunkDef> {
             ..def(
                 "temp",
                 "Arquivos temporários",
-                SYS,
+                SISTEMA,
                 Base::Temp,
                 vec![whole("")],
             )
@@ -305,14 +305,14 @@ pub fn definitions() -> Vec<JunkDef> {
         def(
             "inetcache",
             "Cache da Internet do Windows",
-            SYS,
+            SISTEMA,
             Base::Local,
             vec![whole("Microsoft/Windows/INetCache")],
         ),
         def(
             "wincaches",
             "Caches do shell e do Windows",
-            SYS,
+            SISTEMA,
             Base::Local,
             vec![
                 whole("Microsoft/Windows/Caches"),
@@ -322,14 +322,14 @@ pub fn definitions() -> Vec<JunkDef> {
         def(
             "crashdumps",
             "Despejos de falhas",
-            SYS,
+            SISTEMA,
             Base::Local,
             vec![whole("CrashDumps")],
         ),
         def(
             "wer",
             "Relatórios de erro do Windows",
-            SYS,
+            SISTEMA,
             Base::Local,
             vec![
                 whole("Microsoft/Windows/WER/ReportArchive"),
@@ -338,9 +338,23 @@ pub fn definitions() -> Vec<JunkDef> {
             ],
         ),
         def(
+            "cryptnet",
+            "Cache de revogação de certificados (Cryptnet)",
+            SISTEMA,
+            Base::Local,
+            vec![whole("Microsoft/CryptnetUrlCache")],
+        ),
+        def(
+            "fontcache",
+            "Cache de fontes do Windows",
+            SISTEMA,
+            Base::Local,
+            vec![whole("Microsoft/Windows/FontCache")],
+        ),
+        def(
             "shaders",
             "Cache de shaders (DirectX/GPU)",
-            SYS,
+            SISTEMA,
             Base::Local,
             vec![
                 whole("D3DSCache"),
@@ -359,7 +373,7 @@ pub fn definitions() -> Vec<JunkDef> {
         def(
             "uwp",
             "Apps da Microsoft Store (cache)",
-            SYS,
+            SISTEMA,
             Base::Local,
             vec![
                 whole("Packages/*/AC"),
@@ -376,7 +390,7 @@ pub fn definitions() -> Vec<JunkDef> {
             def(
                 "chrome",
                 "Google Chrome",
-                WEB,
+                NAVEGADORES,
                 Base::Local,
                 CHROME_CACHES.to_vec(),
             ),
@@ -386,21 +400,27 @@ pub fn definitions() -> Vec<JunkDef> {
             def(
                 "edge",
                 "Microsoft Edge",
-                WEB,
+                NAVEGADORES,
                 Base::Local,
                 EDGE_CACHES.to_vec(),
             ),
             &["msedge"],
         ),
         needs_closed(
-            def("brave", "Brave", WEB, Base::Local, BRAVE_CACHES.to_vec()),
+            def(
+                "brave",
+                "Brave",
+                NAVEGADORES,
+                Base::Local,
+                BRAVE_CACHES.to_vec(),
+            ),
             &["brave"],
         ),
         needs_closed(
             def(
                 "vivaldi",
                 "Vivaldi",
-                WEB,
+                NAVEGADORES,
                 Base::Local,
                 VIVALDI_CACHES.to_vec(),
             ),
@@ -409,22 +429,49 @@ pub fn definitions() -> Vec<JunkDef> {
         def(
             "chromium",
             "Chromium",
-            WEB,
+            NAVEGADORES,
             Base::Local,
             CHROMIUM_CACHES.to_vec(),
         ),
-        def("opera", "Opera", WEB, Base::Roaming, OPERA_CACHES.to_vec()),
+        def(
+            "yandex",
+            "Yandex Browser",
+            NAVEGADORES,
+            Base::Local,
+            YANDEX_CACHES.to_vec(),
+        ),
+        def(
+            "comet",
+            "Comet (Perplexity)",
+            NAVEGADORES,
+            Base::Local,
+            COMET_CACHES.to_vec(),
+        ),
+        def(
+            "thorium",
+            "Thorium",
+            NAVEGADORES,
+            Base::Local,
+            THORIUM_CACHES.to_vec(),
+        ),
+        def(
+            "opera",
+            "Opera",
+            NAVEGADORES,
+            Base::Roaming,
+            OPERA_CACHES.to_vec(),
+        ),
         def(
             "opera-local",
             "Opera",
-            WEB,
+            NAVEGADORES,
             Base::Local,
             OPERA_CACHES.to_vec(),
         ),
         def(
             "firefox",
             "Firefox",
-            WEB,
+            NAVEGADORES,
             Base::Local,
             vec![
                 whole("Mozilla/Firefox/Profiles/*/*cache*"),
@@ -434,16 +481,51 @@ pub fn definitions() -> Vec<JunkDef> {
             ],
         ),
         def(
+            "firefox-crashes",
+            "Firefox (relatórios de falha)",
+            NAVEGADORES,
+            Base::Roaming,
+            vec![
+                whole("Mozilla/Firefox/Crash Reports"),
+                whole("Mozilla/Firefox/Profiles/*/crashes"),
+                whole("Mozilla/Firefox/Profiles/*/minidumps"),
+            ],
+        ),
+        def(
+            "librewolf",
+            "LibreWolf",
+            NAVEGADORES,
+            Base::Local,
+            vec![whole("LibreWolf/Profiles/*/*cache*")],
+        ),
+        def(
+            "waterfox",
+            "Waterfox",
+            NAVEGADORES,
+            Base::Local,
+            vec![whole("Waterfox/Profiles/*/*cache*")],
+        ),
+        def(
             "thunderbird",
             "Thunderbird",
-            WEB,
+            NAVEGADORES,
             Base::Local,
             vec![whole("Thunderbird/Profiles/*/*cache*")],
         ),
         def(
+            "thunderbird-crashes",
+            "Thunderbird (relatórios de falha)",
+            NAVEGADORES,
+            Base::Roaming,
+            vec![
+                whole("Thunderbird/Crash Reports"),
+                whole("Thunderbird/Profiles/*/crashes"),
+            ],
+        ),
+        def(
             "vscode",
             "VS Code (cache e logs)",
-            APPS,
+            EDITORES,
             Base::Roaming,
             vec![
                 whole("Code/Cache"),
@@ -459,7 +541,7 @@ pub fn definitions() -> Vec<JunkDef> {
         def(
             "discord",
             "Discord",
-            APPS,
+            COMUNICACAO,
             Base::Roaming,
             vec![
                 whole("discord/Cache"),
@@ -471,7 +553,7 @@ pub fn definitions() -> Vec<JunkDef> {
         def(
             "slack",
             "Slack",
-            APPS,
+            COMUNICACAO,
             Base::Roaming,
             vec![
                 whole("Slack/Cache"),
@@ -484,44 +566,84 @@ pub fn definitions() -> Vec<JunkDef> {
         def(
             "spotify",
             "Spotify",
-            APPS,
+            MIDIA,
             Base::Local,
             vec![whole("Spotify/Data")],
         ),
         def(
             "npm",
             "npm",
-            DEV,
+            DESENVOLVIMENTO,
             Base::Local,
             vec![whole("npm-cache/_cacache")],
         ),
-        def("yarn", "Yarn", DEV, Base::Local, vec![whole("Yarn/Cache")]),
-        def("pip", "pip", DEV, Base::Local, vec![whole("pip/cache")]),
+        def(
+            "yarn",
+            "Yarn",
+            DESENVOLVIMENTO,
+            Base::Local,
+            vec![whole("Yarn/Cache")],
+        ),
+        def(
+            "pip",
+            "pip",
+            DESENVOLVIMENTO,
+            Base::Local,
+            vec![whole("pip/cache")],
+        ),
         def(
             "gobuild",
             "Go (build cache)",
-            DEV,
+            DESENVOLVIMENTO,
             Base::Local,
             vec![whole("go-build")],
         ),
         def(
             "pnpm-local",
             "pnpm (store)",
-            DEV,
+            DESENVOLVIMENTO,
             Base::Local,
             vec![whole("pnpm/store"), whole("pnpm-store")],
         ),
         def(
             "nuget",
             "NuGet (http cache)",
-            DEV,
+            DESENVOLVIMENTO,
             Base::Local,
             vec![whole("NuGet/v3-cache")],
+        ),
+        def(
+            "winget-logs",
+            "WinGet (logs de instalação)",
+            DESENVOLVIMENTO,
+            Base::Local,
+            vec![whole("Microsoft/WinGet/Logs")],
+        ),
+        def(
+            "cpptools-ipch",
+            "VS Code C/C++ (cabeçalhos pré-compilados)",
+            EDITORES,
+            Base::Local,
+            vec![whole("Microsoft/vscode-cpptools/ipch")],
+        ),
+        def(
+            "unreal-derived",
+            "Unreal Engine (cache derivado)",
+            DESENVOLVIMENTO,
+            Base::Local,
+            vec![whole("UnrealEngine/Common/DerivedDataCache")],
+        ),
+        def(
+            "dotnet-templates",
+            "dotnet new (cache de modelos)",
+            DESENVOLVIMENTO,
+            Base::Home,
+            vec![whole(".templateengine")],
         ),
         caches(
             "win-dev-extras",
             "Android SDK, NuGet, Dart, Playwright e Corepack (cache)",
-            DEV,
+            DESENVOLVIMENTO,
             Base::Local,
             &[
                 "Android/Sdk/.temp",
@@ -541,7 +663,7 @@ pub fn definitions() -> Vec<JunkDef> {
         caches(
             "win-home-tool-caches",
             "ruff, mypy, Selenium, Corepack e Hex (cache)",
-            DEV,
+            DESENVOLVIMENTO,
             Base::Home,
             &[
                 ".cache/ruff",
@@ -563,25 +685,31 @@ pub fn definitions() -> Vec<JunkDef> {
         def(
             "caches",
             "Caches de apps (~/Library/Caches)",
-            SYS,
+            SISTEMA,
             Base::Cache,
             vec![whole("")],
         ),
         def(
             "logs",
             "Logs e relatórios de falha",
-            SYS,
+            SISTEMA,
             Base::Home,
             vec![whole("Library/Logs")],
         ),
         def(
             "xcode",
             "Xcode DerivedData",
-            DEV,
+            DESENVOLVIMENTO,
             Base::Home,
             vec![whole("Library/Developer/Xcode/DerivedData")],
         ),
-        def("npm", "npm", DEV, Base::Home, vec![whole(".npm/_cacache")]),
+        def(
+            "npm",
+            "npm",
+            DESENVOLVIMENTO,
+            Base::Home,
+            vec![whole(".npm/_cacache")],
+        ),
     ];
     v.extend(common());
     v
@@ -593,11 +721,17 @@ pub fn definitions() -> Vec<JunkDef> {
         def(
             "xdgcache",
             "Caches de apps (~/.cache)",
-            SYS,
+            SISTEMA,
             Base::Cache,
             vec![whole("")],
         ),
-        def("npm", "npm", DEV, Base::Home, vec![whole(".npm/_cacache")]),
+        def(
+            "npm",
+            "npm",
+            DESENVOLVIMENTO,
+            Base::Home,
+            vec![whole(".npm/_cacache")],
+        ),
     ];
     v.extend(common());
     v
@@ -662,6 +796,54 @@ mod tests {
                     assert!(!bad(e), "{}: {}", d.id, e);
                 }
             }
+        }
+    }
+
+    #[test]
+    fn every_definition_names_a_known_group() {
+        for d in definitions() {
+            assert!(
+                crate::junk_groups::ORDER.contains(&d.group),
+                "{}: unknown group {:?}",
+                d.id,
+                d.group
+            );
+        }
+    }
+
+    /// Manual smoke: prints the catalog by category, the way the review orders it.
+    #[test]
+    #[ignore = "prints the catalog; run with --ignored --nocapture"]
+    fn catalog_by_group() {
+        let defs = definitions();
+        for group in crate::junk_groups::ORDER {
+            let members: Vec<_> = defs.iter().filter(|d| d.group == *group).collect();
+            println!("\n{group} ({} itens)", members.len());
+            for d in members {
+                println!(
+                    "  {} [{}]{}",
+                    d.label,
+                    d.rules.len(),
+                    if d.caution.is_some() {
+                        " · opt-in"
+                    } else {
+                        ""
+                    }
+                );
+            }
+        }
+    }
+
+    /// The review only reads well when every category has something to show on Windows.
+    #[cfg(windows)]
+    #[test]
+    fn every_group_has_at_least_one_definition() {
+        let defs = definitions();
+        for group in crate::junk_groups::ORDER {
+            assert!(
+                defs.iter().any(|d| d.group == *group),
+                "category {group:?} has no definition"
+            );
         }
     }
 

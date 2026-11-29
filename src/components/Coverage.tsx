@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import type { Rule } from "../domain";
+import { groupRules } from "../lib/grouping";
 import Icon from "./Icon";
 
 const fold = (s: string) =>
@@ -10,16 +11,22 @@ const fold = (s: string) =>
 
 export default function Coverage({
   rules,
+  groups: categoryOrder,
   excluded,
   onExclude,
 }: {
   rules: Rule[];
+  /** Category order from the last scan, so the filter follows the review. */
+  groups: string[];
   excluded: string[];
   onExclude: (id: string) => void;
 }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("Todos");
-  const groups = useMemo(() => ["Todos", ...new Set(rules.map((r) => r.group))], [rules]);
+  const groups = useMemo(
+    () => ["Todos", ...groupRules(rules, categoryOrder).map(([group]) => group)],
+    [rules, categoryOrder],
+  );
   const activeFilter = groups.includes(filter) ? filter : "Todos";
   const needle = fold(query.trim());
   const filtered = rules.filter(

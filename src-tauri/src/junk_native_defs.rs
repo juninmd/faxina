@@ -2,56 +2,58 @@
 //! rebuilt on demand. Conan's `p` folder and Xcode Archives are left out: they hold locally
 //! created packages and release builds.
 
-use crate::junk_defs::{caches, Base, JunkDef, DEV};
+use crate::junk_defs::{caches, Base, JunkDef};
+#[allow(unused_imports)]
+use crate::junk_groups::*;
 
 pub fn definitions() -> Vec<JunkDef> {
     let mut v = vec![
         caches(
             "gradle-daemon",
             "Gradle (daemon e temporários)",
-            DEV,
+            DESENVOLVIMENTO,
             Base::Home,
             &[".gradle/daemon", ".gradle/.tmp"],
         ),
         caches(
             "android-cache",
             "Android (cache e build cache)",
-            DEV,
+            DESENVOLVIMENTO,
             Base::Home,
             &[".android/cache", ".android/build-cache"],
         ),
         caches(
             "kotlin-native",
             "Kotlin/Native (dependências e cache)",
-            DEV,
+            DESENVOLVIMENTO,
             Base::Home,
             &[".konan/cache", ".konan/dependencies"],
         ),
         caches(
             "sdkman",
             "SDKMAN (downloads e temporários)",
-            DEV,
+            DESENVOLVIMENTO,
             Base::Home,
             &[".sdkman/archives", ".sdkman/tmp"],
         ),
         caches(
             "cargo-index",
             "Cargo (índice do registry)",
-            DEV,
+            DESENVOLVIMENTO,
             Base::Home,
             &[".cargo/registry/index"],
         ),
         caches(
             "ruby-hex-cabal",
             "Ruby, Elixir e Haskell (pacotes baixados)",
-            DEV,
+            DESENVOLVIMENTO,
             Base::Home,
             &[".bundle/cache", ".hex/packages", ".cabal/packages"],
         ),
         caches(
             "infra-caches",
             "Terraform, Pulumi, Kubernetes e Minikube (cache)",
-            DEV,
+            INFRA,
             Base::Home,
             &[
                 ".terraform.d/plugin-cache",
@@ -63,14 +65,14 @@ pub fn definitions() -> Vec<JunkDef> {
         caches(
             "version-managers",
             "nvm e pyenv (downloads)",
-            DEV,
+            DESENVOLVIMENTO,
             Base::Home,
             &[".nvm/.cache", ".pyenv/cache"],
         ),
         caches(
             "ccache-legacy",
             "ccache (formato antigo)",
-            DEV,
+            DESENVOLVIMENTO,
             Base::Home,
             &[".ccache"],
         ),
@@ -85,7 +87,7 @@ fn platform() -> Vec<JunkDef> {
         caches(
             "xcode-extra",
             "Xcode (símbolos de dispositivos, previews e simuladores)",
-            DEV,
+            DESENVOLVIMENTO,
             Base::Home,
             &[
                 "Library/Developer/Xcode/iOS DeviceSupport",
@@ -97,21 +99,21 @@ fn platform() -> Vec<JunkDef> {
         caches(
             "cocoapods",
             "CocoaPods (repositório de specs)",
-            DEV,
+            DESENVOLVIMENTO,
             Base::Home,
             &[".cocoapods/repos"],
         ),
         caches(
             "unity-cache",
             "Unity (cache de assets)",
-            DEV,
+            DESENVOLVIMENTO,
             Base::Home,
             &["Library/Unity/cache"],
         ),
         caches(
             "native-home-cache",
             "vcpkg, ccache, Bazel, Deno e Helm (cache)",
-            DEV,
+            DESENVOLVIMENTO,
             Base::Home,
             &[
                 ".cache/vcpkg/archives",
@@ -131,28 +133,28 @@ fn platform() -> Vec<JunkDef> {
         caches(
             "native-local",
             "vcpkg, ccache e Deno (cache)",
-            DEV,
+            DESENVOLVIMENTO,
             Base::Local,
             &["vcpkg/archives", "ccache", "deno"],
         ),
         caches(
             "native-home-cache",
             "Bazel e Helm (cache)",
-            DEV,
+            DESENVOLVIMENTO,
             Base::Home,
             &[".cache/bazel", ".cache/bazelisk", ".cache/helm"],
         ),
         caches(
             "scoop",
             "Scoop (instaladores baixados)",
-            DEV,
+            DESENVOLVIMENTO,
             Base::Home,
             &["scoop/cache"],
         ),
         caches(
             "visualstudio",
             "Visual Studio (cache de componentes) e TypeScript",
-            DEV,
+            EDITORES,
             Base::Local,
             &[
                 "Microsoft/VisualStudio/*/ComponentModelCache",
@@ -162,14 +164,14 @@ fn platform() -> Vec<JunkDef> {
         caches(
             "unity-cache",
             "Unity (cache de assets)",
-            DEV,
+            DESENVOLVIMENTO,
             Base::Local,
             &["Unity/cache"],
         ),
         caches(
             "gpu-vendor",
             "Cache de shaders Vulkan/OptiX (AMD, NVIDIA)",
-            DEV,
+            SISTEMA,
             Base::Local,
             &["AMD/VkCache", "NVIDIA/OptixCache"],
         ),

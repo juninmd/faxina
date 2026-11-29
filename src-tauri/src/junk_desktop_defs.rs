@@ -9,22 +9,31 @@
 
 use crate::junk_defs::JunkDef;
 #[cfg(windows)]
-use crate::junk_defs::{caches, Base, APPS};
-
-/// `(id, label, folders)`; every folder is wiped whole.
+use crate::junk_defs::{caches, Base};
 #[cfg(windows)]
-type Row = (&'static str, &'static str, &'static [&'static str]);
+use crate::junk_groups::*;
+
+/// `(id, label, group, folders)`; every folder is wiped whole.
+#[cfg(windows)]
+type Row = (
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static [&'static str],
+);
 
 #[cfg(windows)]
 const ROAMING: &[Row] = &[
     (
         "zoom",
         "Zoom (logs, relatórios e avatares)",
+        COMUNICACAO,
         &["Zoom/logs", "Zoom/Reports", "Zoom/data/ConfAvatar"],
     ),
     (
         "whatsapp-desktop",
         "WhatsApp Desktop (cache e logs)",
+        COMUNICACAO,
         &[
             "WhatsApp/*Cache",
             "WhatsApp/Crashpad/reports",
@@ -34,6 +43,7 @@ const ROAMING: &[Row] = &[
     (
         "signal-desktop",
         "Signal Desktop (cache e logs)",
+        COMUNICACAO,
         &[
             "Signal/*Cache",
             "Signal/Crashpad/reports",
@@ -44,16 +54,18 @@ const ROAMING: &[Row] = &[
     (
         "obs-studio",
         "OBS Studio (logs e relatórios de falha)",
+        MIDIA,
         &[
             "obs-studio/logs",
             "obs-studio/crashes",
             "obs-studio/profiler_data",
         ],
     ),
-    ("vlc", "VLC (capas de álbum em cache)", &["vlc/art"]),
+    ("vlc", "VLC (capas de álbum em cache)", MIDIA, &["vlc/art"]),
     (
         "minecraft",
         "Minecraft (logs, relatórios de falha e cache web)",
+        JOGOS,
         &[
             ".minecraft/logs",
             ".minecraft/crash-reports",
@@ -63,9 +75,10 @@ const ROAMING: &[Row] = &[
     (
         "libreoffice",
         "LibreOffice (temporários e relatórios de falha)",
+        PRODUTIVIDADE,
         &["LibreOffice/*/user/temp", "LibreOffice/*/crash"],
     ),
-    ("handbrake", "HandBrake (logs)", &["HandBrake/logs"]),
+    ("handbrake", "HandBrake (logs)", MIDIA, &["HandBrake/logs"]),
 ];
 
 #[cfg(windows)]
@@ -73,6 +86,7 @@ const LOCAL: &[Row] = &[
     (
         "dropbox",
         "Dropbox (logs e relatórios de falha)",
+        PRODUTIVIDADE,
         &[
             "Dropbox/logs",
             "Dropbox/CrashReports",
@@ -82,6 +96,7 @@ const LOCAL: &[Row] = &[
     (
         "google-drive",
         "Google Drive (logs e miniaturas)",
+        PRODUTIVIDADE,
         &[
             "Google/DriveFS/Logs",
             "Google/DriveFS/Crashpad/reports",
@@ -91,6 +106,7 @@ const LOCAL: &[Row] = &[
     (
         "battlenet",
         "Battle.net (cache web e logs)",
+        JOGOS,
         &[
             "Battle.net/BrowserCaches",
             "Battle.net/Logs",
@@ -101,6 +117,7 @@ const LOCAL: &[Row] = &[
     (
         "ea-app",
         "EA App (cache e logs)",
+        JOGOS,
         &[
             "EADesktop/cache",
             "EALaunchHelper/cache/qmlcache",
@@ -110,16 +127,19 @@ const LOCAL: &[Row] = &[
     (
         "riot-client",
         "Riot Client (logs)",
+        JOGOS,
         &["Riot Games/Riot Client/Logs"],
     ),
     (
         "roblox",
         "Roblox (logs e instaladores baixados)",
+        JOGOS,
         &["Roblox/logs", "Roblox/Downloads"],
     ),
     (
         "nvidia-app",
         "NVIDIA App (cache web)",
+        SISTEMA,
         &[
             "NVIDIA Corporation/NVIDIA App/CefCache/*Cache*",
             "NVIDIA Corporation/NVIDIA App/CefCache/Default/*Cache*",
@@ -128,27 +148,35 @@ const LOCAL: &[Row] = &[
     (
         "acrobat-reader",
         "Adobe Acrobat Reader (cache web)",
+        PRODUTIVIDADE,
         &["Adobe/AcroCef/DC/Acrobat/Cache"],
     ),
     (
         "gimp",
         "GIMP (temporários e relatórios de falha)",
+        MIDIA,
         &["GIMP/*/tmp", "GIMP/*/CrashLog"],
     ),
-    ("krita", "Krita (cache)", &["krita/cache"]),
+    ("krita", "Krita (cache)", MIDIA, &["krita/cache"]),
     (
         "audacity",
         "Audacity (relatórios de falha)",
+        MIDIA,
         &["Audacity/CrashReports"],
     ),
-    ("qbittorrent", "qBittorrent (logs)", &["qBittorrent/logs"]),
+    (
+        "qbittorrent",
+        "qBittorrent (logs)",
+        PRODUTIVIDADE,
+        &["qBittorrent/logs"],
+    ),
 ];
 
 /// One `caches(..)` definition per row, all under `base`.
 #[cfg(windows)]
 fn table(base: Base, rows: &[Row]) -> Vec<JunkDef> {
     rows.iter()
-        .map(|&(id, label, paths)| caches(id, label, APPS, base, paths))
+        .map(|&(id, label, group, paths)| caches(id, label, group, base, paths))
         .collect()
 }
 
@@ -159,7 +187,7 @@ pub fn definitions() -> Vec<JunkDef> {
     v.push(caches(
         "java-deployment",
         "Java (cache de applets e Web Start)",
-        APPS,
+        DESENVOLVIMENTO,
         Base::Home,
         &["AppData/LocalLow/Sun/Java/Deployment/cache"],
     ));
@@ -186,6 +214,18 @@ mod tests {
                     d.id
                 );
             }
+        }
+    }
+
+    #[test]
+    fn every_row_names_a_known_group() {
+        for d in definitions() {
+            assert!(
+                crate::junk_groups::ORDER.contains(&d.group),
+                "{}: unknown group {:?}",
+                d.id,
+                d.group
+            );
         }
     }
 }

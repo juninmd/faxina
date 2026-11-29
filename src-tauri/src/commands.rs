@@ -352,7 +352,11 @@ pub async fn junk_scan(state: State<'_, AppState>) -> Result<JunkScan, String> {
     if state.junk_ticket.load(Ordering::SeqCst) == scan_id {
         *current = Some((scan_id, snapshot));
     }
-    Ok(JunkScan { scan_id, items })
+    Ok(JunkScan {
+        scan_id,
+        items,
+        groups: crate::junk_groups::ORDER,
+    })
 }
 
 #[derive(Serialize)]
@@ -360,6 +364,8 @@ pub async fn junk_scan(state: State<'_, AppState>) -> Result<JunkScan, String> {
 pub struct JunkScan {
     scan_id: u64,
     items: Vec<JunkItem>,
+    /// Category order the review must follow; the frontend never sorts them on its own.
+    groups: &'static [&'static str],
 }
 
 #[tauri::command]
