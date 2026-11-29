@@ -16,7 +16,8 @@ export type IconName =
   | "git"
   | "orbit"
   | "gear"
-  | "command";
+  | "command"
+  | "chevron";
 
 const paths: Record<IconName, string> = {
   spark: "m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5L12 3Z",
@@ -37,6 +38,7 @@ const paths: Record<IconName, string> = {
   gear: "M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM12 2v3m0 14v3M2 12h3m14 0h3M4.9 4.9 7 7m10 10 2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1",
   command: "M6 9h12M6 15h12M10 4 8 20m8-16-2 16",
   git: "M6 3v12M21 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM18 9a9 9 0 0 1-9 9",
+  chevron: "m9 6 6 6-6 6",
 };
 
 export default function Icon({ name, size = 20 }: { name: IconName; size?: number }) {

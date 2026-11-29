@@ -262,6 +262,24 @@ export default function App() {
     });
   };
 
+  /** Selects or clears a batch (one category header) in a single state update. */
+  const selectRules = (ids: string[], select: boolean) => {
+    if (!ids.length) return;
+    const wanted = new Set(ids);
+    if (select) {
+      flyToOrbit("#ffae4a");
+      setSelected((s) => [...new Set([...s, ...ids])]);
+      // Selecting the whole item again brings back every location left out before.
+      setLeftOut((prev) => {
+        const next = { ...prev };
+        for (const id of ids) delete next[id];
+        return next;
+      });
+      return;
+    }
+    setSelected((s) => s.filter((id) => !wanted.has(id)));
+  };
+
   /**
    * One swallow for the whole Órbita: map marks go through `delete_paths` (and its guard), caches
    * through `junk_clean` by ID. The destination picked in the dialog travels to both.
@@ -550,6 +568,7 @@ export default function App() {
                 excluded={settings.excluded}
                 detail={detail}
                 onSelect={toggleRule}
+                onSelectMany={selectRules}
                 onLocation={toggleLocation}
                 onDetail={setDetail}
                 onExclude={exclude}

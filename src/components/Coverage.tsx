@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import type { Rule } from "../domain";
 import { groupRules } from "../lib/grouping";
+import { folderName, type ReviewSort, sortRules } from "../lib/review";
 import Icon from "./Icon";
 
 const fold = (s: string) =>
@@ -23,17 +24,22 @@ export default function Coverage({
 }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("Todos");
+  const [sort, setSort] = useState<ReviewSort>("category");
   const groups = useMemo(
     () => ["Todos", ...groupRules(rules, categoryOrder).map(([group]) => group)],
     [rules, categoryOrder],
   );
   const activeFilter = groups.includes(filter) ? filter : "Todos";
   const needle = fold(query.trim());
-  const filtered = rules.filter(
+  const matched = rules.filter(
     (r) =>
       (activeFilter === "Todos" || r.group === activeFilter) &&
-      (!needle || fold(`${r.app} ${r.name} ${r.group}`).includes(needle)),
+      (!needle || fold(`${r.app} ${r.name} ${r.group} ${folderName(r)}`).includes(needle)),
   );
+  const filtered =
+    sort === "category"
+      ? groupRules(matched, categoryOrder).flatMap(([, members]) => sortRules(members, "name"))
+      : sortRules(matched, sort);
 
   return (
     <div className="flex flex-col gap-6">
@@ -87,7 +93,29 @@ export default function Coverage({
             <option key={v}>{v}</option>
           ))}
         </select>
+
+        <label className="sr-only" htmlFor="coverage-sort">
+          Ordenar regras
+        </label>
+        <select
+          id="coverage-sort"
+          value={sort}
+          onChange={(e) => setSort(e.target.value as ReviewSort)}
+          className="cursor-pointer rounded-xl border border-slate-700/80 bg-slate-900/80 px-4 py-2.5 text-xs font-medium text-slate-200 outline-none transition-colors focus:border-amber-500"
+        >
+          <option value="category">Categoria</option>
+          <option value="size-desc">Tamanho · maior primeiro</option>
+          <option value="size-asc">Tamanho · menor primeiro</option>
+          <option value="name">Nome do item</option>
+          <option value="folder">Nome da pasta</option>
+        </select>
       </div>
+
+      <p className="text-xs text-slate-400">
+        <strong className="text-slate-200">{filtered.length}</strong> {filtered.length === 1 ? "regra" : "regras"}{" "}
+        {activeFilter === "Todos" ? "em todas as categorias" : `em ${activeFilter}`}
+        {needle && ` para “${query.trim()}”`}.
+      </p>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {filtered.map((r) => (
@@ -111,7 +139,9 @@ export default function Coverage({
                 </span>
               </div>
               <h2 className="mt-3 text-base font-bold text-white">{r.app}</h2>
-              <p className="text-xs font-medium text-slate-400">{r.name}</p>
+              <p className="text-xs font-medium text-slate-400">
+                {r.group} · {r.name}
+              </p>
               <p className="mt-2 text-xs leading-relaxed text-slate-300">{r.consequence}</p>
             </div>
 
