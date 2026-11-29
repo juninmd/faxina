@@ -1,5 +1,12 @@
 # Changelog
 
+# [1.35.0](https://github.com/juninmd/faxina/compare/v1.34.0...v1.35.0) (2026-11-29)
+
+
+### Features
+
+* **junk:** discover model stores and cover the AI caches on disk ([#133](https://github.com/juninmd/faxina/issues/133)) ([1399dd9](https://github.com/juninmd/faxina/commit/1399dd9fea7d0632be938ec7d917212f9c4d1b36))
+
 # [1.34.0](https://github.com/juninmd/faxina/compare/v1.33.0...v1.34.0) (2026-11-29)
 
 
