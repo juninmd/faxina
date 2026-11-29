@@ -40,6 +40,10 @@ pub enum Base {
     Marked(crate::junk_projects::Marker),
     /// Model stores (Ollama, Hugging Face, plain GGUF/safetensors folders) found on every volume.
     ModelStores,
+    /// Cargo target directories (`CARGO_TARGET_DIR`) found on every volume.
+    BuildCaches,
+    /// Package-manager stores (pnpm, Yarn, npm) found on every volume.
+    PackageStores,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -256,7 +260,7 @@ fn common() -> Vec<JunkDef> {
             "Go (cache de módulos)",
             DESENVOLVIMENTO,
             Base::Home,
-            vec![whole("go/pkg/mod/cache/download")],
+            vec![whole("go/pkg/mod")],
         ),
         def(
             "pnpm-store",

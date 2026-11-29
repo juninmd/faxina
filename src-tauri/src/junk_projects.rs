@@ -57,6 +57,10 @@ pub struct Projects {
     marked: HashMap<Marker, Vec<PathBuf>>,
     /// Model stores discovered by `junk_models`; empty for the test constructor.
     models: Vec<PathBuf>,
+    /// Cargo target directories discovered by `junk_builds`.
+    build_caches: Vec<PathBuf>,
+    /// Package-manager stores discovered by `junk_builds`.
+    package_stores: Vec<PathBuf>,
 }
 
 struct Discovery<'a> {
@@ -83,13 +87,16 @@ impl Projects {
                     })
             })
             .collect();
-        Self::from_roots_excluding(&roots, &excluded).with_model_stores(&roots)
+        Self::from_roots_excluding(&roots, &excluded).with_volume_stores(&roots)
     }
 
-    /// Model stores found on the same volumes; only `discover` fills them, so tests that build a
-    /// fake tree never read the real disks.
-    pub fn with_model_stores(mut self, roots: &[PathBuf]) -> Self {
+    /// Volume stores found next to the projects: model caches, Cargo targets and package stores.
+    /// Only `discover` fills them, so tests that build a fake tree never read the real disks.
+    pub fn with_volume_stores(mut self, roots: &[PathBuf]) -> Self {
         self.models = crate::junk_models::discover(roots);
+        let stores = crate::junk_builds::discover(roots);
+        self.build_caches = stores.build;
+        self.package_stores = stores.packages;
         self
     }
 
@@ -141,6 +148,8 @@ impl Projects {
             Base::PythonProjects => &self.python,
             Base::Marked(marker) => self.marked.get(&marker).map_or(&[], Vec::as_slice),
             Base::ModelStores => &self.models,
+            Base::BuildCaches => &self.build_caches,
+            Base::PackageStores => &self.package_stores,
             _ => &[],
         }
     }
