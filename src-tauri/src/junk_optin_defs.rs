@@ -90,6 +90,14 @@ pub fn definitions() -> Vec<JunkDef> {
             caches("model-stores", "Lojas de modelos nas unidades", IA, Base::ModelStores, &[""]),
             "Apaga os modelos baixados (GGUF, safetensors, ONNX) das pastas de modelos encontradas nas unidades. Eles voltam a ser baixados quando você usar; pesos treinados localmente não têm outra cópia.",
         ),
+        opt_in(
+            caches("cargo-build-caches", "Caches de build do Cargo nas unidades", DESENVOLVIMENTO, Base::BuildCaches, &[""]),
+            "Apaga caches de compilação do Cargo (CARGO_TARGET_DIR) encontrados nas unidades. Os projetos continuam intactos, mas será preciso recompilar tudo, o que pode levar horas.",
+        ),
+        opt_in(
+            caches("package-stores", "Stores de pacotes nas unidades (pnpm, Yarn, npm)", DESENVOLVIMENTO, Base::PackageStores, &[""]),
+            "Apaga stores globais de pacotes. As dependências voltam a ser baixadas; node_modules ligados ao store podem precisar ser reinstalados.",
+        ),
     ];
     v.extend(platform());
     v
