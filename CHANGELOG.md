@@ -1,5 +1,12 @@
 # Changelog
 
+# [1.34.0](https://github.com/juninmd/faxina/compare/v1.33.0...v1.34.0) (2026-11-29)
+
+
+### Features
+
+* **junk:** group caches by category and widen the catalog ([#132](https://github.com/juninmd/faxina/issues/132)) ([71a4008](https://github.com/juninmd/faxina/commit/71a4008ec4d8832f825ab9d7c48c9354de41cdd7))
+
 # [1.33.0](https://github.com/juninmd/faxina/compare/v1.32.2...v1.33.0) (2026-11-27)
 
 
