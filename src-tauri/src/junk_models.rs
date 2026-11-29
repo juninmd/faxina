@@ -34,7 +34,7 @@ const STORE_NAMES: &[&str] = &[
 ];
 
 /// Names never descended into: OS data, installed software and personal libraries.
-const SKIP_NAMES: &[&str] = &[
+pub(crate) const SKIP_VOLUME_NAMES: &[&str] = &[
     "users",
     "windows",
     "program files",
@@ -97,7 +97,7 @@ fn walk(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {
             continue;
         }
         let name = entry.file_name().to_string_lossy().to_lowercase();
-        if SKIP_NAMES.contains(&name.as_str()) {
+        if SKIP_VOLUME_NAMES.contains(&name.as_str()) {
             continue;
         }
         let path = entry.path();

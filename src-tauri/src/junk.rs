@@ -104,6 +104,8 @@ pub fn base_dir(base: Base) -> Option<PathBuf> {
         Base::SteamLibraries => None,
         Base::NodeProjects | Base::RustProjects | Base::PythonProjects | Base::Marked(_) => None,
         Base::ModelStores => None,
+        Base::BuildCaches => None,
+        Base::PackageStores => None,
     }
 }
 
@@ -321,7 +323,7 @@ fn resolve(def: &JunkDef, rule: &Rule, projects: &Projects) -> Vec<PathBuf> {
                 .filter(|p| !protection.is_protected(p))
                 .collect()
         }
-        Base::ModelStores => projects
+        Base::ModelStores | Base::BuildCaches | Base::PackageStores => projects
             .roots(def.base)
             .iter()
             .flat_map(|base| expand(base, rule.path))
@@ -1251,7 +1253,7 @@ mod tests {
 
         let root = volume.path().to_path_buf();
         let projects = Projects::from_roots(std::slice::from_ref(&root))
-            .with_model_stores(std::slice::from_ref(&root));
+            .with_volume_stores(std::slice::from_ref(&root));
         let defs: Vec<_> = definitions()
             .into_iter()
             .filter(|d| matches!(d.base, Base::ModelStores))
@@ -1263,12 +1265,44 @@ mod tests {
         assert!(item.caution.is_some(), "a model store is never pre-ticked");
     }
 
+    #[test]
+    fn discovered_build_and_package_stores_become_opt_in_locations() {
+        let volume = tempfile::tempdir().unwrap();
+        let cargo = volume.path().join("cargo-build-cache");
+        fs::create_dir_all(cargo.join("15")).unwrap();
+        fs::write(cargo.join("15/CACHEDIR.TAG"), "Signature").unwrap();
+        fs::write(cargo.join("15/.rustc_info.json"), "{}").unwrap();
+        let pnpm = volume.path().join(".pnpm-store");
+        fs::create_dir_all(pnpm.join("v10")).unwrap();
+        fs::write(pnpm.join("v10/index.json"), "{}").unwrap();
+
+        let root = volume.path().to_path_buf();
+        let projects = Projects::from_roots(std::slice::from_ref(&root))
+            .with_volume_stores(std::slice::from_ref(&root));
+        let defs: Vec<_> = definitions()
+            .into_iter()
+            .filter(|d| matches!(d.base, Base::BuildCaches | Base::PackageStores))
+            .collect();
+        let items = scan_definitions(&defs, &projects);
+        let cargo_item = items.iter().find(|i| i.id == "cargo-build-caches").unwrap();
+        assert_eq!(cargo_item.paths, vec![cargo.to_string_lossy().into_owned()]);
+        assert!(cargo_item.caution.is_some());
+        let package_item = items.iter().find(|i| i.id == "package-stores").unwrap();
+        assert_eq!(
+            package_item.paths,
+            vec![pnpm.to_string_lossy().into_owned()]
+        );
+        assert!(package_item.caution.is_some());
+    }
+
     /// Manual smoke on the real profile: what the model/cache definitions find today.
     #[test]
     #[ignore = "reads the real profile; run explicitly with --ignored --nocapture"]
-    fn model_and_ai_locations_on_this_machine() {
+    fn new_locations_on_this_machine() {
         let wanted = [
             "model-stores",
+            "cargo-build-caches",
+            "package-stores",
             "ml-models",
             "unsloth-studio",
             "litert-models",
@@ -1279,6 +1313,12 @@ mod tests {
             "chrome-devtools-mcp",
             "whichllm-cache",
             "vscode-ripgrep",
+            "home-node-modules",
+            "home-electron-cache",
+            "expo-cache",
+            "pnpm-cache",
+            "win-tool-downloads",
+            "trivy-db",
         ];
         let projects = Projects::discover();
         let defs: Vec<_> = definitions()

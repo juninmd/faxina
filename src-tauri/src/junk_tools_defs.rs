@@ -1,13 +1,10 @@
 //! Package-manager, toolchain and creative-app caches beyond the core list in `junk_defs`.
 //! Everything here is re-downloaded or re-generated on demand; none of it is user data.
 
-#[cfg(windows)]
 use crate::junk_defs::caches;
 #[cfg(windows)]
 use crate::junk_defs::needs_closed;
-#[cfg(any(windows, target_os = "macos"))]
-use crate::junk_defs::opt_in;
-use crate::junk_defs::{def, whole, Base, JunkDef};
+use crate::junk_defs::{def, opt_in, whole, Base, JunkDef};
 #[allow(unused_imports)]
 use crate::junk_groups::*;
 
@@ -49,6 +46,16 @@ pub fn definitions() -> Vec<JunkDef> {
                 whole(".pub-cache/_temp"),
             ],
         ),
+        opt_in(
+            caches(
+                "home-node-modules",
+                "Dependências Node soltas na pasta pessoal",
+                DESENVOLVIMENTO,
+                Base::Home,
+                &["node_modules"],
+            ),
+            "Se esta pasta não pertence a um projeto (sem package.json ao lado), são dependências instaladas. Rode npm/pnpm install de novo; alterações feitas dentro dela se perdem.",
+        ),
     ];
     // Only the OS-specific lists mutate it, so Linux would warn on a plain `let mut`.
     #[cfg(any(windows, target_os = "macos"))]
@@ -88,6 +95,27 @@ fn home_cache() -> Vec<JunkDef> {
             DESENVOLVIMENTO,
             Base::Home,
             vec![whole(".cache/pre-commit")],
+        ),
+        caches(
+            "home-electron-cache",
+            "Electron e Electron-gyp (binários baixados)",
+            DESENVOLVIMENTO,
+            Base::Home,
+            &[".electron", ".electron-gyp"],
+        ),
+        caches(
+            "expo-cache",
+            "Expo (cache de desenvolvimento)",
+            DESENVOLVIMENTO,
+            Base::Home,
+            &[".expo"],
+        ),
+        caches(
+            "matplotlib-cache",
+            "Matplotlib (cache de fontes)",
+            DESENVOLVIMENTO,
+            Base::Home,
+            &[".matplotlib"],
         ),
     ]
 }
@@ -200,6 +228,49 @@ fn windows() -> Vec<JunkDef> {
                 "temp_vite/blob_storage",
                 "temp_vite/Shared Dictionary/cache",
             ],
+        ),
+        caches(
+            "win-tool-downloads",
+            "pip-audit, Black, Vitest, Prisma, FFmpeg, tree-sitter e Go (caches)",
+            DESENVOLVIMENTO,
+            Base::Local,
+            &[
+                "pip-audit",
+                "black",
+                "vitest",
+                "prisma-nodejs",
+                "checkpoint-nodejs",
+                "js-v8flags",
+                "ffmpeg-static-nodejs",
+                "tree-sitter-language-pack",
+                "golangci-lint",
+                "frida",
+                "goimports",
+            ],
+        ),
+        caches(
+            "pnpm-cache",
+            "pnpm (cache de metadados)",
+            DESENVOLVIMENTO,
+            Base::Local,
+            &["pnpm-cache"],
+        ),
+        opt_in(
+            caches(
+                "trivy-db",
+                "Trivy (banco de vulnerabilidades)",
+                DESENVOLVIMENTO,
+                Base::Local,
+                &["trivy"],
+            ),
+            "É o banco de vulnerabilidades baixado pelo Trivy. A próxima varredura baixa de novo.",
+        ),
+        def(
+            "home-thumbnails",
+            "Miniaturas de imagens (cache)",
+            SISTEMA,
+            Base::Home,
+            vec![whole(".thumbnails")],
         ),
         def(
             "thumbs",

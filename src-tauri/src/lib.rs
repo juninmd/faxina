@@ -10,6 +10,7 @@ mod history;
 mod junk;
 mod junk_ai_defs;
 mod junk_apps_defs;
+mod junk_builds;
 mod junk_defs;
 mod junk_desktop_defs;
 mod junk_groups;
