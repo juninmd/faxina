@@ -1,9 +1,11 @@
 import { count, gb, type Rule, totalSize, withoutSkipped } from "../domain";
+import { groupRules } from "../lib/grouping";
 import Icon from "./Icon";
 import RecycleBinCard from "./RecycleBinCard";
 
 export default function Review({
   rules,
+  groups,
   scanned,
   selected,
   skipped = {},
@@ -18,6 +20,8 @@ export default function Review({
   loading = false,
 }: {
   rules: Rule[];
+  /** Category order from the last scan; items are listed under their category. */
+  groups: string[];
   scanned: boolean;
   selected: string[];
   /** Locations left out per cache id. */
@@ -33,6 +37,7 @@ export default function Review({
   loading?: boolean;
 }) {
   const displayRules = rules.filter((r) => r.size > 0 || r.blocked);
+  const sections = groupRules(displayRules, groups);
   const picked = displayRules
     .filter((r) => selected.includes(r.id) && !excluded.includes(r.id) && !r.blocked)
     .map((r) => withoutSkipped(r, skipped[r.id]))
@@ -126,77 +131,91 @@ export default function Review({
             <section className="flex flex-col gap-3 rounded-2xl border border-slate-800/80 bg-slate-900/60 p-5 shadow-lg backdrop-blur-md lg:col-span-7">
               <div className="flex items-center justify-between pb-2 border-b border-slate-800/60">
                 <h2 className="text-base font-bold text-white">Itens encontrados</h2>
-                <span className="text-xs font-medium text-slate-400">{displayRules.length} categorias</span>
+                <span className="text-xs font-medium text-slate-400">
+                  {displayRules.length} itens · {sections.length} categorias
+                </span>
               </div>
-              <div className="flex flex-col gap-2">
-                {displayRules.map((r) => {
-                  const ignored = excluded.includes(r.id);
-                  const pick = pickedOf(r.id);
-                  const isSelected = !!pick;
-                  const partial = !!pick?.locations && pick.locations.length < (r.locations?.length ?? 0);
-                  const isDetail = detail.id === r.id;
-
-                  return (
-                    <div
-                      key={r.id}
-                      className={`group flex items-center gap-3 rounded-xl border p-3 transition-all ${
-                        isDetail
-                          ? "border-amber-500/40 bg-amber-500/5 shadow-xs"
-                          : isSelected
-                            ? "border-slate-700/80 bg-slate-850/60"
-                            : "border-slate-800/70 bg-slate-900/40 hover:border-slate-700 hover:bg-slate-850/40"
-                      } ${r.blocked || ignored ? "opacity-60" : ""}`}
-                    >
-                      <input
-                        type="checkbox"
-                        aria-label={`Selecionar ${r.app}: ${r.name}`}
-                        checked={isSelected}
-                        disabled={r.blocked || ignored}
-                        onChange={() => onSelect(r.id)}
-                        className="h-4 w-4 cursor-pointer rounded border-slate-700 accent-amber-500 disabled:cursor-not-allowed"
-                      />
-                      <button
-                        type="button"
-                        className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left"
-                        onClick={() => onDetail(r)}
-                      >
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-slate-700 to-slate-800 font-bold text-sm text-white shadow-xs">
-                          {r.app.slice(0, 1)}
-                        </span>
-                        <span className="flex min-w-0 flex-1 flex-col">
-                          <strong className="truncate text-sm font-semibold text-white group-hover:text-amber-300">
-                            {r.name}
-                          </strong>
-                          <span className="text-xs text-slate-400">
-                            {r.app} · {count(partial ? pick.files : r.files)} arquivos
-                            {partial && ` · ${pick.locations?.length} de ${r.locations?.length} locais`}
-                          </span>
-                          {(r.blocked || ignored || r.busy || r.caution) && (
-                            <span
-                              className={`mt-0.5 text-[11px] font-medium ${
-                                r.blocked || ignored ? "text-slate-400" : "text-amber-400"
-                              }`}
-                            >
-                              {r.blocked
-                                ? "Protegido · dados pessoais"
-                                : ignored
-                                  ? "Excluído por você"
-                                  : r.busy
-                                    ? r.running?.length
-                                      ? `Feche ${r.running.join(", ")} para limpar · será ignorado`
-                                      : "App aberto · será ignorado se bloqueado"
-                                    : r.caution}
-                            </span>
-                          )}
-                        </span>
-                        <b className="font-mono text-sm font-bold text-slate-200">{gb(partial ? pick.size : r.size)}</b>
-                        <span className="text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-white">
-                          ›
-                        </span>
-                      </button>
+              <div className="flex flex-col gap-4">
+                {sections.map(([group, items]) => (
+                  <section key={group} className="flex flex-col gap-2">
+                    <div className="flex items-center justify-between px-1">
+                      <h3 className="text-[11px] font-bold tracking-widest text-slate-400 uppercase">{group}</h3>
+                      <span className="font-mono text-[11px] font-semibold text-slate-500">
+                        {items.length} · {gb(items.reduce((sum, item) => sum + item.size, 0))}
+                      </span>
                     </div>
-                  );
-                })}
+                    {items.map((r) => {
+                      const ignored = excluded.includes(r.id);
+                      const pick = pickedOf(r.id);
+                      const isSelected = !!pick;
+                      const partial = !!pick?.locations && pick.locations.length < (r.locations?.length ?? 0);
+                      const isDetail = detail.id === r.id;
+
+                      return (
+                        <div
+                          key={r.id}
+                          className={`group flex items-center gap-3 rounded-xl border p-3 transition-all ${
+                            isDetail
+                              ? "border-amber-500/40 bg-amber-500/5 shadow-xs"
+                              : isSelected
+                                ? "border-slate-700/80 bg-slate-850/60"
+                                : "border-slate-800/70 bg-slate-900/40 hover:border-slate-700 hover:bg-slate-850/40"
+                          } ${r.blocked || ignored ? "opacity-60" : ""}`}
+                        >
+                          <input
+                            type="checkbox"
+                            aria-label={`Selecionar ${r.app}: ${r.name}`}
+                            checked={isSelected}
+                            disabled={r.blocked || ignored}
+                            onChange={() => onSelect(r.id)}
+                            className="h-4 w-4 cursor-pointer rounded border-slate-700 accent-amber-500 disabled:cursor-not-allowed"
+                          />
+                          <button
+                            type="button"
+                            className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left"
+                            onClick={() => onDetail(r)}
+                          >
+                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-slate-700 to-slate-800 font-bold text-sm text-white shadow-xs">
+                              {r.app.slice(0, 1)}
+                            </span>
+                            <span className="flex min-w-0 flex-1 flex-col">
+                              <strong className="truncate text-sm font-semibold text-white group-hover:text-amber-300">
+                                {r.name}
+                              </strong>
+                              <span className="text-xs text-slate-400">
+                                {r.app} · {count(partial ? pick.files : r.files)} arquivos
+                                {partial && ` · ${pick.locations?.length} de ${r.locations?.length} locais`}
+                              </span>
+                              {(r.blocked || ignored || r.busy || r.caution) && (
+                                <span
+                                  className={`mt-0.5 text-[11px] font-medium ${
+                                    r.blocked || ignored ? "text-slate-400" : "text-amber-400"
+                                  }`}
+                                >
+                                  {r.blocked
+                                    ? "Protegido · dados pessoais"
+                                    : ignored
+                                      ? "Excluído por você"
+                                      : r.busy
+                                        ? r.running?.length
+                                          ? `Feche ${r.running.join(", ")} para limpar · será ignorado`
+                                          : "App aberto · será ignorado se bloqueado"
+                                        : r.caution}
+                                </span>
+                              )}
+                            </span>
+                            <b className="font-mono text-sm font-bold text-slate-200">
+                              {gb(partial ? pick.size : r.size)}
+                            </b>
+                            <span className="text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-white">
+                              ›
+                            </span>
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </section>
+                ))}
               </div>
               <div className="mt-2 flex items-center gap-2 pt-3 border-t border-slate-800/60 text-xs text-slate-400">
                 <Icon name="shield" size={15} />

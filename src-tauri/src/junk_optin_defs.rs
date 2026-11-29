@@ -1,4 +1,6 @@
-use crate::junk_defs::{caches, def, matching, opt_in, Base, JunkDef, APPS, DEV};
+use crate::junk_defs::{caches, def, matching, opt_in, Base, JunkDef};
+#[allow(unused_imports)]
+use crate::junk_groups::*;
 use crate::junk_projects::Marker;
 #[cfg(windows)]
 use std::time::Duration;
@@ -11,77 +13,77 @@ const MODELS: &str = "Modelos que você baixou. Voltam a ser baixados na próxim
 pub fn definitions() -> Vec<JunkDef> {
     let mut v = vec![
         opt_in(
-            caches("project-node-deps", "Dependências Node nas unidades", DEV, Base::NodeProjects, &["node_modules"]),
+            caches("project-node-deps", "Dependências Node nas unidades", DESENVOLVIMENTO, Base::NodeProjects, &["node_modules"]),
             "Será preciso reinstalar as dependências. Pacotes locais ou alterações dentro de node_modules podem ser perdidos.",
         ),
         opt_in(
-            caches("project-rust-builds", "Compilações Rust nas unidades", DEV, Base::RustProjects, &["target"]),
+            caches("project-rust-builds", "Compilações Rust nas unidades", DESENVOLVIMENTO, Base::RustProjects, &["target"]),
             "Será preciso recompilar os projetos. Binários e outros arquivos guardados em target serão removidos.",
         ),
         opt_in(
-            caches("project-gradle-builds", "Compilações Gradle nas unidades", DEV, Base::Marked(Marker::Gradle), &["build", ".gradle"]),
+            caches("project-gradle-builds", "Compilações Gradle nas unidades", DESENVOLVIMENTO, Base::Marked(Marker::Gradle), &["build", ".gradle"]),
             REBUILD,
         ),
         opt_in(
-            caches("project-maven-builds", "Compilações Maven nas unidades", DEV, Base::Marked(Marker::Maven), &["target"]),
+            caches("project-maven-builds", "Compilações Maven nas unidades", DESENVOLVIMENTO, Base::Marked(Marker::Maven), &["target"]),
             REBUILD,
         ),
         opt_in(
-            caches("project-flutter-builds", "Compilações Flutter/Dart nas unidades", DEV, Base::Marked(Marker::Flutter), &["build", ".dart_tool"]),
+            caches("project-flutter-builds", "Compilações Flutter/Dart nas unidades", DESENVOLVIMENTO, Base::Marked(Marker::Flutter), &["build", ".dart_tool"]),
             REBUILD,
         ),
         opt_in(
-            caches("project-composer-deps", "Dependências PHP (vendor) nas unidades", DEV, Base::Marked(Marker::Composer), &["vendor"]),
+            caches("project-composer-deps", "Dependências PHP (vendor) nas unidades", DESENVOLVIMENTO, Base::Marked(Marker::Composer), &["vendor"]),
             "Será preciso rodar composer install de novo. Pacotes locais ou alterações dentro de vendor podem ser perdidos.",
         ),
         opt_in(
-            caches("project-terraform-plugins", "Plugins Terraform (.terraform) nas unidades", DEV, Base::Marked(Marker::Terraform), &[".terraform"]),
+            caches("project-terraform-plugins", "Plugins Terraform (.terraform) nas unidades", INFRA, Base::Marked(Marker::Terraform), &[".terraform"]),
             "Será preciso rodar terraform init de novo. O estado local guardado em .terraform também é removido.",
         ),
         opt_in(
-            caches("project-dotnet-builds", "Compilações .NET (bin/obj) nas unidades", DEV, Base::Marked(Marker::Dotnet), &["bin", "obj"]),
+            caches("project-dotnet-builds", "Compilações .NET (bin/obj) nas unidades", DESENVOLVIMENTO, Base::Marked(Marker::Dotnet), &["bin", "obj"]),
             REBUILD,
         ),
         opt_in(
-            caches("project-haskell-builds", "Compilações Haskell nas unidades", DEV, Base::Marked(Marker::Haskell), &[".stack-work", "dist-newstyle"]),
+            caches("project-haskell-builds", "Compilações Haskell nas unidades", DESENVOLVIMENTO, Base::Marked(Marker::Haskell), &[".stack-work", "dist-newstyle"]),
             REBUILD,
         ),
         opt_in(
-            caches("project-elixir-builds", "Compilações Elixir (_build) nas unidades", DEV, Base::Marked(Marker::Elixir), &["_build"]),
+            caches("project-elixir-builds", "Compilações Elixir (_build) nas unidades", DESENVOLVIMENTO, Base::Marked(Marker::Elixir), &["_build"]),
             REBUILD,
         ),
         opt_in(
-            caches("project-zig-builds", "Compilações Zig nas unidades", DEV, Base::Marked(Marker::Zig), &[".zig-cache", "zig-out"]),
+            caches("project-zig-builds", "Compilações Zig nas unidades", DESENVOLVIMENTO, Base::Marked(Marker::Zig), &[".zig-cache", "zig-out"]),
             REBUILD,
         ),
         opt_in(
-            caches("ollama-models", "Modelos do Ollama", DEV, Base::Home, &[".ollama/models"]),
+            caches("ollama-models", "Modelos do Ollama", IA, Base::Home, &[".ollama/models"]),
             MODELS,
         ),
         opt_in(
-            caches("lmstudio-models", "Modelos do LM Studio", DEV, Base::Home, &[".lmstudio/models"]),
+            caches("lmstudio-models", "Modelos do LM Studio", IA, Base::Home, &[".lmstudio/models"]),
             MODELS,
         ),
         opt_in(
             def(
                 "gpt4all-models",
                 "Modelos do GPT4All",
-                DEV,
+                IA,
                 Base::Local,
                 vec![matching("nomic.ai/GPT4All", &["*.gguf", "*.bin"], false)],
             ),
             "Só os arquivos de modelo (.gguf/.bin); conversas e documentos ficam. Precisam ser baixados de novo.",
         ),
         opt_in(
-            caches("android-avd", "Emuladores Android (AVDs)", DEV, Base::Home, &[".android/avd"]),
+            caches("android-avd", "Emuladores Android (AVDs)", DESENVOLVIMENTO, Base::Home, &[".android/avd"]),
             "Apaga os emuladores e os apps e dados instalados neles. É preciso recriá-los no Android Studio.",
         ),
         opt_in(
-            caches("vagrant-boxes", "Vagrant (boxes)", DEV, Base::Home, &[".vagrant.d/boxes"]),
+            caches("vagrant-boxes", "Vagrant (boxes)", INFRA, Base::Home, &[".vagrant.d/boxes"]),
             "As boxes são baixadas de novo ao subir a VM; máquinas já criadas podem deixar de iniciar.",
         ),
         opt_in(
-            caches("conan-packages", "Conan (pacotes e receitas locais)", DEV, Base::Home, &[".conan2/p", ".conan/data"]),
+            caches("conan-packages", "Conan (pacotes e receitas locais)", DESENVOLVIMENTO, Base::Home, &[".conan2/p", ".conan/data"]),
             "Inclui pacotes que você criou localmente com `conan create`; esses não podem ser baixados de novo.",
         ),
     ];
@@ -91,10 +93,10 @@ pub fn definitions() -> Vec<JunkDef> {
 
 #[cfg(windows)]
 fn platform() -> Vec<JunkDef> {
-    use crate::junk_defs::INSTALLERS;
+    use crate::junk_groups::{INSTALADORES, SISTEMA};
 
     let windows_temp = opt_in(
-        caches("windows-temp", "Temporários do Windows", crate::junk_defs::SYS, Base::WindowsTemp, &[""]),
+        caches("windows-temp", "Temporários do Windows", SISTEMA, Base::WindowsTemp, &[""]),
         "Arquivos temporários do sistema. Itens com menos de um dia são preservados; alguns arquivos em uso ou sem permissão podem permanecer.",
     );
     let windows_temp = JunkDef {
@@ -106,7 +108,7 @@ fn platform() -> Vec<JunkDef> {
         caches(
             "amd-installer-files",
             "Pacotes de driver extraídos (AMD)",
-            INSTALLERS,
+            INSTALADORES,
             Base::SystemDrive,
             &["AMD"],
         ),
@@ -121,36 +123,40 @@ fn platform() -> Vec<JunkDef> {
         windows_temp,
         amd_installer,
         opt_in(
-            caches("android-images", "Imagens de sistema do Android SDK", DEV, Base::Local, &["Android/Sdk/system-images"]),
+            caches("squirrel-installers", "Instaladores Squirrel (temporários)", INSTALADORES, Base::Local, &["SquirrelTemp"]),
+            "Restos dos instaladores Squirrel usados por muitos aplicativos Electron. Só voltam a ser baixados se você reinstalar ou atualizar esses aplicativos.",
+        ),
+        opt_in(
+            caches("android-images", "Imagens de sistema do Android SDK", DESENVOLVIMENTO, Base::Local, &["Android/Sdk/system-images"]),
             "Cada imagem tem GBs e precisa ser baixada de novo pelo SDK Manager para criar emuladores.",
         ),
         opt_in(
             def(
                 "docker-disk",
                 "Disco do Docker Desktop (WSL)",
-                DEV,
+                INFRA,
                 Base::Local,
                 vec![matching("Docker/wsl", &["docker_data.vhdx", "ext4.vhdx"], true)],
             ),
             "APAGA todas as imagens, containers e VOLUMES (bancos de dados incluídos) do Docker. Feche o Docker antes; não há como recuperar os volumes.",
         ),
         opt_in(
-            caches("office-upload", "Cache de arquivos do Office", APPS, Base::Local, &["Microsoft/Office/16.0/OfficeFileCache"]),
+            caches("office-upload", "Cache de arquivos do Office", PRODUTIVIDADE, Base::Local, &["Microsoft/Office/16.0/OfficeFileCache"]),
             "Pode conter alterações ainda não sincronizadas de documentos abertos no Office. Confira o Centro de Upload antes.",
         ),
         opt_in(
-            caches("lmstudio-legacy", "Modelos do LM Studio (pasta antiga)", DEV, Base::Home, &[".cache/lm-studio/models"]),
+            caches("lmstudio-legacy", "Modelos do LM Studio (pasta antiga)", IA, Base::Home, &[".cache/lm-studio/models"]),
             MODELS,
         ),
         opt_in(
-            caches("iphone-backups", "Backups do iPhone/iPad", APPS, Base::Roaming, &["Apple Computer/MobileSync/Backup"]),
+            caches("iphone-backups", "Backups do iPhone/iPad", SISTEMA, Base::Roaming, &["Apple Computer/MobileSync/Backup"]),
             "São cópias do seu aparelho e podem ser a única. Só apague se tiver outro backup (iCloud, por exemplo).",
         ),
         opt_in(
             caches(
                 "steam-partial",
                 "Steam (downloads em andamento)",
-                APPS,
+                JOGOS,
                 Base::SteamLibraries,
                 &["steamapps/downloading", "steamapps/temp"],
             ),
@@ -163,22 +169,22 @@ fn platform() -> Vec<JunkDef> {
 fn platform() -> Vec<JunkDef> {
     vec![
         opt_in(
-            caches("android-images", "Imagens de sistema do Android SDK", DEV, Base::Home, &["Library/Android/sdk/system-images"]),
+            caches("android-images", "Imagens de sistema do Android SDK", DESENVOLVIMENTO, Base::Home, &["Library/Android/sdk/system-images"]),
             "Cada imagem tem GBs e precisa ser baixada de novo pelo SDK Manager para criar emuladores.",
         ),
         opt_in(
-            caches("xcode-archives", "Xcode Archives", DEV, Base::Home, &["Library/Developer/Xcode/Archives"]),
+            caches("xcode-archives", "Xcode Archives", DESENVOLVIMENTO, Base::Home, &["Library/Developer/Xcode/Archives"]),
             "São os builds de release com símbolos (dSYMs). Sem eles, relatórios de falha de versões publicadas ficam ilegíveis.",
         ),
         opt_in(
-            caches("simulators", "Simuladores do iOS (dispositivos)", DEV, Base::Home, &["Library/Developer/CoreSimulator/Devices"]),
+            caches("simulators", "Simuladores do iOS (dispositivos)", DESENVOLVIMENTO, Base::Home, &["Library/Developer/CoreSimulator/Devices"]),
             "Apaga os simuladores com os apps e dados instalados neles; o Xcode recria os padrão.",
         ),
         opt_in(
             def(
                 "docker-disk",
                 "Disco do Docker Desktop",
-                DEV,
+                INFRA,
                 Base::Home,
                 vec![matching(
                     "Library/Containers/com.docker.docker/Data/vms",
@@ -189,11 +195,11 @@ fn platform() -> Vec<JunkDef> {
             "APAGA todas as imagens, containers e VOLUMES (bancos de dados incluídos) do Docker. Feche o Docker antes; não há como recuperar os volumes.",
         ),
         opt_in(
-            caches("iphone-backups", "Backups do iPhone/iPad", APPS, Base::Home, &["Library/Application Support/MobileSync/Backup"]),
+            caches("iphone-backups", "Backups do iPhone/iPad", SISTEMA, Base::Home, &["Library/Application Support/MobileSync/Backup"]),
             "São cópias do seu aparelho e podem ser a única. Só apague se tiver outro backup (iCloud, por exemplo).",
         ),
         opt_in(
-            caches("lmstudio-legacy", "Modelos do LM Studio (pasta antiga)", DEV, Base::Home, &[".cache/lm-studio/models"]),
+            caches("lmstudio-legacy", "Modelos do LM Studio (pasta antiga)", IA, Base::Home, &[".cache/lm-studio/models"]),
             MODELS,
         ),
     ]
@@ -203,11 +209,11 @@ fn platform() -> Vec<JunkDef> {
 fn platform() -> Vec<JunkDef> {
     vec![
         opt_in(
-            caches("android-images", "Imagens de sistema do Android SDK", DEV, Base::Home, &["Android/Sdk/system-images"]),
+            caches("android-images", "Imagens de sistema do Android SDK", DESENVOLVIMENTO, Base::Home, &["Android/Sdk/system-images"]),
             "Cada imagem tem GBs e precisa ser baixada de novo pelo SDK Manager para criar emuladores.",
         ),
         opt_in(
-            caches("steam-partial", "Steam (downloads em andamento)", APPS, Base::Local, &["Steam/steamapps/downloading", "Steam/steamapps/temp"]),
+            caches("steam-partial", "Steam (downloads em andamento)", JOGOS, Base::Local, &["Steam/steamapps/downloading", "Steam/steamapps/temp"]),
             "Cancela atualizações e instalações pendentes; o Steam recomeça o download do zero.",
         ),
     ]

@@ -927,7 +927,7 @@ mod tests {
         // The leftovers that no one finds by browsing: installer payloads, update downloads, logs.
         for item in items
             .iter()
-            .filter(|i| i.group == crate::junk_defs::INSTALLERS || i.id.starts_with("win-"))
+            .filter(|i| i.group == crate::junk_groups::INSTALADORES || i.id.starts_with("win-"))
         {
             println!(
                 "{} [{}]: bytes={} files={} first={}",

@@ -1,17 +1,20 @@
 //! Chromium/Electron app caches, launchers and messengers. Only cache, GPU, logs and crash folders;
 //! never local storage, IndexedDB or anything that could hold a login.
 
-use crate::junk_defs::{caches, Base, JunkDef, APPS};
+use crate::junk_defs::{caches, Base, JunkDef};
 #[cfg(windows)]
 use crate::junk_defs::{def, needs_closed, whole, Rule};
+#[allow(unused_imports)]
+use crate::junk_groups::*;
 
-/// The cache folders every Electron app keeps next to its profile.
+/// The cache folders every Electron app keeps next to its profile. `group` is the review category,
+/// because the same folder layout belongs to editors, messengers and assistants alike.
 macro_rules! electron {
-    ($id:expr, $label:expr, $dir:literal) => {
+    ($id:expr, $label:expr, $group:expr, $dir:literal) => {
         caches(
             $id,
             $label,
-            APPS,
+            $group,
             Base::Config,
             &[
                 concat!($dir, "/Cache"),
@@ -43,37 +46,85 @@ pub fn definitions() -> Vec<JunkDef> {
         electron!(
             "vscode-insiders",
             "VS Code Insiders (cache e logs)",
+            EDITORES,
             "Code - Insiders"
         ),
-        electron!("vscodium", "VSCodium (cache e logs)", "VSCodium"),
-        electron!("windsurf", "Windsurf (cache e logs)", "Windsurf"),
-        electron!("trae", "Trae (cache e logs)", "Trae"),
-        electron!("kiro", "Kiro (cache e logs)", "Kiro"),
-        electron!("antigravity", "Antigravity (cache e logs)", "Antigravity"),
-        electron!("claude-desktop", "Claude Desktop (cache e logs)", "Claude"),
+        electron!("vscodium", "VSCodium (cache e logs)", EDITORES, "VSCodium"),
+        electron!("windsurf", "Windsurf (cache e logs)", EDITORES, "Windsurf"),
+        electron!("trae", "Trae (cache e logs)", EDITORES, "Trae"),
+        electron!("kiro", "Kiro (cache e logs)", EDITORES, "Kiro"),
+        electron!(
+            "antigravity",
+            "Antigravity (cache e logs)",
+            EDITORES,
+            "Antigravity"
+        ),
+        electron!(
+            "claude-desktop",
+            "Claude Desktop (cache e logs)",
+            IA,
+            "Claude"
+        ),
         electron!(
             "lmstudio-app",
             "LM Studio (cache do aplicativo)",
+            IA,
             "LM Studio"
         ),
-        electron!("notion", "Notion (cache e logs)", "Notion"),
-        electron!("postman", "Postman (cache e logs)", "Postman"),
-        electron!("obsidian", "Obsidian (cache do aplicativo)", "obsidian"),
-        electron!("figma", "Figma (cache e logs)", "Figma"),
-        electron!("insomnia", "Insomnia (cache e logs)", "Insomnia"),
+        electron!("chatgpt", "ChatGPT (cache e logs)", IA, "ChatGPT"),
+        electron!(
+            "perplexity-desktop",
+            "Perplexity (cache e logs)",
+            IA,
+            "Perplexity"
+        ),
+        electron!("notion", "Notion (cache e logs)", PRODUTIVIDADE, "Notion"),
+        electron!(
+            "postman",
+            "Postman (cache e logs)",
+            DESENVOLVIMENTO,
+            "Postman"
+        ),
+        electron!(
+            "obsidian",
+            "Obsidian (cache do aplicativo)",
+            PRODUTIVIDADE,
+            "obsidian"
+        ),
+        electron!("figma", "Figma (cache e logs)", MIDIA, "Figma"),
+        electron!(
+            "insomnia",
+            "Insomnia (cache e logs)",
+            DESENVOLVIMENTO,
+            "Insomnia"
+        ),
         electron!(
             "github-desktop",
             "GitHub Desktop (cache e logs)",
+            DESENVOLVIMENTO,
             "GitHub Desktop"
+        ),
+        electron!("element", "Element (cache e logs)", COMUNICACAO, "Element"),
+        electron!(
+            "mattermost",
+            "Mattermost (cache e logs)",
+            COMUNICACAO,
+            "Mattermost"
+        ),
+        electron!(
+            "rocket-chat",
+            "Rocket.Chat (cache e logs)",
+            COMUNICACAO,
+            "Rocket.Chat"
         ),
     ];
     // Windows already lists these four under Roaming in `junk_defs`.
     #[cfg(not(windows))]
     v.extend([
-        electron!("vscode", "VS Code (cache e logs)", "Code"),
-        electron!("cursor", "Cursor (cache e logs)", "Cursor"),
-        electron!("discord", "Discord (cache e logs)", "discord"),
-        electron!("slack", "Slack (cache e logs)", "Slack"),
+        electron!("vscode", "VS Code (cache e logs)", EDITORES, "Code"),
+        electron!("cursor", "Cursor (cache e logs)", EDITORES, "Cursor"),
+        electron!("discord", "Discord (cache e logs)", COMUNICACAO, "discord"),
+        electron!("slack", "Slack (cache e logs)", COMUNICACAO, "Slack"),
     ]);
     v.extend(platform());
     v
@@ -85,7 +136,7 @@ fn platform() -> Vec<JunkDef> {
         def(
             "webview2-caches",
             "Apps WebView2 (cache de renderização)",
-            APPS,
+            SISTEMA,
             Base::Local,
             webview2_cache_rules(),
         ),
@@ -95,7 +146,7 @@ fn platform() -> Vec<JunkDef> {
         caches(
             "steam-cache",
             "Steam (cache de shaders dos jogos)",
-            APPS,
+            JOGOS,
             Base::SteamLibraries,
             &["steamapps/shadercache"],
         ),
@@ -104,10 +155,22 @@ fn platform() -> Vec<JunkDef> {
     vec![
         webview2,
         steam_shaders,
+        electron!(
+            "discord-canary",
+            "Discord Canary (cache e logs)",
+            COMUNICACAO,
+            "discordcanary"
+        ),
+        electron!(
+            "discord-ptb",
+            "Discord PTB (cache e logs)",
+            COMUNICACAO,
+            "discordptb"
+        ),
         caches(
             "epic-web",
             "Epic Games Launcher (cache web e logs)",
-            APPS,
+            JOGOS,
             Base::Local,
             &[
                 "EpicGamesLauncher/Saved/webcache*",
@@ -115,9 +178,30 @@ fn platform() -> Vec<JunkDef> {
             ],
         ),
         caches(
+            "gog-logs",
+            "GOG Galaxy (cache web e logs)",
+            JOGOS,
+            Base::ProgramData,
+            &["GOG.com/Galaxy/logs", "GOG.com/Galaxy/webcache"],
+        ),
+        caches(
+            "ubisoft-logs",
+            "Ubisoft Connect (logs)",
+            JOGOS,
+            Base::Local,
+            &["Ubisoft Game Launcher/logs"],
+        ),
+        caches(
+            "rockstar-logs",
+            "Rockstar Games (logs)",
+            JOGOS,
+            Base::Local,
+            &["Rockstar Games/Social Club/logs"],
+        ),
+        caches(
             "telegram",
             "Telegram (cache de mídia)",
-            APPS,
+            COMUNICACAO,
             Base::Roaming,
             &[
                 "Telegram Desktop/tdata/user_data/cache",
@@ -127,7 +211,7 @@ fn platform() -> Vec<JunkDef> {
         caches(
             "teams-new",
             "Microsoft Teams (cache do app novo)",
-            APPS,
+            COMUNICACAO,
             Base::Local,
             &[
                 "Packages/MSTeams_*/LocalCache/Microsoft/MSTeams/EBWebView/Default/Cache",
@@ -138,9 +222,16 @@ fn platform() -> Vec<JunkDef> {
         caches(
             "onedrive-logs",
             "OneDrive (logs)",
-            APPS,
+            PRODUTIVIDADE,
             Base::Local,
             &["Microsoft/OneDrive/logs"],
+        ),
+        caches(
+            "office-telemetry",
+            "Microsoft Office (logs de telemetria)",
+            PRODUTIVIDADE,
+            Base::Local,
+            &["Microsoft/Office/OTele"],
         ),
     ]
 }
@@ -183,14 +274,14 @@ fn platform() -> Vec<JunkDef> {
         caches(
             "steam-cache",
             "Steam (shaders e cache web)",
-            APPS,
+            JOGOS,
             Base::Local,
             &["Steam/steamapps/shadercache", "Steam/config/htmlcache"],
         ),
         caches(
             "telegram",
             "Telegram (cache de mídia)",
-            APPS,
+            COMUNICACAO,
             Base::Local,
             &[
                 "Telegram Desktop/tdata/user_data/cache",
@@ -200,7 +291,7 @@ fn platform() -> Vec<JunkDef> {
         caches(
             "crash-reports",
             "Relatórios de falha do macOS",
-            APPS,
+            SISTEMA,
             Base::Home,
             &["Library/Application Support/CrashReporter"],
         ),
@@ -213,14 +304,14 @@ fn platform() -> Vec<JunkDef> {
         caches(
             "steam-cache",
             "Steam (shaders e cache web)",
-            APPS,
+            JOGOS,
             Base::Local,
             &["Steam/steamapps/shadercache", "Steam/config/htmlcache"],
         ),
         caches(
             "telegram",
             "Telegram (cache de mídia)",
-            APPS,
+            COMUNICACAO,
             Base::Local,
             &[
                 "TelegramDesktop/tdata/user_data/cache",
@@ -230,7 +321,7 @@ fn platform() -> Vec<JunkDef> {
         caches(
             "flatpak-snap",
             "Flatpak e Snap (caches dos apps)",
-            APPS,
+            SISTEMA,
             Base::Home,
             &[".var/app/*/cache", "snap/*/common/.cache"],
         ),
