@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.37.1](https://github.com/juninmd/faxina/compare/v1.37.0...v1.37.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* **deps:** bump tauri-plugin-updater so zip reaches 9.9.0 ([#136](https://github.com/juninmd/faxina/issues/136)) ([8e59343](https://github.com/juninmd/faxina/commit/8e59343409130c02372bde51b13f45122eca688b))
+
 # [1.37.0](https://github.com/juninmd/faxina/compare/v1.36.0...v1.37.0) (2026-11-29)
 
 
