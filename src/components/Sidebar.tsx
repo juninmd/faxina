@@ -300,7 +300,7 @@ export function Sidebar({ selection, scanTotal, suggestions, disk, marked, onTog
           <div className="mt-2 h-1.5 rounded bg-[var(--color-panel-2)]">
             <div
               className="h-full rounded bg-[#6b7a99]"
-              style={{ width: `${((disk.total - disk.free) / disk.total) * 100}%` }}
+              style={{ width: `${((disk.total - disk.free) / (disk.total || 1)) * 100}%` }}
             />
           </div>
           <div className="mt-2 flex justify-between text-xs text-[var(--color-muted)]">

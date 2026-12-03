@@ -630,6 +630,8 @@ export function createReport(
   actualFreed?: number,
   actualSkipped?: number,
   actualFiles?: number,
+  /** Bytes that went to the trash whatever the destination (dangling links, worktrees). */
+  alwaysTrashed = 0,
 ): Report {
   const done = rules.filter((r) => !r.busy && !r.blocked);
   const selected = totalSize(rules);
@@ -642,10 +644,10 @@ export function createReport(
     date: new Date().toISOString(),
     selected,
     removed,
-    trashed: destination === "trash" ? removed : 0,
-    permanent: destination === "permanent" ? removed : 0,
+    trashed: destination === "trash" ? removed : Math.min(alwaysTrashed, removed),
+    permanent: destination === "permanent" ? Math.max(0, removed - alwaysTrashed) : 0,
     // Only a permanent delete frees disk space; the trash still occupies the volume.
-    observed: destination === "permanent" ? removed : 0,
+    observed: destination === "permanent" ? Math.max(0, removed - alwaysTrashed) : 0,
     skipped,
     files,
     destination,

@@ -58,9 +58,13 @@ export function DupesPanel({
   });
   const ignore = parseExcludedNames(ignoreText);
 
+  // The search whose progress is shown (0: none); a newer search after a reset takes it over.
+  const searching = useRef(0);
+  const runs = useRef(0);
   useEffect(() => setRoot((r) => r || defaultRoot), [defaultRoot]);
   useEffect(() => {
-    const un = listen<DupTick>("dupes-progress", (e) => setTick(e.payload));
+    // A tick emitted just before the search returned can land after it: only a live search shows one.
+    const un = listen<DupTick>("dupes-progress", (e) => searching.current !== 0 && setTick(e.payload));
     return () => {
       un.then((f) => f());
     };
@@ -69,10 +73,13 @@ export function DupesPanel({
   // Results belong to the folder and size they were searched with; a change makes them stale.
   // A search still running when that happens must not write its results either.
   const epoch = useRef(0);
+  const cancel = () => {
+    api.cancelDuplicates().catch((e) => setError(String(e)));
+  };
   const resetResults = () => {
     epoch.current += 1;
     // A search still running is no longer wanted: stop it and clear its progress, or the button sticks.
-    if (tick) api.cancelDuplicates();
+    if (tick) cancel();
     setTick(null);
     setGroups(null);
     setPicked(new Set());
@@ -94,6 +101,8 @@ export function DupesPanel({
     setGroups(null);
     setShown(PAGE);
     setTick({ stage: 0, done: 0, total: 0 });
+    const run = ++runs.current;
+    searching.current = run;
     try {
       const found = await api.findDuplicates(root, minSize, ignore.names);
       if (mine !== epoch.current) return;
@@ -103,6 +112,7 @@ export function DupesPanel({
     } catch (e) {
       if (mine === epoch.current) setError(String(e));
     } finally {
+      if (searching.current === run) searching.current = 0;
       if (mine === epoch.current) setTick(null);
     }
   };
@@ -253,7 +263,7 @@ export function DupesPanel({
         ) : (
           <button
             type="button"
-            onClick={() => api.cancelDuplicates()}
+            onClick={cancel}
             className="cursor-pointer rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-750"
           >
             Cancelar (

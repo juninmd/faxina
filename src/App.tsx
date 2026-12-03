@@ -299,48 +299,71 @@ export default function App() {
         let skipped = 0;
         let removed = 0;
         let reason: string | undefined;
+        // Links and worktrees always go to the trash, whatever the dialog says.
+        let alwaysTrashed = 0;
         const gone = new Set<string>();
-        const tally = (r: { freed: number; failed: { error: string }[] }, done: string[]) => {
+        const tally = (r: { freed: number; failed: { error: string }[] }, done: string[], trashOnly = false) => {
           for (const p of done) gone.add(p);
           freed += r.freed;
+          if (trashOnly) alwaysTrashed += r.freed;
           failed += r.failed.length;
           skipped += r.failed.length;
           removed += done.length;
           reason ??= r.failed[0]?.error;
         };
+        // A failing step must not hide what the earlier ones already removed.
+        const step = async (run: () => Promise<void>) => {
+          try {
+            await run();
+          } catch (e) {
+            failed += 1;
+            reason ??= String(e);
+          }
+        };
         if (plan.paths.length) {
-          const r = await api.deletePaths(plan.paths, permanent);
-          tally(r, r.deleted);
+          await step(async () => {
+            const r = await api.deletePaths(plan.paths, permanent);
+            tally(r, r.deleted);
+          });
         }
         // Dangling links and worktrees have their own commands and checks; both always use the trash.
         if (plan.links.length) {
-          const r = await api.deleteBrokenLinks(plan.links);
-          tally(r, r.deleted);
+          await step(async () => {
+            const r = await api.deleteBrokenLinks(plan.links);
+            tally(r, r.deleted, true);
+          });
         }
-        if (plan.worktrees.length) {
-          // The level picked in the panel travels with the item: a forced removal is never widened
-          // to the whole batch, and a synced one is never widened at all.
-          for (const [optIn, paths] of byOptIn(plan.worktrees)) {
+        // The level picked in the panel travels with the item: a forced removal is never widened
+        // to the whole batch, and a synced one is never widened at all.
+        for (const [optIn, paths] of byOptIn(plan.worktrees)) {
+          await step(async () => {
             const r = await api.deleteWorktrees(paths, optIn);
-            tally(r, r.removed);
-          }
+            tally(r, r.removed, true);
+          });
         }
         setMarked((prev) => new Map([...prev].filter(([p]) => !gone.has(p))));
         setQueued((prev) => new Map([...prev].filter(([p]) => !gone.has(p))));
-        if (ids.length && junkScanId.current !== null) {
-          const r = await api.junkClean(ids, skipPairs(ids, leftOut), permanent, junkScanId.current);
-          freed += r.freed;
-          failed += r.failed;
-          skipped += r.skipped;
-          removed += r.removed;
-          reason ??= r.reason ?? undefined;
+        const scanId = junkScanId.current;
+        if (ids.length && scanId !== null) {
+          await step(async () => {
+            const r = await api.junkClean(ids, skipPairs(ids, leftOut), permanent, scanId);
+            freed += r.freed;
+            failed += r.failed;
+            skipped += r.skipped;
+            removed += r.removed;
+            reason ??= r.reason ?? undefined;
+          });
         }
-        record(createReport(batch, destination, freed, skipped, removed));
+        record(createReport(batch, destination, freed, skipped, removed, alwaysTrashed));
         if (ids.length) setPage("report");
+        const where =
+          permanent && alwaysTrashed
+            ? `${formatBytes(freed - alwaysTrashed)} excluídos definitivamente e ${formatBytes(alwaysTrashed)} enviados à Lixeira`
+            : `${formatBytes(freed)} ${permanent ? "excluídos definitivamente" : "enviados à Lixeira"}`;
         setNotice(
           failed
             ? `${formatBytes(freed)} processados, ${failed} item(ns) mantidos${reason ? `: ${reason}` : ""}.`
-            : `${formatBytes(freed)} ${permanent ? "excluídos definitivamente" : "enviados à Lixeira"}.`,
+            : `${where}.`,
         );
         return { freed, failed, reason };
       },
@@ -423,7 +446,9 @@ export default function App() {
   const cleanupDue = settings.reminder && isCleanupDue(settings, history);
 
   const orbitMarks = [...marked.values()];
-  const otherSize = orbitMarks.reduce((n, m) => n + m.size, 0) + [...queued.values()].reduce((n, q) => n + q.size, 0);
+  // A path both marked on the map and queued from a panel is deleted once (`planOrbit`), so it counts once.
+  const queuedOnly = [...queued.entries()].filter(([path]) => !marked.has(path)).map(([, q]) => q);
+  const otherSize = orbitMarks.reduce((n, m) => n + m.size, 0) + queuedOnly.reduce((n, q) => n + q.size, 0);
   const space = spaceOf(page);
 
   return (
@@ -663,8 +688,8 @@ export default function App() {
         <ConfirmDialog
           amount={totalSize(picked) + otherSize}
           caches={picked.length}
-          marks={{ count: orbitMarks.length + queued.size, size: otherSize }}
-          trashOnly={[...queued.values()].filter((q) => q.route !== "path").length}
+          marks={{ count: orbitMarks.length + queuedOnly.length, size: otherSize }}
+          trashOnly={queuedOnly.filter((q) => q.route !== "path").length}
           onPreview={() => {
             if (junkScanId.current === null) throw new Error("Analise novamente antes de simular.");
             const ids = picked.map((r) => r.id);

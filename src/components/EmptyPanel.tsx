@@ -92,16 +92,26 @@ export function EmptyPanel({
     swallow(
       chosen.map((i) => i.path),
       async () => {
-        const reports = [
-          folders.length ? await api.deletePaths(folders, false) : null,
-          links.length ? await api.deleteBrokenLinks(links) : null,
-        ].filter((r) => r !== null);
-        for (const r of reports) for (const d of r.deleted) deleted.add(d);
-        return {
-          freed: 0,
-          failed: reports.reduce((s, r) => s + r.failed.length, 0),
-          reason: reports.flatMap((r) => r.failed)[0]?.error,
-        };
+        // Each call is recorded as it returns: a failing second call must not hide what the first removed.
+        let failed = 0;
+        let reason: string | undefined;
+        const calls = [
+          folders.length ? () => api.deletePaths(folders, false) : null,
+          links.length ? () => api.deleteBrokenLinks(links) : null,
+        ];
+        for (const call of calls) {
+          if (!call) continue;
+          try {
+            const r = await call();
+            for (const d of r.deleted) deleted.add(d);
+            failed += r.failed.length;
+            reason ??= r.failed[0]?.error;
+          } catch (e) {
+            failed += 1;
+            reason ??= String(e);
+          }
+        }
+        return { freed: 0, failed, reason };
       },
       () => {
         setItems((is) => (is ?? []).filter((i) => !deleted.has(i.path)));
