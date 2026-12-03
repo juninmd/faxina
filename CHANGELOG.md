@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.37.2](https://github.com/juninmd/faxina/compare/v1.37.1...v1.37.2) (2026-12-03)
+
+
+### Bug Fixes
+
+* close the remaining bugs from the sweep ([#138](https://github.com/juninmd/faxina/issues/138)) ([34ba0de](https://github.com/juninmd/faxina/commit/34ba0defee1f7a5eaac3636e7ab7dd42e67cc75d))
+
 ## [1.37.1](https://github.com/juninmd/faxina/compare/v1.37.0...v1.37.1) (2026-11-30)
 
 
