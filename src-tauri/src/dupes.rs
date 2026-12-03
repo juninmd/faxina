@@ -481,8 +481,9 @@ fn hash_file(
             let mut file = File::open(path)?;
             // A file shorter than the probe needs only its own bytes: zeroing the full probe per small file was wasted work.
             let mut buf = vec![0u8; n.min(size as usize)];
-            let read = file.read(&mut buf)?;
-            hasher.update(&buf[..read]);
+            // One `read` may return fewer bytes, which would split identical files apart.
+            file.read_exact(&mut buf)?;
+            hasher.update(&buf);
         }
         Mode::Tail(n) => {
             let mut file = File::open(path)?;
@@ -491,7 +492,8 @@ fn hash_file(
         }
     }
     let hash = hasher.finalize().to_hex().to_string();
-    if matches!(mode, Mode::Full) {
+    // A file edited while it was read has a hash of mixed bytes: never remember it.
+    if matches!(mode, Mode::Full) && unchanged(path, size, modified) {
         cache.insert(path, size, modified, hash.clone());
     }
     Ok(hash)

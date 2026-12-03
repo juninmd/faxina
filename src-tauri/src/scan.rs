@@ -157,7 +157,7 @@ fn scan_dir(
             } else {
                 forced
             };
-            let child_in_app_data = app_data_below(in_app_data, &n);
+            let child_in_app_data = app_data_below(in_app_data, &p);
             let mut child = scan_dir(&p, n, inherited, child_in_app_data, ctx, depth + 1);
             if inherited == Kind::Other {
                 child.kind = dominant_kind(&child.children);

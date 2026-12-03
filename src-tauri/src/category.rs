@@ -151,17 +151,27 @@ pub struct DirHints {
 
 /// Whether a path lies inside per-user application data, where generic cache names are safe.
 pub fn under_app_data(path: &Path) -> bool {
-    path.components().fold(false, |inside, c| {
-        app_data_below(inside, &c.as_os_str().to_string_lossy())
-    })
+    path.ancestors()
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .fold(false, app_data_below)
 }
 
 /// Lets the scan carry the flag down one level at a time instead of re-reading the whole path.
-pub fn app_data_below(parent_in_app_data: bool, name: &str) -> bool {
-    let lower = lowercase(name);
+pub fn app_data_below(parent_in_app_data: bool, dir: &Path) -> bool {
+    let name = dir.file_name().unwrap_or_default().to_string_lossy();
+    let lower = lowercase(&name);
     let lower = lower.as_ref();
     if SYNCED_USER_DIRS.contains(&lower) {
         return false;
+    }
+    if lower == "library" {
+        // Only macOS's own `~/Library` and `/Library`; `Projeto/library/tmp` is the user's code.
+        return parent_in_app_data
+            || dir
+                .parent()
+                .is_some_and(|p| p.parent().is_none() || dirs::home_dir().as_deref() == Some(p));
     }
     parent_in_app_data || APP_DATA_DIRS.contains(&lower)
 }
@@ -439,7 +449,13 @@ mod tests {
             ..DirHints::default()
         };
         assert_eq!(classify_dir("Temp", app), Some(Kind::Cache));
-        assert!(app_data_below(false, "AppData") && !app_data_below(false, "Documents"));
+        assert!(app_data_below(false, Path::new("C:/Users/u/AppData")));
+        assert!(!app_data_below(false, Path::new("C:/Users/u/Documents")));
+        // A folder named library in someone's project is not app data.
+        assert!(!under_app_data(Path::new("/home/u/code/library/tmp")));
+        if let Some(home) = dirs::home_dir() {
+            assert!(under_app_data(&home.join("Library/Caches")));
+        }
         assert!(under_app_data(Path::new("/home/u/.cache/pip")));
         assert!(under_app_data(Path::new("C:/Users/u/AppData/Local")));
         assert!(!under_app_data(Path::new("C:/Users/u/Documents/Projeto")));
@@ -450,7 +466,6 @@ mod tests {
         assert!(!under_app_data(Path::new(
             "/Users/u/Library/CloudStorage/Dropbox/tmp"
         )));
-        assert!(under_app_data(Path::new("/Users/u/Library/Caches")));
     }
 
     #[test]
