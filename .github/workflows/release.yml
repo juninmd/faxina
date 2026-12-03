@@ -35,7 +35,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # The commit CI just passed, not whatever main points at now: a newer push may still be
+          # red. semantic-release then sees a branch behind the remote and skips; the next green
+          # run releases it.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           fetch-depth: 0
+      # Named branch at that commit: semantic-release pushes the release commit to main.
+      - if: github.event_name == 'workflow_run'
+        run: git checkout -B main
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
@@ -118,6 +125,8 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: v${{ needs.version.outputs.version }}
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
       # The updater reads releases/latest/download/latest.json, so the draft goes live
       # only after every platform's signed bundle is in the manifest (the script fails otherwise).
