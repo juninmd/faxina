@@ -61,6 +61,9 @@ const CACHE_DIRS: &[&str] = &[
 /// Names too common to trust outside application data (`Documents/Projeto/tmp` is user work).
 const GENERIC_CACHE_DIRS: &[&str] = &["cache", "caches", "temp", "tmp"];
 const APP_DATA_DIRS: &[&str] = &["appdata", ".cache", ".local", ".config", "library"];
+/// User files synced from the cloud that macOS keeps under `~/Library` (iCloud Drive, Dropbox,
+/// OneDrive, Google Drive): app data around them, the person's own work inside.
+const SYNCED_USER_DIRS: &[&str] = &["mobile documents", "cloudstorage"];
 const BUILD_DIRS: &[&str] = &[
     ".venv",
     "venv",
@@ -148,13 +151,19 @@ pub struct DirHints {
 
 /// Whether a path lies inside per-user application data, where generic cache names are safe.
 pub fn under_app_data(path: &Path) -> bool {
-    path.components()
-        .any(|c| is_app_data_name(&c.as_os_str().to_string_lossy()))
+    path.components().fold(false, |inside, c| {
+        app_data_below(inside, &c.as_os_str().to_string_lossy())
+    })
 }
 
 /// Lets the scan carry the flag down one level at a time instead of re-reading the whole path.
-pub fn is_app_data_name(name: &str) -> bool {
-    APP_DATA_DIRS.contains(&lowercase(name).as_ref())
+pub fn app_data_below(parent_in_app_data: bool, name: &str) -> bool {
+    let lower = lowercase(name);
+    let lower = lower.as_ref();
+    if SYNCED_USER_DIRS.contains(&lower) {
+        return false;
+    }
+    parent_in_app_data || APP_DATA_DIRS.contains(&lower)
 }
 
 /// Most folder names are already lowercase ASCII, so the common case allocates nothing.
@@ -430,10 +439,18 @@ mod tests {
             ..DirHints::default()
         };
         assert_eq!(classify_dir("Temp", app), Some(Kind::Cache));
-        assert!(is_app_data_name("AppData") && !is_app_data_name("Documents"));
+        assert!(app_data_below(false, "AppData") && !app_data_below(false, "Documents"));
         assert!(under_app_data(Path::new("/home/u/.cache/pip")));
         assert!(under_app_data(Path::new("C:/Users/u/AppData/Local")));
         assert!(!under_app_data(Path::new("C:/Users/u/Documents/Projeto")));
+        // iCloud Drive and the cloud-storage mounts are the person's files, not app data.
+        assert!(!under_app_data(Path::new(
+            "/Users/u/Library/Mobile Documents/com~apple~CloudDocs/Projeto"
+        )));
+        assert!(!under_app_data(Path::new(
+            "/Users/u/Library/CloudStorage/Dropbox/tmp"
+        )));
+        assert!(under_app_data(Path::new("/Users/u/Library/Caches")));
     }
 
     #[test]

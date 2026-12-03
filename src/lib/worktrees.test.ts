@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { Worktree, WorktreeAllowance } from "./api";
-import { canPick, optInFor } from "./worktrees";
+import { byOptIn, canPick, optInFor } from "./worktrees";
 
 const item = (path: string, allowance: WorktreeAllowance): Worktree => ({
   path,
@@ -43,5 +43,15 @@ describe("optInFor", () => {
 
   test("an empty selection grants nothing", () => {
     expect(optInFor([])).toBe("synced");
+  });
+});
+
+describe("byOptIn", () => {
+  test("a definitive pick never widens the grant of the other rows", () => {
+    const picked = [item("/a", "recoverable"), item("/b", "definitive"), item("/c", "synced")];
+    const levels = byOptIn(picked.map((w) => ({ path: w.path, optIn: optInFor([w]) })));
+    expect(levels.get("definitive")).toEqual(["/b"]);
+    expect(levels.get("local")).toEqual(["/a"]);
+    expect(levels.get("synced")).toEqual(["/c"]);
   });
 });

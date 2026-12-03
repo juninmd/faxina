@@ -43,7 +43,7 @@ import {
 } from "./domain";
 import { useHole } from "./hooks/useHole";
 import { useScan } from "./hooks/useScan";
-import { api, type DeleteReport, type DiskInfo, type WorktreeOptIn } from "./lib/api";
+import { api, type DeleteReport, type DiskInfo } from "./lib/api";
 import { flyToOrbit, trackPointer } from "./lib/fly";
 import { formatBytes } from "./lib/format";
 import { GROUP_ORDER } from "./lib/grouping";
@@ -53,6 +53,7 @@ import { getMotionPref, MOTION_LABELS, type MotionPref, setMotionPref, shouldAni
 import { type OrbitItem, planOrbit } from "./lib/orbit";
 import { platformName } from "./lib/platform";
 import { PAGE_COMMANDS, SPACES, type Space, spaceOf } from "./lib/spaces";
+import { byOptIn } from "./lib/worktrees";
 
 export default function App() {
   const [page, setPageState] = useState<Page>("overview");
@@ -319,9 +320,7 @@ export default function App() {
         if (plan.worktrees.length) {
           // The level picked in the panel travels with the item: a forced removal is never widened
           // to the whole batch, and a synced one is never widened at all.
-          const levels = new Map<WorktreeOptIn, string[]>();
-          for (const w of plan.worktrees) levels.set(w.optIn, [...(levels.get(w.optIn) ?? []), w.path]);
-          for (const [optIn, paths] of levels) {
+          for (const [optIn, paths] of byOptIn(plan.worktrees)) {
             const r = await api.deleteWorktrees(paths, optIn);
             tally(r, r.removed);
           }

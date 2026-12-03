@@ -707,10 +707,22 @@ fn read_state(path: &Path, admin: Option<&Path>) -> State {
                 "tem worktrees vinculadas: elas perdem os metadados (`git worktree list`)".into(),
             ));
         }
-        if git(path, &["rev-parse", "--verify", "--quiet", "refs/stash"]).is_ok() {
-            state.hold(Block::Recoverable(
+        // `rev-parse --verify` fails both for "no stash" and for a git that timed out, so an
+        // unanswered probe would read as "nothing stashed"; for-each-ref answers empty instead.
+        match git(
+            path,
+            &[
+                "for-each-ref",
+                "--count=1",
+                "--format=%(refname)",
+                "refs/stash",
+            ],
+        ) {
+            Ok(stash) if stash.trim().is_empty() => {}
+            Ok(_) => state.hold(Block::Recoverable(
                 "tem alterações guardadas no stash (saem junto com o .git, para a Lixeira)".into(),
-            ));
+            )),
+            Err(reason) => state.hold(Block::Never(reason)),
         }
     }
     match git(
@@ -1397,6 +1409,24 @@ mod tests {
             found.iter().all(|w| w.allowance != Allowance::Synced),
             "{found:?}"
         );
+    }
+
+    #[test]
+    fn a_stash_in_a_main_checkout_needs_the_local_opt_in() {
+        if !available() {
+            return;
+        }
+        let volume = tempfile::tempdir().unwrap();
+        let work = volume.path().join("work");
+        fs::create_dir_all(&work).unwrap();
+        let repo = repo_with_remote(&work);
+        fs::write(repo.join("README.md"), "changed\n").unwrap();
+        git_ok(&repo, &["stash", "push", "-m", "wip"]);
+        let found = find(&work, &|_| {});
+        let listed = by_name(&found, "repo");
+        assert_eq!(listed.allowance, Allowance::Recoverable, "{listed:?}");
+        assert!(listed.reason.as_deref().unwrap().contains("stash"));
+        assert!(remove(&repo, OptIn::Synced).is_err());
     }
 
     #[test]
