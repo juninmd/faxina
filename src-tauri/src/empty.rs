@@ -40,6 +40,13 @@ pub fn find(root: &Path) -> Vec<EmptyItem> {
     found
 }
 
+/// Re-checked right before an empty folder is removed: removal is recursive, so anything put there
+/// after the search would go with it.
+pub fn still_empty(dir: &Path) -> bool {
+    fs::symlink_metadata(dir).is_ok_and(|m| m.is_dir() && !is_link(&m))
+        && walk(dir, false, &mut Vec::new())
+}
+
 /// True when `dir` is empty in the above sense; its empty subfolders are then left for the caller
 /// to report as part of it. Anything unreadable counts as not empty.
 fn walk(dir: &Path, is_root: bool, out: &mut Vec<EmptyItem>) -> bool {
@@ -98,6 +105,17 @@ fn walk(dir: &Path, is_root: bool, out: &mut Vec<EmptyItem>) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_folder_that_gained_a_file_is_no_longer_empty() {
+        let tmp = tempfile::tempdir().unwrap();
+        let out = tmp.path().join("out");
+        fs::create_dir_all(out.join("nested")).unwrap();
+        assert!(still_empty(&out));
+        fs::write(out.join("nested/new.txt"), b"work").unwrap();
+        assert!(!still_empty(&out));
+        assert!(!still_empty(&tmp.path().join("missing")));
+    }
 
     fn paths(items: &[EmptyItem], kind: EmptyKind) -> Vec<String> {
         items

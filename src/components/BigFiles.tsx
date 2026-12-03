@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, type BigFile, type DeleteReport, type Kind } from "../lib/api";
 import { activeKind, kindCounts, SORT_OPTIONS, type SortKey, sortFiles } from "../lib/bigfiles";
 import { baseName, formatAge, formatBytes, formatCount } from "../lib/format";
@@ -36,16 +36,21 @@ export function BigFiles({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
+  // A refresh clicked while the post-delete reload runs must not be overwritten by the older answer.
+  const loads = useRef(0);
   const load = useCallback(async () => {
+    const mine = ++loads.current;
     setError("");
     setBusy(true);
     try {
-      setFiles(await api.largestFiles(1000));
+      const found = await api.largestFiles(1000);
+      if (mine !== loads.current) return;
+      setFiles(found);
       setPicked(new Set());
     } catch (e) {
-      setError(String(e));
+      if (mine === loads.current) setError(String(e));
     } finally {
-      setBusy(false);
+      if (mine === loads.current) setBusy(false);
     }
   }, []);
 

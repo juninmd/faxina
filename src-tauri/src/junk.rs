@@ -368,6 +368,26 @@ fn old_enough(meta: &fs::Metadata, min_age: Duration) -> bool {
             .is_some_and(|age| age >= min_age)
 }
 
+/// A folder's own mtime only moves when its direct entries change, so a file written deep inside
+/// (a running installer's work folder) would ride along with an old parent. Every entry must be old.
+fn tree_old_enough(dir: &Path, min_age: Duration, depth: usize) -> bool {
+    if min_age.is_zero() {
+        return true;
+    }
+    if depth > MAX_DEPTH {
+        return false;
+    }
+    let Ok(rd) = fs::read_dir(dir) else {
+        return false;
+    };
+    rd.flatten().all(|e| {
+        e.metadata().is_ok_and(|m| {
+            old_enough(&m, min_age)
+                && (!m.is_dir() || is_link(&m) || tree_old_enough(&e.path(), min_age, depth + 1))
+        })
+    })
+}
+
 /// Size and file count of what a rule would remove from `dir`, before touching anything.
 pub fn measure(dir: &Path, rule: &Rule) -> (u64, u64) {
     measure_tree(dir, rule, cfg!(windows), 0)
@@ -564,7 +584,7 @@ fn clean_tree(
         if is_tree {
             match rule.scope {
                 Scope::Contents if rule.excludes.is_empty() => {
-                    if old_enough(&meta, min_age) {
+                    if old_enough(&meta, min_age) && tree_old_enough(&path, min_age, depth + 1) {
                         whole.push(path);
                     } else {
                         report.skipped += 1;
@@ -1112,6 +1132,30 @@ mod tests {
         assert!(ok, "mklink /J needs no admin rights");
         assert_eq!(dir_size(&cache).0, 10);
         assert_eq!(measure(&cache, &whole("")), (10, 1));
+    }
+
+    // Directory mtimes can only be set through a handle on Unix; std cannot open a folder on Windows.
+    #[cfg(unix)]
+    #[test]
+    fn a_fresh_file_deep_inside_an_old_folder_keeps_the_folder() {
+        let tmp = tempfile::tempdir().unwrap();
+        let temp = tmp.path().join("temp");
+        let age = |p: &Path| {
+            let old = SystemTime::now() - Duration::from_secs(3 * 24 * 60 * 60);
+            fs::File::open(p).unwrap().set_modified(old).unwrap();
+        };
+        fs::create_dir_all(temp.join("setup/work")).unwrap();
+        fs::write(temp.join("setup/work/log.txt"), b"in use").unwrap();
+        age(&temp.join("setup"));
+        fs::create_dir_all(temp.join("stale/deep")).unwrap();
+        fs::write(temp.join("stale/deep/old.txt"), b"old").unwrap();
+        for p in ["stale/deep/old.txt", "stale/deep", "stale"] {
+            age(&temp.join(p));
+        }
+        let r = clean_dir(&temp, &whole(""), Duration::from_secs(24 * 60 * 60), true);
+        assert!(temp.join("setup/work/log.txt").exists(), "{r:?}");
+        assert!(!temp.join("stale").exists(), "{r:?}");
+        assert_eq!(r.skipped, 1);
     }
 
     #[test]

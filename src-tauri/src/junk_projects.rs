@@ -235,6 +235,9 @@ impl Projects {
                         | ".zig-cache"
                         | "zig-out"
                         | "windows"
+                        // Installed apps and extensions (VS Code, Electron) ship their own
+                        // package.json and node_modules: not the user's projects.
+                        | "appdata"
                         | "program files"
                         | "program files (x86)"
                         | "programdata"
@@ -284,6 +287,17 @@ mod tests {
             &HashSet::from([covered]),
         );
         assert_eq!(projects.node, [nested]);
+    }
+
+    #[test]
+    fn installed_extensions_under_app_data_are_not_projects() {
+        let volume = tempfile::tempdir().unwrap();
+        let extension = volume.path().join("u/AppData/Roaming/Code/extensions/foo");
+        fs::create_dir_all(extension.join("node_modules")).unwrap();
+        fs::write(extension.join("package.json"), "{}").unwrap();
+        assert!(Projects::from_roots(&[volume.path().into()])
+            .node
+            .is_empty());
     }
 
     #[test]

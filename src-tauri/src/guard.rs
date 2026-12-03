@@ -140,8 +140,17 @@ impl Protection {
         .collect();
         Self {
             exact,
-            // Credential stores stay protected even when a scan root contains them.
-            system: system_dirs().into_iter().chain(credential_dirs()).collect(),
+            // Credential stores stay protected even when a scan root contains them. Each entry is
+            // also kept in canonical form: `%SystemRoot%` is often `D:\WINDOWS` while the disk says
+            // `D:\Windows`, and macOS `/etc` is really `/private/etc`.
+            system: system_dirs()
+                .into_iter()
+                .chain(credential_dirs())
+                .flat_map(|d| {
+                    let canon = dunce(&d).ok().filter(|c| c != &d);
+                    std::iter::once(d).chain(canon)
+                })
+                .collect(),
         }
     }
 
@@ -325,6 +334,22 @@ mod tests {
         assert!(is_protected(&home.join(".git-credentials")));
         assert!(is_protected(&home.join(".npmrc")));
         assert!(is_protected(&home.join(".netrc")));
+    }
+
+    #[test]
+    fn system_dirs_are_protected_under_their_canonical_spelling() {
+        // What `check` compares is canonical (macOS `/etc` is `/private/etc`, Windows may say
+        // `D:\WINDOWS` for `D:\Windows`), so the protected list must match that form too.
+        let protection = Protection::new();
+        for dir in system_dirs() {
+            if let Ok(canon) = dunce(&dir) {
+                assert!(
+                    protection.is_system(&canon.join("x")),
+                    "{}",
+                    canon.display()
+                );
+            }
+        }
     }
 
     #[test]

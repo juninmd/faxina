@@ -74,36 +74,39 @@ pub fn refused_selection(
     groups: &[Vec<Expected>],
     requested: &[String],
 ) -> HashMap<String, String> {
-    let wanted: std::collections::HashSet<&str> = requested.iter().map(String::as_str).collect();
+    // Compare files, not spellings: `/d/./a.jpg` or `C:/d/a.jpg` must not slip past as a stranger.
+    let identity = |raw: &str| std::fs::canonicalize(raw).unwrap_or_else(|_| PathBuf::from(raw));
+    let mut wanted: HashMap<PathBuf, Vec<&String>> = HashMap::new();
+    for path in requested {
+        wanted.entry(identity(path)).or_default().push(path);
+    }
     let mut refused = HashMap::new();
     // Naming a file twice is a malformed request, not a way to delete it twice.
-    let mut seen = std::collections::HashSet::new();
-    for path in requested {
-        if !seen.insert(path.as_str()) {
+    for spellings in wanted.values().filter(|s| s.len() > 1) {
+        for path in spellings {
             refused.insert(
-                path.clone(),
+                (*path).clone(),
                 "O mesmo arquivo foi selecionado mais de uma vez.".to_string(),
             );
         }
     }
     for group in groups {
-        let all_taken = group
+        let members: Vec<(Option<&Vec<&String>>, u64, u64)> = group
             .iter()
-            .all(|(path, _, _)| wanted.contains(path.as_str()));
-        for (path, size, modified) in group {
-            if !wanted.contains(path.as_str()) {
-                continue;
-            }
-            if all_taken {
-                refused.insert(
-                    path.clone(),
-                    "Uma cópia de cada grupo de duplicatas precisa ficar.".to_string(),
-                );
+            .map(|(path, size, modified)| (wanted.get(&identity(path)), *size, *modified))
+            .collect();
+        let all_taken = members.iter().all(|(asked, _, _)| asked.is_some());
+        for ((path, _, _), (asked, size, modified)) in group.iter().zip(&members) {
+            let Some(spellings) = asked else { continue };
+            let reason = if all_taken {
+                "Uma cópia de cada grupo de duplicatas precisa ficar."
             } else if !unchanged(Path::new(path), *size, *modified) {
-                refused.insert(
-                    path.clone(),
-                    "O arquivo mudou desde a busca. Procure as duplicatas de novo.".to_string(),
-                );
+                "O arquivo mudou desde a busca. Procure as duplicatas de novo."
+            } else {
+                continue;
+            };
+            for raw in spellings.iter() {
+                refused.insert((*raw).clone(), reason.to_string());
             }
         }
     }
@@ -478,8 +481,9 @@ fn hash_file(
             let mut file = File::open(path)?;
             // A file shorter than the probe needs only its own bytes: zeroing the full probe per small file was wasted work.
             let mut buf = vec![0u8; n.min(size as usize)];
-            let read = file.read(&mut buf)?;
-            hasher.update(&buf[..read]);
+            // One `read` may return fewer bytes, which would split identical files apart.
+            file.read_exact(&mut buf)?;
+            hasher.update(&buf);
         }
         Mode::Tail(n) => {
             let mut file = File::open(path)?;
@@ -488,7 +492,8 @@ fn hash_file(
         }
     }
     let hash = hasher.finalize().to_hex().to_string();
-    if matches!(mode, Mode::Full) {
+    // A file edited while it was read has a hash of mixed bytes: never remember it.
+    if matches!(mode, Mode::Full) && unchanged(path, size, modified) {
         cache.insert(path, size, modified, hash.clone());
     }
     Ok(hash)
@@ -755,6 +760,12 @@ mod tests {
         assert!(refused_selection(&groups, &twice)[&path("b.txt")].contains("mais de uma vez"));
         // Unrelated paths are left to the regular guard.
         assert!(refused_selection(&groups, &[path("elsewhere")]).is_empty());
+        // Another spelling of the same file is still that file.
+        let respelled = r.join(".").join("c.txt").to_string_lossy().into_owned();
+        let sneaky = [path("a.txt"), path("b.txt"), respelled.clone()];
+        let refused = refused_selection(&groups, &sneaky);
+        assert_eq!(refused.len(), 3);
+        assert!(refused[&respelled].contains("precisa ficar"));
     }
 
     #[test]

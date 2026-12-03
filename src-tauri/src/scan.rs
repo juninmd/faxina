@@ -6,7 +6,7 @@ use std::time::UNIX_EPOCH;
 use rayon::prelude::*;
 
 use crate::category::{
-    classify_dir, classify_file, hints_for, is_app_data_name, under_app_data, DirHints,
+    app_data_below, classify_dir, classify_file, hints_for, under_app_data, DirHints,
 };
 use crate::listing::{self, Links};
 use crate::model::{Kind, Node};
@@ -157,7 +157,7 @@ fn scan_dir(
             } else {
                 forced
             };
-            let child_in_app_data = in_app_data || is_app_data_name(&n);
+            let child_in_app_data = app_data_below(in_app_data, &p);
             let mut child = scan_dir(&p, n, inherited, child_in_app_data, ctx, depth + 1);
             if inherited == Kind::Other {
                 child.kind = dominant_kind(&child.children);

@@ -21,6 +21,8 @@ export function useScan() {
   const [scanning, setScanning] = useState("");
   // Each scan or folder open takes a ticket; only the latest one may write the view.
   const latest = useRef(0);
+  // Scans alone: a folder opened meanwhile must not leave the progress overlay up forever.
+  const latestScan = useRef(0);
 
   useEffect(() => {
     const un = listen<ScanTick>("scan-progress", (e) => setProgress((p) => (p ? e.payload : p)));
@@ -36,6 +38,7 @@ export function useScan() {
       setScanning(path);
       const t0 = performance.now();
       const mine = ++latest.current;
+      const mineScan = ++latestScan.current;
       try {
         const v = await api.startScan(path, depth);
         if (mine !== latest.current) return;
@@ -51,7 +54,7 @@ export function useScan() {
       } catch (e) {
         if (mine === latest.current) setError(String(e));
       } finally {
-        if (mine === latest.current) setProgress(null);
+        if (mineScan === latestScan.current) setProgress(null);
       }
     },
     [depth],
@@ -79,10 +82,14 @@ export function useScan() {
   /** Re-reads the tree after a deletion; the focused folder may be gone, so fall back to root. */
   const refresh = useCallback(async () => {
     if (!root) return;
+    // No ticket of its own: a scan or open started meanwhile wins, and this result is dropped.
+    const mine = latest.current;
     const current = view?.path ?? root;
     const next = await api.getView(current, depth).catch(() => api.getView(root, depth));
+    if (mine !== latest.current) return;
     setView(next);
     const [rootView, sug, info] = await Promise.all([api.getView(root, 0), api.suggestions(), api.diskInfo(root)]);
+    if (mine !== latest.current) return;
     setTotal(rootView.size);
     setSuggestions(sug);
     setDisk(info);

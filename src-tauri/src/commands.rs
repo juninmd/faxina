@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -37,7 +38,12 @@ pub struct AppState {
     /// The groups last shown to the user, so a delete can be checked against them.
     dup_groups: Mutex<Vec<Vec<dupes::Expected>>>,
     dup_cancel: Arc<AtomicBool>,
+    /// Bumped by every duplicate search: only the newest one may publish its groups, so the
+    /// groups always belong to the root in `dup_root`.
+    dup_epoch: AtomicU64,
     empty_root: Mutex<Option<PathBuf>>,
+    /// Empty folders last shown: each is re-checked before removal, which is recursive.
+    empty_folders: Mutex<HashSet<String>>,
     /// Root and worktrees last shown, published together so a removal can never pair a new root
     /// with an old list.
     worktree_list: Mutex<Option<(PathBuf, Vec<PathBuf>)>>,
@@ -137,7 +143,7 @@ pub async fn start_scan(
     let v = view_of(&data, &root, depth)?;
     let snap = history::snapshot(&data.tree, &root, now());
     let growth = tauri::async_runtime::spawn_blocking(move || {
-        let mut store = history::load();
+        let mut store = history::load()?;
         let growth = history::record(&mut store, snap);
         history::save(&store);
         growth
@@ -284,6 +290,7 @@ pub async fn delete_paths(
         roots.push(r.clone());
     }
     let refused = dupes::refused_selection(&lock(&state.dup_groups), &paths);
+    let shown_empty = lock(&state.empty_folders).clone();
     let outcomes = tauri::async_runtime::spawn_blocking(move || {
         let sized: Vec<Result<(PathBuf, u64), String>> = paths
             .iter()
@@ -291,6 +298,9 @@ pub async fn delete_paths(
             .map(|(raw, known)| {
                 if let Some(reason) = refused.get(raw) {
                     return Err(reason.clone());
+                }
+                if shown_empty.contains(raw) && !empty::still_empty(Path::new(raw)) {
+                    return Err("A pasta não está mais vazia. Procure de novo.".into());
                 }
                 let p = guard::check(Path::new(raw), &roots)?;
                 let size = known.unwrap_or_else(|| disk_size(&p));
@@ -442,8 +452,14 @@ pub async fn find_duplicates(
     if guard::is_protected(&root) {
         return Err("pasta protegida do sistema".into());
     }
-    *lock(&state.dup_root) = Some(root.clone());
-    lock(&state.dup_groups).clear();
+    let mine = state.dup_epoch.fetch_add(1, Ordering::SeqCst) + 1;
+    {
+        // Nothing from an older search stays deletable while this one runs.
+        let mut published = lock(&state.dup_groups);
+        published.clear();
+        *lock(&state.dup_root) = None;
+    }
+    let root_shown = root.clone();
     let cancel = state.dup_cancel.clone();
     cancel.store(false, Ordering::Relaxed);
     let (groups, cancelled) = tauri::async_runtime::spawn_blocking(move || {
@@ -472,7 +488,14 @@ pub async fn find_duplicates(
 
     let truncated = groups.len() > MAX_DUP_GROUPS;
     let groups: Vec<DupGroup> = groups.into_iter().take(MAX_DUP_GROUPS).collect();
-    *lock(&state.dup_groups) = dupes::expected_of(&groups);
+    {
+        // Checked under the lock a newer search clears, so the two can never interleave.
+        let mut published = lock(&state.dup_groups);
+        if state.dup_epoch.load(Ordering::SeqCst) == mine {
+            *published = dupes::expected_of(&groups);
+            *lock(&state.dup_root) = Some(root_shown);
+        }
+    }
 
     Ok(DupResult {
         groups,
@@ -495,9 +518,15 @@ pub async fn find_empty(
         return Err("pasta protegida do sistema".into());
     }
     *lock(&state.empty_root) = Some(root.clone());
-    tauri::async_runtime::spawn_blocking(move || empty::find(&root))
+    let found = tauri::async_runtime::spawn_blocking(move || empty::find(&root))
         .await
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string())?;
+    *lock(&state.empty_folders) = found
+        .iter()
+        .filter(|i| i.kind == empty::EmptyKind::Folder)
+        .map(|i| i.path.clone())
+        .collect();
+    Ok(found)
 }
 
 /// Removes dangling links found by `find_empty`. `delete_paths` refuses every link on purpose;

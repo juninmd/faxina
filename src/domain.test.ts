@@ -228,6 +228,12 @@ describe("domain logic", () => {
     expect(repPerm.permanent).toBe(1000);
     expect(repPerm.removed).toBe(1000);
     expect(repPerm.observed).toBe(1000);
+
+    // Worktrees and links went to the trash even in a permanent swallow: they free nothing yet.
+    const mixed = createReport(testRules, "permanent", 3000, 0, 5, 2000);
+    expect(mixed.permanent).toBe(1000);
+    expect(mixed.trashed).toBe(2000);
+    expect(mixed.observed).toBe(1000);
   });
 
   test("settings and history fallback gracefully when localStorage has invalid data", () => {

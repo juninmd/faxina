@@ -10,11 +10,18 @@ export function canPick(w: Worktree, damage: boolean): boolean {
 }
 
 /**
- * The least level that covers everything picked, so the removal never grants more than the user
- * asked for: one definitive item lifts the whole batch, one recoverable item lifts it to `local`.
+ * The least level that covers everything given. Call it per item when removing: one batch grant
+ * would let a definitive pick widen the opt-in of every other row (see `byOptIn`).
  */
 export function optInFor(chosen: Worktree[]): WorktreeOptIn {
   if (chosen.some((w) => w.allowance === "definitive")) return "definitive";
   if (chosen.some((w) => w.allowance === "recoverable")) return "local";
   return "synced";
+}
+
+/** Paths grouped by the opt-in each one was picked with, one removal call per level. */
+export function byOptIn(items: { path: string; optIn: WorktreeOptIn }[]): Map<WorktreeOptIn, string[]> {
+  const levels = new Map<WorktreeOptIn, string[]>();
+  for (const { path, optIn } of items) levels.set(optIn, [...(levels.get(optIn) ?? []), path]);
+  return levels;
 }

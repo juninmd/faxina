@@ -28,7 +28,8 @@ export default function ConfirmDialog({
   const ref = useRef<HTMLDialogElement>(null);
   const [destination, setDestination] = useState<Report["destination"]>("trash");
   const [acknowledged, setAcknowledged] = useState(false);
-  const [preview, setPreview] = useState<{ text: string; ok: boolean } | null>(null);
+  // Tagged with the destination it was simulated for, so a switch (even mid-request) hides it.
+  const [preview, setPreview] = useState<{ text: string; ok: boolean; for: string } | null>(null);
   const [previewing, setPreviewing] = useState(false);
 
   const marksLine = () =>
@@ -40,7 +41,7 @@ export default function ConfirmDialog({
 
   const simulate = async () => {
     if (!caches) {
-      setPreview({ ok: true, text: `${marksLine()} Nada foi removido.` });
+      setPreview({ ok: true, text: `${marksLine()} Nada foi removido.`, for: destination });
       return;
     }
     setPreviewing(true);
@@ -51,11 +52,12 @@ export default function ConfirmDialog({
         r.failed ? `${formatCount(r.failed)} seriam recusados${r.reason ? `: ${r.reason}` : ""}` : "",
       ].filter(Boolean);
       setPreview({
+        for: destination,
         ok: r.failed === 0,
         text: `Caches: liberaria ${formatBytes(r.freed)} em ${formatCount(r.removed)} arquivos${notes.length ? ` · ${notes.join(" · ")}` : ""}. ${marksLine()} Nada foi removido.`,
       });
     } catch (e) {
-      setPreview({ ok: false, text: String(e) });
+      setPreview({ ok: false, text: String(e), for: destination });
     } finally {
       setPreviewing(false);
     }
@@ -182,7 +184,7 @@ export default function ConfirmDialog({
         </label>
       )}
 
-      {preview && (
+      {preview?.for === destination && (
         <p
           role="status"
           className={`mt-3 rounded-xl border p-3 text-xs leading-relaxed ${

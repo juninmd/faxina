@@ -86,13 +86,24 @@ pub fn compare(previous: &Snapshot, current: &Snapshot) -> Growth {
         .iter()
         .map(|f| (f.path.as_str(), f.size))
         .collect();
+    // A full snapshot was cut at its smallest saved folder, so anything missing was below that.
+    let ceiling = if previous.folders.len() >= MAX_FOLDERS {
+        previous
+            .folders
+            .iter()
+            .map(|f| f.size)
+            .min()
+            .unwrap_or(MIN_FOLDER)
+    } else {
+        MIN_FOLDER
+    };
     let growing: Vec<FolderGrowth> = current
         .folders
         .iter()
         .filter_map(|f| {
             let saved = before.get(f.path.as_str()).copied();
             // A folder missing from the old scan was smaller than the saving threshold.
-            let old = saved.unwrap_or(MIN_FOLDER);
+            let old = saved.unwrap_or(ceiling);
             let growth = f.size.saturating_sub(old);
             (growth >= MIN_GROWTH).then(|| FolderGrowth {
                 path: f.path.clone(),
@@ -153,23 +164,26 @@ fn store_path() -> Option<PathBuf> {
     dirs::data_local_dir().map(|d| d.join("faxina").join("history.json"))
 }
 
-/// A missing or damaged file just means "no history yet".
-pub fn load() -> Vec<Snapshot> {
-    store_path().map(|p| load_from(&p)).unwrap_or_default()
+/// A missing or damaged file just means "no history yet". `None` when the file exists but cannot
+/// be read right now (an antivirus or sync client holding it): saving then would wipe it.
+pub fn load() -> Option<Vec<Snapshot>> {
+    store_path().map_or(Some(Vec::new()), |p| load_from(&p))
 }
 
-fn load_from(path: &Path) -> Vec<Snapshot> {
-    let Ok(bytes) = std::fs::read(path) else {
-        return Vec::new();
+fn load_from(path: &Path) -> Option<Vec<Snapshot>> {
+    let bytes = match std::fs::read(path) {
+        Ok(bytes) => bytes,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Some(Vec::new()),
+        Err(_) => return None,
     };
-    match serde_json::from_slice(&bytes) {
+    Some(match serde_json::from_slice(&bytes) {
         Ok(store) => store,
         Err(_) => {
             // Keep the damaged file: the next save would otherwise overwrite it without a trace.
             let _ = std::fs::rename(path, path.with_extension("json.corrupt"));
             Vec::new()
         }
-    }
+    })
 }
 
 pub fn save(store: &[Snapshot]) {
@@ -181,9 +195,14 @@ pub fn save(store: &[Snapshot]) {
     if std::fs::create_dir_all(dir).is_err() {
         return;
     }
-    // Write beside the target and rename, so a crash never leaves half a file.
-    let tmp = path.with_extension("json.tmp");
-    if std::fs::write(&tmp, json).is_ok() && std::fs::rename(&tmp, &path).is_err() {
+    // Write beside the target, flush and rename, so a crash or power loss never leaves half a
+    // file. The temp name is per process: two instances saving at once must not share it.
+    let tmp = path.with_extension(format!("json.{}.tmp", std::process::id()));
+    let written = std::fs::File::create(&tmp).and_then(|mut f| {
+        std::io::Write::write_all(&mut f, &json)?;
+        f.sync_all()
+    });
+    if written.is_err() || std::fs::rename(&tmp, &path).is_err() {
         let _ = std::fs::remove_file(&tmp);
     }
 }
@@ -275,7 +294,7 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let path = tmp.path().join("history.json");
         std::fs::write(&path, b"{ not json").unwrap();
-        assert!(load_from(&path).is_empty());
+        assert!(load_from(&path).unwrap().is_empty());
         assert!(!path.exists(), "the damaged file is moved away");
         assert_eq!(
             std::fs::read(path.with_extension("json.corrupt")).unwrap(),
@@ -284,10 +303,31 @@ mod tests {
     }
 
     #[test]
+    fn an_unreadable_store_is_not_treated_as_empty() {
+        let tmp = tempfile::tempdir().unwrap();
+        // A directory in its place cannot be read as a file, like one held open by another program.
+        let path = tmp.path().join("history.json");
+        std::fs::create_dir(&path).unwrap();
+        assert!(load_from(&path).is_none());
+    }
+
+    #[test]
+    fn a_folder_cut_from_a_full_snapshot_counts_from_the_smallest_saved_one() {
+        let saved: Vec<(String, u64)> =
+            (0..MAX_FOLDERS).map(|i| (format!("/r/{i}"), 300)).collect();
+        let saved: Vec<(&str, u64)> = saved.iter().map(|(p, s)| (p.as_str(), *s)).collect();
+        let old = snap("/r", 1, 0, &saved);
+        let new = snap("/r", 2, 0, &[("/r/cut", 900)]);
+        let g = compare(&old, &new);
+        assert_eq!(g.grown[0].before, 300 * MB);
+        assert_eq!(g.grown[0].growth, 600 * MB);
+    }
+
+    #[test]
     fn a_missing_store_is_empty_and_leaves_nothing_behind() {
         let tmp = tempfile::tempdir().unwrap();
         let path = tmp.path().join("history.json");
-        assert!(load_from(&path).is_empty());
+        assert!(load_from(&path).unwrap().is_empty());
         assert!(!path.with_extension("json.corrupt").exists());
     }
 }

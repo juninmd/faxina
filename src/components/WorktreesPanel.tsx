@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, type Worktree, type WorktreeTick } from "../lib/api";
 import { formatAge, formatBytes, formatCount } from "../lib/format";
 import type { OrbitItem } from "../lib/orbit";
-import { canPick, optInFor } from "../lib/worktrees";
+import { byOptIn, canPick, optInFor } from "../lib/worktrees";
 import OrbitButton from "./OrbitButton";
 import type { Swallow } from "./types";
 
@@ -154,18 +154,25 @@ export function WorktreesPanel({
       },
     );
     if (!ok) return;
-    const optIn = optInFor(chosen);
+    // Each row travels with its own level: one definitive pick must not widen the grant of a
+    // recoverable one that gained unpushed commits after the search.
+    const levels = byOptIn(chosen.map((w) => ({ path: w.path, optIn: optInFor([w]) })));
     let removed: string[] = [];
     swallow(
       chosen.map((w) => w.path),
       async () => {
-        const report = await api.deleteWorktrees(
-          chosen.map((w) => w.path),
-          optIn,
-        );
-        removed = report.removed;
-        setNotice(report.warnings.join(" "));
-        return { freed: report.freed, failed: report.failed.length, reason: report.failed[0]?.error };
+        let freed = 0;
+        const failed: { error: string }[] = [];
+        const warnings: string[] = [];
+        for (const [optIn, paths] of levels) {
+          const report = await api.deleteWorktrees(paths, optIn);
+          removed = [...removed, ...report.removed];
+          freed += report.freed;
+          failed.push(...report.failed);
+          warnings.push(...report.warnings);
+        }
+        setNotice(warnings.join(" "));
+        return { freed, failed: failed.length, reason: failed[0]?.error };
       },
       () => {
         setItems((list) => (list ?? []).filter((w) => !removed.includes(w.path)));

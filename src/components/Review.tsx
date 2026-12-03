@@ -90,9 +90,12 @@ export default function Review({
     });
   const toggleAllCollapsed = () =>
     setCollapsed(allCollapsed ? new Set() : new Set(sections.map((section) => section.group)));
-  /** Opt-in items never ride along with "select all": the warning is the whole point. */
+  /**
+   * Opt-in items never ride along with "select all": the warning is the whole point. Neither do
+   * caches of a running program, which the cleaner would refuse anyway (same as `recommended`).
+   */
   const selectableIds = (items: Rule[]) =>
-    items.filter((r) => !r.blocked && !excluded.includes(r.id) && !r.caution).map((r) => r.id);
+    items.filter((r) => !r.blocked && !r.busy && !excluded.includes(r.id) && !r.caution).map((r) => r.id);
 
   return (
     <div className="flex flex-col gap-6">
