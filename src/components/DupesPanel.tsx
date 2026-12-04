@@ -56,6 +56,8 @@ export function DupesPanel({
   const [error, setError] = useState("");
   const [shown, setShown] = useState(PAGE);
   const [rule, setRule] = useState<KeeperRule>("oldest");
+  // A search reads the rule when its results land, not when it started: the select can change meanwhile.
+  const ruleRef = useRef<KeeperRule>(rule);
   const [ignoreText, setIgnoreText] = useState(() => {
     try {
       return localStorage.getItem(IGNORE_STORE) ?? "";
@@ -119,7 +121,7 @@ export function DupesPanel({
       if (mine !== epoch.current) return;
       setGroups(found.groups);
       setDupMeta({ cancelled: found.cancelled, truncated: found.truncated });
-      setPicked(defaultPick(found.groups, rule));
+      setPicked(defaultPick(found.groups, ruleRef.current));
     } catch (e) {
       if (mine === epoch.current) setError(String(e));
     } finally {
@@ -249,6 +251,7 @@ export function DupesPanel({
           value={rule}
           onChange={(e) => {
             const next = e.target.value as KeeperRule;
+            ruleRef.current = next;
             setRule(next);
             if (groups) setPicked(defaultPick(groups, next));
           }}
