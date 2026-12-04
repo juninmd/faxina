@@ -369,7 +369,6 @@ pub fn definitions() -> Vec<JunkDef> {
                 whole("AMD/DxCache"),
                 whole("AMD/DxcCache"),
                 whole("AMD/GLCache"),
-                whole("AMD/VkCache"),
                 whole("Intel/D3DSCache"),
                 whole("Intel/ShaderCache"),
                 whole("NVIDIA Corporation/NV_Cache"),
@@ -880,5 +879,60 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// Folder targets of each definition whose base has a fixed path, resolved without touching
+    /// disk. Bases found at scan time (projects, model stores, build caches) have none.
+    fn folder_targets(defs: &[JunkDef]) -> Vec<(&'static str, std::path::PathBuf, Scope)> {
+        defs.iter()
+            .flat_map(|d| {
+                let base = crate::junk::base_dir(d.base);
+                d.rules.iter().filter_map(move |r| {
+                    let base = base.as_ref()?;
+                    let path = r
+                        .path
+                        .split('/')
+                        .filter(|s| !s.is_empty())
+                        .fold(base.clone(), |p, s| p.join(s));
+                    Some((d.id, path, r.scope))
+                })
+            })
+            .collect()
+    }
+
+    /// Describes each target that sits inside another definition's whole-folder target.
+    fn overlapping_folders(targets: &[(&'static str, std::path::PathBuf, Scope)]) -> Vec<String> {
+        targets
+            .iter()
+            .filter(|(_, _, scope)| *scope == Scope::Contents)
+            .flat_map(move |(wide_id, wide, _)| {
+                targets
+                    .iter()
+                    .filter(move |(id, path, _)| id != wide_id && path.starts_with(wide))
+                    .map(move |(id, path, _)| {
+                        format!(
+                            "{id} ({}) is inside {wide_id} ({})",
+                            path.display(),
+                            wide.display()
+                        )
+                    })
+            })
+            .collect()
+    }
+
+    #[test]
+    fn no_folder_is_listed_by_two_definitions() {
+        // The scan counts the bytes twice, and the second clean then fails on the changed folder.
+        let found = overlapping_folders(&folder_targets(&definitions()));
+        assert!(found.is_empty(), "folders listed twice: {found:#?}");
+    }
+
+    #[test]
+    fn the_overlap_check_flags_a_folder_inside_a_whole_folder() {
+        let defs = [
+            caches("wide", "Tudo", SISTEMA, Base::Home, &[".cache"]),
+            caches("narrow", "uv", DESENVOLVIMENTO, Base::Home, &[".cache/uv"]),
+        ];
+        assert_eq!(overlapping_folders(&folder_targets(&defs)).len(), 1);
     }
 }
