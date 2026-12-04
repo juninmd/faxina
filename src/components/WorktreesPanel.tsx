@@ -118,6 +118,7 @@ export function WorktreesPanel({
         path: w.path,
         name: `${w.path.split(/[\\/]/).filter(Boolean).pop() ?? w.path}${w.branch ? ` · ${w.branch}` : ""}`,
         size: w.size,
+        files: w.files,
         color: "#5fd3b5",
         route: "worktree",
         source: "Repositórios",

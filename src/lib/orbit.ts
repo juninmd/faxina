@@ -14,6 +14,8 @@ export interface OrbitItem {
   route: OrbitRoute;
   /** The panel it came from, shown as the group title in the tray. */
   source: string;
+  /** Files under the path; undefined when the source does not know it (counted as one). */
+  files?: number;
   /** Worktree route only: how far the removal may override git's verdict. */
   optIn?: WorktreeOptIn;
 }
@@ -50,6 +52,16 @@ export function planOrbit(marks: Iterable<string>, items: Iterable<OrbitItem>): 
 export function queuedOutsideMarks(items: Iterable<OrbitItem>, marked: Iterable<string>): OrbitItem[] {
   const marks = [...marked];
   return [...items].filter((it) => !marks.some((m) => it.path === m || isChildOf(it.path, m)));
+}
+
+/**
+ * Files behind the paths the backend actually deleted. Only what was removed counts, so a failed
+ * path adds nothing; an item with no known count is one file.
+ */
+export function countFiles(deleted: Iterable<string>, filesByPath: ReadonlyMap<string, number | undefined>): number {
+  let total = 0;
+  for (const p of deleted) total += filesByPath.get(p) ?? 1;
+  return total;
 }
 
 /** Groups items by source in first-seen order, for the tray. */
