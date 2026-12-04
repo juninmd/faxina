@@ -170,10 +170,12 @@ pub fn app_data_below(parent_in_app_data: bool, dir: &Path) -> bool {
     }
     if lower == "library" {
         // Only macOS's own `~/Library` and `/Library`; `Projeto/library/tmp` is the user's code.
+        // A volume root's `Library` is the user's folder on Windows (`D:\Library`).
         return parent_in_app_data
-            || dir
-                .parent()
-                .is_some_and(|p| p.parent().is_none() || dirs::home_dir().as_deref() == Some(p));
+            || dir.parent().is_some_and(|p| {
+                dirs::home_dir().as_deref() == Some(p)
+                    || (cfg!(target_os = "macos") && p.parent().is_none())
+            });
     }
     parent_in_app_data || APP_DATA_DIRS.contains(&lower)
 }
@@ -471,6 +473,11 @@ mod tests {
         if let Some(home) = dirs::home_dir() {
             assert!(under_app_data(&home.join("Library/Caches")));
         }
+        // A user's own `Library` at a volume root is not app data; only macOS's `/Library` is.
+        #[cfg(target_os = "macos")]
+        assert!(under_app_data(Path::new("/Library/Caches")));
+        #[cfg(not(target_os = "macos"))]
+        assert!(!under_app_data(Path::new("/Library/tmp")));
         assert!(under_app_data(Path::new("/home/u/.cache/pip")));
         assert!(under_app_data(Path::new("C:/Users/u/AppData/Local")));
         assert!(!under_app_data(Path::new("C:/Users/u/Documents/Projeto")));
