@@ -175,9 +175,9 @@ macro_rules! chromium_caches {
         const $name: &[Rule] = &[
             whole(concat!($root, "/User Data/*Cache*")),
             whole(concat!($root, "/User Data/*/*Cache*")),
-            whole(concat!($root, "/User Data/*/Service Worker")),
+            whole(concat!($root, "/User Data/*/Service Worker/CacheStorage")),
+            whole(concat!($root, "/User Data/*/Service Worker/ScriptCache")),
             whole(concat!($root, "/User Data/*/blob_storage")),
-            whole(concat!($root, "/User Data/*/File System")),
             whole(concat!($root, "/User Data/*/Shared Dictionary/cache")),
             whole(concat!($root, "/User Data/Crashpad")),
             whole(concat!($root, "/User Data/*/Crashpad")),
@@ -206,7 +206,8 @@ chromium_caches!(THORIUM_CACHES, "Thorium");
 #[cfg(windows)]
 const OPERA_CACHES: &[Rule] = &[
     whole("Opera Software/Opera*/*Cache*"),
-    whole("Opera Software/Opera*/Service Worker"),
+    whole("Opera Software/Opera*/Service Worker/CacheStorage"),
+    whole("Opera Software/Opera*/Service Worker/ScriptCache"),
     whole("Opera Software/Opera*/blob_storage"),
     whole("Opera Software/Opera*/Shared Dictionary/cache"),
 ];
@@ -553,7 +554,8 @@ pub fn definitions() -> Vec<JunkDef> {
                 whole("discord/Cache"),
                 whole("discord/Code Cache"),
                 whole("discord/GPUCache"),
-                whole("discord/Service Worker"),
+                whole("discord/Service Worker/CacheStorage"),
+                whole("discord/Service Worker/ScriptCache"),
             ],
         ),
         def(
@@ -565,7 +567,8 @@ pub fn definitions() -> Vec<JunkDef> {
                 whole("Slack/Cache"),
                 whole("Slack/Code Cache"),
                 whole("Slack/GPUCache"),
-                whole("Slack/Service Worker"),
+                whole("Slack/Service Worker/CacheStorage"),
+                whole("Slack/Service Worker/ScriptCache"),
                 whole("Slack/logs"),
             ],
         ),
@@ -833,6 +836,25 @@ mod tests {
                 }
                 for e in r.excludes {
                     assert!(!bad(e), "{}: {}", d.id, e);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn service_workers_and_file_system_keep_their_data() {
+        // Service Worker also holds registrations and File System holds web app data; only the
+        // CacheStorage and ScriptCache subfolders are regenerable.
+        for d in definitions() {
+            for r in &d.rules {
+                assert!(!r.path.contains("File System"), "{}: {}", d.id, r.path);
+                if r.path.contains("Service Worker") {
+                    assert!(
+                        r.path.ends_with("/CacheStorage") || r.path.ends_with("/ScriptCache"),
+                        "{}: {}",
+                        d.id,
+                        r.path
+                    );
                 }
             }
         }
