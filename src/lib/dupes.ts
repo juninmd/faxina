@@ -12,6 +12,11 @@ export function dupNotice(res: { cancelled: boolean; truncated: boolean }): stri
   return null;
 }
 
+/** The "no duplicates" claim holds only for a search that ran to the end. */
+export function showsNoDuplicates(groups: DupGroup[], res: { cancelled: boolean }): boolean {
+  return groups.length === 0 && !res.cancelled;
+}
+
 /** Which copy of a group survives when the rest is selected. */
 export type KeeperRule = "oldest" | "newest" | "shortestPath" | "shortestName";
 

@@ -2,7 +2,16 @@ import { listen } from "@tauri-apps/api/event";
 import { confirm, open } from "@tauri-apps/plugin-dialog";
 import { useEffect, useRef, useState } from "react";
 import { api, type DupGroup } from "../lib/api";
-import { defaultPick, dupNotice, groupPick, KEEPER_RULES, type KeeperRule, keeperOf, pruneDeleted } from "../lib/dupes";
+import {
+  defaultPick,
+  dupNotice,
+  groupPick,
+  KEEPER_RULES,
+  type KeeperRule,
+  keeperOf,
+  pruneDeleted,
+  showsNoDuplicates,
+} from "../lib/dupes";
 import { parseExcludedNames } from "../lib/exclusions";
 import { baseName, formatAge, formatBytes, formatCount } from "../lib/format";
 import type { OrbitItem } from "../lib/orbit";
@@ -321,7 +330,7 @@ export function DupesPanel({
         </p>
       )}
 
-      {groups?.length === 0 && (
+      {groups && showsNoDuplicates(groups, dupMeta) && (
         <div
           role="status"
           className="flex flex-col items-center justify-center gap-3 rounded-3xl border border-slate-800/80 bg-slate-900/60 p-12 text-center shadow-lg backdrop-blur-md"
