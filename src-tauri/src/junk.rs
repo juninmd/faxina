@@ -591,7 +591,10 @@ fn clean_tree(
                         report.skipped += 1;
                     }
                 }
+                // Excludes must be checked entry by entry, so a Contents rule with them walks
+                // the subfolders too (measure_tree does the same).
                 Scope::Contents | Scope::Files if rule.recurse => recurse.push(path),
+                Scope::Contents => recurse.push(path),
                 _ => {}
             }
         } else {
@@ -1260,6 +1263,22 @@ mod tests {
         assert_eq!((r.freed, r.removed), (2, 1));
         assert!(tmp.path().join("keep.tmp").exists());
         assert!(!tmp.path().join("remove.tmp").exists());
+    }
+
+    #[test]
+    fn excluded_subfolder_under_a_whole_rule_survives_clean_and_is_not_measured() {
+        let tmp = tempfile::tempdir().unwrap();
+        let weights = tmp.path().join("huggingface/hub");
+        fs::create_dir_all(&weights).unwrap();
+        fs::write(weights.join("model.safetensors"), [0u8; 100]).unwrap();
+        fs::create_dir_all(tmp.path().join("pip/http")).unwrap();
+        fs::write(tmp.path().join("pip/http/wheel.bin"), [0u8; 7]).unwrap();
+        let rule = crate::junk_defs::excluding(whole(""), &["huggingface"]);
+        assert_eq!(measure(tmp.path(), &rule), (7, 1));
+        let r = clean_dir(tmp.path(), &rule, Duration::ZERO, true);
+        assert_eq!((r.freed, r.removed), (7, 1));
+        assert!(weights.join("model.safetensors").exists());
+        assert!(!tmp.path().join("pip/http/wheel.bin").exists());
     }
 
     #[test]
