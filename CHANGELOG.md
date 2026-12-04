@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.37.8](https://github.com/juninmd/faxina/compare/v1.37.7...v1.37.8) (2026-12-04)
+
+
+### Bug Fixes
+
+* **dupes:** clear search gate on reset so late ticks cannot revive progress ([#185](https://github.com/juninmd/faxina/issues/185)) ([fdb9ba9](https://github.com/juninmd/faxina/commit/fdb9ba9fb1c9417afcc19908129b66886e33a189))
+* **dupes:** refuse last copy when the others are already gone ([#182](https://github.com/juninmd/faxina/issues/182)) ([a2b618c](https://github.com/juninmd/faxina/commit/a2b618c5f5f377c1cf46970e11cdfa3fc8ab92fd))
+
 ## [1.37.7](https://github.com/juninmd/faxina/compare/v1.37.6...v1.37.7) (2026-12-04)
 
 
