@@ -30,6 +30,18 @@ describe("planOrbit", () => {
     expect(plan.paths).toEqual([]);
   });
 
+  test("a marked worktree goes only through delete_worktrees, never delete_paths", () => {
+    const plan = planOrbit(["/W"], [{ ...item("/W", "worktree"), optIn: "local" }]);
+    expect(plan.paths).toEqual([]);
+    expect(plan.worktrees).toEqual([{ path: "/W", optIn: "local" }]);
+  });
+
+  test("a marked link goes only through delete_broken_links, never delete_paths", () => {
+    const plan = planOrbit(["/L"], [item("/L", "link", "Vazios")]);
+    expect(plan.paths).toEqual([]);
+    expect(plan.links).toEqual(["/L"]);
+  });
+
   test("a worktree keeps the level it was picked with", () => {
     const plan = planOrbit([], [{ ...item("/w", "worktree"), optIn: "definitive" }]);
     expect(plan.worktrees).toEqual([{ path: "/w", optIn: "definitive" }]);

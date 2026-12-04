@@ -31,10 +31,13 @@ export interface OrbitPlan {
 
 /** Splits what waits in the Órbita by the command that is allowed to remove it. */
 export function planOrbit(marks: Iterable<string>, items: Iterable<OrbitItem>): OrbitPlan {
-  const paths = new Set(marks);
+  const queued = [...items];
+  // A link or worktree must reach only its own command: delete_paths would trash it unchecked.
+  const elsewhere = new Set(queued.filter((it) => it.route !== "path").map((it) => it.path));
+  const paths = new Set([...marks].filter((p) => !elsewhere.has(p)));
   const links: string[] = [];
   const worktrees: OrbitPlan["worktrees"] = [];
-  for (const it of items) {
+  for (const it of queued) {
     if (it.route === "link") links.push(it.path);
     else if (it.route === "worktree") worktrees.push({ path: it.path, optIn: it.optIn ?? "synced" });
     else paths.add(it.path);
