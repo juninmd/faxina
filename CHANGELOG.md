@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.37.10](https://github.com/juninmd/faxina/compare/v1.37.9...v1.37.10) (2026-12-04)
+
+
+### Bug Fixes
+
+* **orbit:** stop counting queued items nested in a marked folder twice ([#177](https://github.com/juninmd/faxina/issues/177)) ([70491ff](https://github.com/juninmd/faxina/commit/70491ffaf12d47a6453d00cebfb638cd28ae560f))
+
 ## [1.37.9](https://github.com/juninmd/faxina/compare/v1.37.8...v1.37.9) (2026-12-04)
 
 
