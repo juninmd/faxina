@@ -294,6 +294,22 @@ fn common() -> Vec<JunkDef> {
     v
 }
 
+/// Microsoft Store / UWP apps: application cache and temp state, plus logs only.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn uwp_rules() -> Vec<Rule> {
+    vec![
+        whole("Packages/*/AC/INetCache"),
+        whole("Packages/*/AC/Temp"),
+        whole("Packages/*/TempState"),
+        matching("Packages/*/Settings", &["*.log", "*.log.*"], false),
+        matching(
+            "Packages/*/SystemAppData/Helium",
+            &["*.log", "*.log.*"],
+            false,
+        ),
+    ]
+}
+
 #[cfg(windows)]
 pub fn definitions() -> Vec<JunkDef> {
     let mut v = vec![
@@ -375,22 +391,12 @@ pub fn definitions() -> Vec<JunkDef> {
                 whole("NVIDIA Corporation/NV_Cache"),
             ],
         ),
-        // Microsoft Store / UWP apps: application cache and temp state, plus logs only.
         def(
             "uwp",
             "Apps da Microsoft Store (cache)",
             SISTEMA,
             Base::Local,
-            vec![
-                whole("Packages/*/AC"),
-                whole("Packages/*/TempState"),
-                matching("Packages/*/Settings", &["*.log", "*.log.*"], false),
-                matching(
-                    "Packages/*/SystemAppData/Helium",
-                    &["*.log", "*.log.*"],
-                    false,
-                ),
-            ],
+            uwp_rules(),
         ),
         needs_closed(
             def(
@@ -857,6 +863,18 @@ mod tests {
                 defs.iter().any(|d| d.group == *group),
                 "category {group:?} has no definition"
             );
+        }
+    }
+
+    /// AC also holds per-app cookies and browsing history, so a Store package rule must name
+    /// a cache subfolder; wiping `AC` itself would delete that data too.
+    #[test]
+    fn uwp_rules_never_wipe_a_whole_appcontainer() {
+        for r in uwp_rules() {
+            let segs: Vec<&str> = r.path.split('/').collect();
+            if segs.first() == Some(&"Packages") && segs.get(2) == Some(&"AC") {
+                assert!(segs.len() > 3, "{} wipes the whole AppContainer", r.path);
+            }
         }
     }
 
