@@ -54,7 +54,6 @@ pub fn definitions() -> Vec<JunkDef> {
                 ".claude/statsig",
                 ".codex/log",
                 ".ollama/logs",
-                ".gemini/tmp",
                 ".local/share/opencode/log",
             ],
         ),
