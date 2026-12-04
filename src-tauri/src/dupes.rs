@@ -263,6 +263,9 @@ fn walk(dir: &Path, w: &Walk) -> Vec<Candidate> {
             }
         } else if e.size >= w.min_size
             && !is_noise_file(&e.name)
+            // Deleting one link of a file with more links frees nothing, and the twin may sit
+            // where the walk never looks, so such files are never offered.
+            && !e.linked
             && e.id.is_none_or(|id| w.links.first(id))
         {
             files.push((dir.join(&e.name), e.size, e.modified));
@@ -801,6 +804,28 @@ mod tests {
         fs::write(r.join("a.bin"), b"linked bytes").unwrap();
         fs::hard_link(r.join("a.bin"), r.join("b.bin")).unwrap();
         assert!(run(r, 1).is_empty());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_hard_link_whose_twin_is_outside_the_walk_is_not_offered() {
+        // The twin sits in a dot-folder the walk never enters, so the visited link would be
+        // the only one seen; deleting it frees nothing because .cache/a.bin keeps the inode.
+        let tmp = tempfile::tempdir().unwrap();
+        let r = tmp.path();
+        fs::create_dir(r.join(".cache")).unwrap();
+        fs::write(r.join(".cache").join("a.bin"), b"shared bytes").unwrap();
+        fs::hard_link(r.join(".cache").join("a.bin"), r.join("b.bin")).unwrap();
+        fs::write(r.join("c.bin"), b"shared bytes").unwrap();
+        let groups = run(r, 1);
+        let offered: Vec<&str> = groups
+            .iter()
+            .flat_map(|g| g.files.iter().map(|f| f.path.as_str()))
+            .collect();
+        assert!(
+            !offered.iter().any(|p| p.ends_with("b.bin")),
+            "linked copy offered: {offered:?}"
+        );
     }
 
     #[test]
