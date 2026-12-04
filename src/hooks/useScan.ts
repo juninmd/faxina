@@ -2,6 +2,7 @@ import { listen } from "@tauri-apps/api/event";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type DiskInfo, type Suggestion, type ViewNode } from "../lib/api";
 import { parentOf } from "../lib/format";
+import { readAfterChange } from "../lib/refresh";
 
 export interface ScanTick {
   files: number;
@@ -79,20 +80,21 @@ export function useScan() {
     if (parent) open(parent);
   }, [view, root, open]);
 
-  /** Re-reads the tree after a deletion; the focused folder may be gone, so fall back to root. */
+  /** Re-reads the tree after a deletion. Never rejects: callers fire it without catching. */
   const refresh = useCallback(async () => {
     if (!root) return;
     // No ticket of its own: a scan or open started meanwhile wins, and this result is dropped.
     const mine = latest.current;
-    const current = view?.path ?? root;
-    const next = await api.getView(current, depth).catch(() => api.getView(root, depth));
+    const r = await readAfterChange(api, root, view?.path ?? root, depth);
     if (mine !== latest.current) return;
-    setView(next);
-    const [rootView, sug, info] = await Promise.all([api.getView(root, 0), api.suggestions(), api.diskInfo(root)]);
-    if (mine !== latest.current) return;
-    setTotal(rootView.size);
-    setSuggestions(sug);
-    setDisk(info);
+    if (!r.ok) {
+      setError(r.error);
+      return;
+    }
+    setView(r.data.view);
+    setTotal(r.data.total);
+    setSuggestions(r.data.suggestions);
+    setDisk(r.data.disk);
   }, [root, view, depth]);
 
   // A depth change gets its own ticket: it must not drop an in-flight scan, nor be dropped by one.
