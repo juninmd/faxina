@@ -71,6 +71,8 @@ export function EmptyPanel({
           path: i.path,
           name: i.path.split(/[\\/]/).filter(Boolean).pop() ?? i.path,
           size: 0,
+          // An empty folder holds no files; a dangling link is the one item it removes.
+          files: i.kind === "link" ? 1 : 0,
           color: i.kind === "link" ? "#ffcf5a" : "#76748f",
           route: i.kind === "link" ? "link" : "path",
           source: "Vazios e links",

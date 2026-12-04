@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { needsResize } from "../lib/canvasSize";
-import { shouldAnimate } from "../lib/motion";
+import { type MotionPref, shouldAnimate } from "../lib/motion";
 
 interface Star {
   a: number;
@@ -11,9 +11,21 @@ interface Star {
  * The Órbita's resting black hole. Its core grows with what waits in the tray, it flinches when
  * something new arrives and it pulls the disk inward while a deletion runs.
  */
-export default function HoleCanvas({ mass, pulse, eating }: { mass: number; pulse: number; eating: boolean }) {
+export default function HoleCanvas({
+  mass,
+  pulse,
+  eating,
+  motion,
+}: {
+  mass: number;
+  pulse: number;
+  eating: boolean;
+  motion: MotionPref;
+}) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const state = useRef({ mass, kick: 0, eat: 0, eating });
+  // The preference can change while mounted (Ajustes, Ctrl K), so the frame loop reads it live.
+  const motionRef = useRef(motion);
   // Without animation the canvas draws one frame; a change must ask for the next one.
   const redraw = useRef(() => {});
 
@@ -22,6 +34,11 @@ export default function HoleCanvas({ mass, pulse, eating }: { mass: number; puls
     state.current.eating = eating;
     redraw.current();
   }, [mass, eating]);
+
+  useEffect(() => {
+    motionRef.current = motion;
+    redraw.current();
+  }, [motion]);
 
   useEffect(() => {
     if (pulse > 0) state.current.kick = 1;
@@ -36,10 +53,10 @@ export default function HoleCanvas({ mass, pulse, eating }: { mass: number; puls
       a: Math.random() * Math.PI * 2,
       r: 18 + Math.random() * 120,
     }));
-    const animate = shouldAnimate();
     let raf = 0;
 
     const frame = () => {
+      const animate = shouldAnimate(motionRef.current);
       const s = state.current;
       const dpr = window.devicePixelRatio || 1;
       const W = el.clientWidth;
