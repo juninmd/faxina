@@ -642,6 +642,7 @@ export default function App() {
         marks={orbitMarks}
         junk={scanned ? picked : []}
         eating={hole !== null}
+        motion={motion}
         onUnmark={unmark}
         onUnpick={(id) => setSelected((s) => s.filter((x) => x !== id))}
         queued={[...queued.values()]}
