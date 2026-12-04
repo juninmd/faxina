@@ -558,6 +558,16 @@ pub async fn delete_broken_links(
     .map_err(|e| e.to_string())
 }
 
+/// A worktree search tick tagged with the search the webview started, so a tick still arriving
+/// from an earlier search (the walk is not cancelled) cannot overwrite the current progress.
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct WorktreeProgress {
+    search: u64,
+    #[serde(flatten)]
+    tick: worktrees::Tick,
+}
+
 /// Linked Git worktrees under `path`. Unlike the duplicate and empty searches, the chosen folder
 /// is never a target itself (a worktree is always below it), so a home or volume root can be
 /// searched; `guard::check` still refuses anything outside this root at removal time.
@@ -566,6 +576,7 @@ pub async fn find_worktrees(
     app: AppHandle,
     state: State<'_, AppState>,
     path: String,
+    search: u64,
 ) -> Result<Vec<worktrees::Worktree>, String> {
     let root = PathBuf::from(&path);
     if !root.is_dir() {
@@ -582,7 +593,7 @@ pub async fn find_worktrees(
             let edge = tick.total > 0 && tick.done == tick.total;
             if edge || at.elapsed() >= std::time::Duration::from_millis(100) {
                 *at = std::time::Instant::now();
-                let _ = app.emit("worktrees-progress", tick);
+                let _ = app.emit("worktrees-progress", WorktreeProgress { search, tick });
             }
         })
     })
@@ -958,6 +969,21 @@ mod tests {
         // Snapshot is still available for real clean
         let snap_after = take_junk_snapshot(&state, 1);
         assert!(snap_after.is_ok());
+    }
+
+    #[test]
+    fn worktree_progress_carries_the_search_it_belongs_to() {
+        let tick = worktrees::Tick {
+            phase: "walk",
+            done: 4,
+            total: 0,
+            found: 1,
+            current: "/a".into(),
+        };
+        let json = serde_json::to_value(WorktreeProgress { search: 9, tick }).unwrap();
+        assert_eq!(json["search"], 9);
+        assert_eq!(json["done"], 4);
+        assert_eq!(json["current"], "/a");
     }
 
     #[test]

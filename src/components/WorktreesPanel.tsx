@@ -4,11 +4,14 @@ import { useEffect, useRef, useState } from "react";
 import { api, type Worktree, type WorktreeTick } from "../lib/api";
 import { formatAge, formatBytes, formatCount } from "../lib/format";
 import type { OrbitItem } from "../lib/orbit";
-import { byOptIn, canPick, optInFor } from "../lib/worktrees";
+import { byOptIn, canPick, isCurrentTick, optInFor } from "../lib/worktrees";
 import OrbitButton from "./OrbitButton";
 import type { Swallow } from "./types";
 
 const PAGE = 50;
+
+// Module-level so ids stay unique when the panel remounts while an older search still runs.
+let searchIds = 0;
 
 /**
  * Linked git worktrees under a folder. The backend marks each checkout with how far an explicit
@@ -42,7 +45,9 @@ export function WorktreesPanel({
   useEffect(() => setRoot((r) => r || defaultRoot), [defaultRoot]);
 
   useEffect(() => {
-    const un = listen<WorktreeTick>("worktrees-progress", (e) => setTick(e.payload));
+    const un = listen<WorktreeTick>("worktrees-progress", (e) => {
+      if (isCurrentTick(e.payload, epoch.current)) setTick(e.payload);
+    });
     return () => {
       un.then((f) => f());
     };
@@ -68,8 +73,8 @@ export function WorktreesPanel({
   };
 
   const search = async () => {
-    epoch.current += 1;
-    const mine = epoch.current;
+    const mine = ++searchIds;
+    epoch.current = mine;
     setError("");
     setNotice("");
     setItems(null);
@@ -78,7 +83,7 @@ export function WorktreesPanel({
     setTick(null);
     setBusy(true);
     try {
-      const list = await api.findWorktrees(root);
+      const list = await api.findWorktrees(root, mine);
       if (mine !== epoch.current) return;
       setItems(list);
       setPicked(new Set(list.filter((w) => w.allowance === "synced").map((w) => w.path)));
