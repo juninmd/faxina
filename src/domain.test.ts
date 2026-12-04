@@ -14,6 +14,7 @@ import {
   readSettings,
   readTotals,
   recommended,
+  recordsCleanup,
   saveHistory,
   saveSettings,
   saveTotals,
@@ -323,6 +324,14 @@ describe("domain logic", () => {
 
     expect(isCleanupDue(settings, history, new Date(newest.getTime() + 29 * DAY))).toBe(false);
     expect(isCleanupDue(settings, history, new Date(newest.getTime() + 31 * DAY))).toBe(true);
+  });
+
+  test("a swallow that removed nothing is not recorded, so the reminder keeps its date", () => {
+    // Everything failed or was in use: no items and no bytes went away.
+    expect(recordsCleanup(createReport([], "trash", 0, 4, 0))).toBe(false);
+    // Removed items that freed no bytes (empty folders) still count as a cleanup.
+    expect(recordsCleanup(createReport([], "trash", 0, 0, 3))).toBe(true);
+    expect(recordsCleanup(createReport([], "permanent", 2048, 0, 1))).toBe(true);
   });
 });
 

@@ -34,6 +34,7 @@ import {
   readSettings,
   readTotals,
   recommended,
+  recordsCleanup,
   saveHistory,
   saveSettings,
   saveTotals,
@@ -200,6 +201,7 @@ export default function App() {
   }, []);
 
   const record = (rep: Report) => {
+    if (!recordsCleanup(rep)) return;
     setHistory((h) => [rep, ...h].slice(0, 12));
     setTotals((t) => addToTotals(t, rep));
   };
@@ -354,8 +356,10 @@ export default function App() {
             reason ??= r.reason ?? undefined;
           });
         }
-        record(createReport(batch, destination, freed, skipped, removed, alwaysTrashed));
-        if (ids.length) setPage("report");
+        const report = createReport(batch, destination, freed, skipped, removed, alwaysTrashed);
+        record(report);
+        // The report page shows the latest recorded cleanup; with nothing removed it would show an older one.
+        if (ids.length && recordsCleanup(report)) setPage("report");
         const where =
           permanent && alwaysTrashed
             ? `${formatBytes(freed - alwaysTrashed)} excluídos definitivamente e ${formatBytes(alwaysTrashed)} enviados à Lixeira`
