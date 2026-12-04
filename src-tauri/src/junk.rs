@@ -652,7 +652,14 @@ fn remove_entries(items: &[(PathBuf, u64, u64)], disposal: Disposal) -> CleanRep
                         removed: *files,
                         ..CleanReport::default()
                     },
-                    Err(reason) => failed(&reason),
+                    Err(reason) => {
+                        let (freed, removed) = credit_after_failure(p, *size, *files);
+                        CleanReport {
+                            freed,
+                            removed,
+                            ..failed(&reason)
+                        }
+                    }
                 }
             })
             .reduce(CleanReport::default, merge);
@@ -671,6 +678,18 @@ fn remove_entries(items: &[(PathBuf, u64, u64)], disposal: Disposal) -> CleanRep
             Err(reason) => failed(&reason),
         })
         .fold(CleanReport::default(), merge)
+}
+
+/// What a failed permanent delete really removed: remove_tree deletes every removable child before
+/// it reports the error, so a folder can be partly gone. A file that failed removed nothing.
+fn credit_after_failure(path: &Path, size: u64, files: u64) -> (u64, u64) {
+    match fs::symlink_metadata(path) {
+        Ok(meta) if meta.is_dir() && !is_link(&meta) => {
+            let (left, left_files) = dir_size(path);
+            (size.saturating_sub(left), files.saturating_sub(left_files))
+        }
+        _ => (0, 0),
+    }
 }
 
 fn merge(a: CleanReport, b: CleanReport) -> CleanReport {
@@ -1379,5 +1398,31 @@ mod tests {
                 item.paths.join(" | "),
             );
         }
+    }
+
+    #[test]
+    fn a_folder_partly_removed_before_a_failure_is_credited_for_what_went() {
+        if !crate::remove::tests::lock_blocks_removal() {
+            eprintln!("skipped: this user can delete locked entries (root)");
+            return;
+        }
+        let tmp = tempfile::tempdir().unwrap();
+        let cache = tmp.path().join("cache");
+        let locked = cache.join("locked");
+        fs::create_dir_all(&locked).unwrap();
+        fs::write(locked.join("inner.txt"), b"x").unwrap();
+        for i in 0..500 {
+            fs::write(cache.join(format!("ok{i}.bin")), [0u8; 10]).unwrap();
+        }
+        let (size, files) = dir_size(&cache);
+        let lock = crate::remove::tests::Lock::new(&locked);
+        let report = remove_entries(&[(cache.clone(), size, files)], Disposal::Permanent);
+        drop(lock);
+        assert_eq!(report.failed, 1);
+        assert!(report.reason.is_some());
+        // The 500 siblings were deleted before the locked child failed: those bytes really went.
+        assert_eq!(report.freed, 500 * 10);
+        assert_eq!(report.removed, 500);
+        assert!(locked.join("inner.txt").exists());
     }
 }
