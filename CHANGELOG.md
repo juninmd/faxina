@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.37.7](https://github.com/juninmd/faxina/compare/v1.37.6...v1.37.7) (2026-12-04)
+
+
+### Bug Fixes
+
+* **junk:** stop listing ~/.pnpm-store twice on linux ([#190](https://github.com/juninmd/faxina/issues/190)) ([e27eca1](https://github.com/juninmd/faxina/commit/e27eca1c3c9af0e682b72598f17b35556ef0b0ac))
+* **scan:** stop scan refresh failures rejecting the caller ([#183](https://github.com/juninmd/faxina/issues/183)) ([582dcc5](https://github.com/juninmd/faxina/commit/582dcc59c48f8fcf1526d1852c2350698ece08ad))
+
 ## [1.37.6](https://github.com/juninmd/faxina/compare/v1.37.5...v1.37.6) (2026-12-04)
 
 
