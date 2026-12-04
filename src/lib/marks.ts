@@ -5,6 +5,8 @@ export interface Mark {
   name: string;
   size: number;
   kind: Kind;
+  /** Files under the path; undefined when the source does not know it (counted as one). */
+  files?: number;
 }
 
 export type Marks = ReadonlyMap<string, Mark>;
@@ -31,6 +33,6 @@ export function toggleMarkMap(prev: Marks, m: Mark): Map<string, Mark> {
   for (const p of next.keys()) {
     if (isChildOf(p, m.path)) next.delete(p);
   }
-  next.set(m.path, { path: m.path, name: m.name, size: m.size, kind: m.kind });
+  next.set(m.path, { path: m.path, name: m.name, size: m.size, kind: m.kind, files: m.files });
   return next;
 }

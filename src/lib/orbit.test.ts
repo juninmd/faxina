@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { groupBySource, type OrbitItem, planOrbit } from "./orbit";
+import { countFiles, groupBySource, type OrbitItem, planOrbit } from "./orbit";
 
 const item = (path: string, route: OrbitItem["route"], source = "Grandes"): OrbitItem => ({
   path,
@@ -46,4 +46,23 @@ test("groupBySource keeps first-seen order", () => {
     ["Duplicatas", 2],
     ["Grandes", 1],
   ]);
+});
+
+describe("countFiles", () => {
+  test("a deleted folder counts the files it held, not one per path", () => {
+    const files = new Map([["/r/app/node_modules", 20000]]);
+    expect(countFiles(["/r/app/node_modules"], files)).toBe(20000);
+  });
+
+  test("a path that failed to delete is not counted", () => {
+    const files = new Map([
+      ["/r/gone", 3],
+      ["/r/kept", 5000],
+    ]);
+    expect(countFiles(["/r/gone"], files)).toBe(3);
+  });
+
+  test("an item without a known count is one file", () => {
+    expect(countFiles(["/r/link", "/r/big.iso"], new Map([["/r/big.iso", undefined]]))).toBe(2);
+  });
 });

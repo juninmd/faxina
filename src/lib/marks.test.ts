@@ -6,6 +6,7 @@ const mark = (path: string, size = 100): Mark => ({
   name: path.split(/[\\/]/).pop() ?? path,
   size,
   kind: "build",
+  files: 1,
 });
 
 describe("toggleMarkMap", () => {
@@ -54,5 +55,10 @@ describe("toggleMarkMap", () => {
       expect(keysAfter("C:\\Users", "C:\\UsersX")).toEqual(["C:\\Users", "C:\\UsersX"]);
       expect(keysAfter("C:\\UsersX", "C:\\Users")).toEqual(["C:\\Users", "C:\\UsersX"]);
     });
+  });
+
+  test("keeps the file count of a folder when it is marked", () => {
+    const added = toggleMarkMap(new Map(), { ...mark("/r/app/node_modules", 900), files: 20000 });
+    expect(added.get("/r/app/node_modules")?.files).toBe(20000);
   });
 });
