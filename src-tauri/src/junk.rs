@@ -1133,7 +1133,8 @@ mod tests {
             .success();
         assert!(ok, "mklink /J needs no admin rights");
         assert_eq!(dir_size(&cache).0, 10);
-        assert_eq!(measure(&cache, &whole(""), Duration::ZERO), (10, 1));
+        // The junction itself is unlinked (one entry, no bytes); its target is never counted.
+        assert_eq!(measure(&cache, &whole(""), Duration::ZERO), (10, 2));
     }
 
     // Directory mtimes can only be set through a handle on Unix; std cannot open a folder on Windows.
