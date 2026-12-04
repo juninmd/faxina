@@ -44,6 +44,8 @@ pub struct AppState {
     empty_root: Mutex<Option<PathBuf>>,
     /// Empty folders last shown: each is re-checked before removal, which is recursive.
     empty_folders: Mutex<HashSet<String>>,
+    /// Bumped by every empty-folder search; only the newest may publish its root and folders.
+    empty_epoch: AtomicU64,
     /// Root and worktrees last shown, published together so a removal can never pair a new root
     /// with an old list.
     worktree_list: Mutex<Option<(PathBuf, Vec<PathBuf>)>>,
@@ -517,16 +519,28 @@ pub async fn find_empty(
     if guard::is_protected(&root) {
         return Err("pasta protegida do sistema".into());
     }
-    *lock(&state.empty_root) = Some(root.clone());
+    let mine = state.empty_epoch.fetch_add(1, Ordering::SeqCst) + 1;
+    let root_shown = root.clone();
     let found = tauri::async_runtime::spawn_blocking(move || empty::find(&root))
         .await
         .map_err(|e| e.to_string())?;
-    *lock(&state.empty_folders) = found
-        .iter()
-        .filter(|i| i.kind == empty::EmptyKind::Folder)
-        .map(|i| i.path.clone())
-        .collect();
+    publish_empty(&state, mine, root_shown, &found);
     Ok(found)
+}
+
+/// Publishes a search's root and empty folders together. Dropped when a newer search started
+/// after `mine`: its list is the one on screen, and removals are re-checked only against it.
+fn publish_empty(state: &AppState, mine: u64, root: PathBuf, found: &[EmptyItem]) {
+    // Checked under the lock that holds the list, so a newer publish can never interleave.
+    let mut folders = lock(&state.empty_folders);
+    if state.empty_epoch.load(Ordering::SeqCst) == mine {
+        *lock(&state.empty_root) = Some(root);
+        *folders = found
+            .iter()
+            .filter(|i| i.kind == empty::EmptyKind::Folder)
+            .map(|i| i.path.clone())
+            .collect();
+    }
 }
 
 /// Removes dangling links found by `find_empty`. `delete_paths` refuses every link on purpose;
@@ -683,6 +697,23 @@ mod tests {
         *lock(&state.junk) = Some((7, junk::Snapshot::default()));
         state.junk_ticket.store(8, Ordering::SeqCst);
         assert!(take_junk_snapshot(&state, 7).is_err());
+    }
+
+    #[test]
+    fn older_empty_search_cannot_overwrite_a_newer_result() {
+        let state = AppState::default();
+        let folder = |p: &str| EmptyItem {
+            path: p.into(),
+            kind: empty::EmptyKind::Folder,
+        };
+        let older = state.empty_epoch.fetch_add(1, Ordering::SeqCst) + 1;
+        let newer = state.empty_epoch.fetch_add(1, Ordering::SeqCst) + 1;
+        // The newer search finishes first, the older one last.
+        publish_empty(&state, newer, "/new".into(), &[folder("/new/a")]);
+        publish_empty(&state, older, "/old".into(), &[folder("/old/b")]);
+        assert_eq!(lock(&state.empty_root).as_deref(), Some(Path::new("/new")));
+        assert!(lock(&state.empty_folders).contains("/new/a"));
+        assert!(!lock(&state.empty_folders).contains("/old/b"));
     }
 
     #[test]
