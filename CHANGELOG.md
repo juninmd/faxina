@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.37.13](https://github.com/juninmd/faxina/compare/v1.37.12...v1.37.13) (2026-12-04)
+
+
+### Bug Fixes
+
+* **commands:** publish empty-folder results only from the newest search ([#164](https://github.com/juninmd/faxina/issues/164)) ([398db07](https://github.com/juninmd/faxina/commit/398db0797c67716dfceb0101961ead97fdd8e725))
+* **query:** keep one char per glob '?' when lowercasing expands a char ([#165](https://github.com/juninmd/faxina/issues/165)) ([4ea55bd](https://github.com/juninmd/faxina/commit/4ea55bdfefe6a3436f84b8bdb032e4569e25f5ea))
+* **view:** age stale projects from sources, not rolled-up mtimes ([#163](https://github.com/juninmd/faxina/issues/163)) ([c2ae625](https://github.com/juninmd/faxina/commit/c2ae6251355b09392a3d918ab53305a5273ab85e))
+
 ## [1.37.12](https://github.com/juninmd/faxina/compare/v1.37.11...v1.37.12) (2026-12-04)
 
 
