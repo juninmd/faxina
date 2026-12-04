@@ -15,20 +15,23 @@ pub fn definitions() -> Vec<JunkDef> {
             Base::Home,
             &[".npm/_npx", ".npm/_logs"],
         ),
-        caches(
-            "ai-weights",
-            "Pesos de IA baixados (OCR, remoção de fundo, rostos, Keras)",
-            IA,
-            Base::Home,
-            &[
-                ".u2net",
-                ".EasyOCR/model",
-                ".insightface/models",
-                ".paddleocr",
-                ".deepface/weights",
-                ".keras/datasets",
-                ".keras/models",
-            ],
+        opt_in(
+            caches(
+                "ai-weights",
+                "Pesos de IA baixados (OCR, remoção de fundo, rostos, Keras)",
+                IA,
+                Base::Home,
+                &[
+                    ".u2net",
+                    ".EasyOCR/model",
+                    ".insightface/models",
+                    ".paddleocr",
+                    ".deepface/weights",
+                    ".keras/datasets",
+                    ".keras/models",
+                ],
+            ),
+            "Modelos e conjuntos de dados que você baixou. Voltam a ser baixados na próxima vez que usar, o que pode levar horas.",
         ),
         caches(
             "gpu-jit",

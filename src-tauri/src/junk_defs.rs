@@ -776,6 +776,7 @@ mod tests {
                     | "lmstudio-legacy"
                     | "gpt4all-models"
                     | "model-stores"
+                    | "ai-weights"
             )));
     }
 
