@@ -42,6 +42,15 @@ export function planOrbit(marks: Iterable<string>, items: Iterable<OrbitItem>): 
   return { paths: [...paths], links, worktrees };
 }
 
+/**
+ * Queued items that are not also marked on the map. A path can be both; the map mark already
+ * stands for it, so the tray must not count it twice.
+ */
+export function trayItems(marked: Iterable<string>, queued: Iterable<OrbitItem>): OrbitItem[] {
+  const taken = new Set(marked);
+  return [...queued].filter((q) => !taken.has(q.path));
+}
+
 /** Groups items by source in first-seen order, for the tray. */
 export function groupBySource(items: Iterable<OrbitItem>): [string, OrbitItem[]][] {
   const groups = new Map<string, OrbitItem[]>();

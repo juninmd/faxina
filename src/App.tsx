@@ -50,7 +50,7 @@ import { GROUP_ORDER } from "./lib/grouping";
 import { kindColor } from "./lib/kinds";
 import { type Mark, toggleMarkMap } from "./lib/marks";
 import { getMotionPref, MOTION_LABELS, type MotionPref, setMotionPref, shouldAnimate } from "./lib/motion";
-import { type OrbitItem, planOrbit } from "./lib/orbit";
+import { type OrbitItem, planOrbit, trayItems } from "./lib/orbit";
 import { platformName } from "./lib/platform";
 import { PAGE_COMMANDS, SPACES, type Space, spaceOf } from "./lib/spaces";
 import { byOptIn } from "./lib/worktrees";
@@ -447,7 +447,7 @@ export default function App() {
 
   const orbitMarks = [...marked.values()];
   // A path both marked on the map and queued from a panel is deleted once (`planOrbit`), so it counts once.
-  const queuedOnly = [...queued.entries()].filter(([path]) => !marked.has(path)).map(([, q]) => q);
+  const queuedOnly = trayItems(marked.keys(), queued.values());
   const otherSize = orbitMarks.reduce((n, m) => n + m.size, 0) + queuedOnly.reduce((n, q) => n + q.size, 0);
   const space = spaceOf(page);
 

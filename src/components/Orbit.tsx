@@ -3,7 +3,7 @@ import type { Rule } from "../domain";
 import { formatBytes } from "../lib/format";
 import { kindColor } from "../lib/kinds";
 import type { Mark } from "../lib/marks";
-import { groupBySource, type OrbitItem } from "../lib/orbit";
+import { groupBySource, type OrbitItem, trayItems } from "../lib/orbit";
 import CountUp from "./CountUp";
 import HoleCanvas from "./HoleCanvas";
 import Icon from "./Icon";
@@ -37,10 +37,14 @@ export default function Orbit({
   onSwallow: () => void;
 }) {
   const [open, setOpen] = useState(false);
-  const count = marks.length + queued.length + junk.length;
+  const panelItems = trayItems(
+    marks.map((m) => m.path),
+    queued,
+  );
+  const count = marks.length + panelItems.length + junk.length;
   const total =
     marks.reduce((s, m) => s + m.size, 0) +
-    queued.reduce((s, q) => s + q.size, 0) +
+    panelItems.reduce((s, q) => s + q.size, 0) +
     junk.reduce((s, r) => s + r.size, 0);
   const [pulse, setPulse] = useState(0);
   const last = useRef(count);
@@ -134,7 +138,7 @@ export default function Orbit({
               ))}
             </Group>
           )}
-          {groupBySource(queued).map(([source, items]) => (
+          {groupBySource(panelItems).map(([source, items]) => (
             <Group key={source} title={source} total={items.reduce((s, q) => s + q.size, 0)}>
               {items.map((q) => (
                 <Row
