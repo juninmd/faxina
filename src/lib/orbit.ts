@@ -48,6 +48,15 @@ export function planOrbit(marks: Iterable<string>, items: Iterable<OrbitItem>): 
 }
 
 /**
+ * Queued items that are not also marked on the map. A path can be both; the map mark already
+ * stands for it, so the tray must not count it twice.
+ */
+export function trayItems(marked: Iterable<string>, queued: Iterable<OrbitItem>): OrbitItem[] {
+  const taken = new Set(marked);
+  return [...queued].filter((q) => !taken.has(q.path));
+}
+
+/**
  * Files behind the paths the backend actually deleted. Only what was removed counts, so a failed
  * path adds nothing; an item with no known count is one file.
  */

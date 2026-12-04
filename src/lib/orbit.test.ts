@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { countFiles, groupBySource, type OrbitItem, planOrbit } from "./orbit";
+import { countFiles, groupBySource, type OrbitItem, planOrbit, trayItems } from "./orbit";
 
 const item = (path: string, route: OrbitItem["route"], source = "Grandes"): OrbitItem => ({
   path,
@@ -58,6 +58,35 @@ test("groupBySource keeps first-seen order", () => {
     ["Duplicatas", 2],
     ["Grandes", 1],
   ]);
+});
+
+describe("trayItems", () => {
+  const mark = (path: string, size: number) => ({ path, size });
+
+  test("a path marked in the map and queued by a panel is counted once", () => {
+    const marks = [mark("/same", 700)];
+    const queued = [{ ...item("/same", "path"), size: 700 }];
+    const tray = trayItems(
+      marks.map((m) => m.path),
+      queued,
+    );
+    expect(marks.length + tray.length).toBe(1);
+    expect(marks.reduce((s, m) => s + m.size, 0) + tray.reduce((s, q) => s + q.size, 0)).toBe(700);
+  });
+
+  test("a distinct queued path is still counted", () => {
+    const marks = [mark("/map", 100)];
+    const queued = [
+      { ...item("/map", "path"), size: 100 },
+      { ...item("/panel", "path"), size: 50 },
+    ];
+    const tray = trayItems(
+      marks.map((m) => m.path),
+      queued,
+    );
+    expect(tray.map((q) => q.path)).toEqual(["/panel"]);
+    expect(marks.length + tray.length).toBe(2);
+  });
 });
 
 describe("countFiles", () => {
