@@ -113,11 +113,15 @@ pub fn refused_selection(
     refused
 }
 
-/// Forgets deleted copies; a group left with one file is no longer a duplicate.
+/// Forgets deleted copies and every copy inside a deleted folder; a group left with one file is
+/// no longer a duplicate. Matches by path component, so `F/` and `./F` reach `F/a.jpg`.
 pub fn forget_deleted(groups: &mut Vec<Vec<Expected>>, deleted: &[String]) {
-    let gone: std::collections::HashSet<&str> = deleted.iter().map(String::as_str).collect();
+    let gone: Vec<&Path> = deleted.iter().map(Path::new).collect();
     for group in groups.iter_mut() {
-        group.retain(|(path, _, _)| !gone.contains(path.as_str()));
+        group.retain(|(path, _, _)| {
+            let path = Path::new(path);
+            !gone.iter().any(|d| path.starts_with(d))
+        });
     }
     groups.retain(|g| g.len() > 1);
 }
@@ -791,6 +795,31 @@ mod tests {
         ]];
         forget_deleted(&mut groups, &["b".into(), "c".into()]);
         assert!(groups.is_empty(), "a lone survivor is not a group anymore");
+    }
+
+    #[test]
+    fn deleting_a_folder_forgets_the_copies_inside_it() {
+        // Deleting `F` takes `F/a.jpg` with it; the survivors must still be protected together.
+        let mut groups = vec![vec![
+            ("/r/F/a.jpg".to_string(), 1, 1),
+            ("/r/x/b.jpg".to_string(), 1, 1),
+            ("/r/y/c.jpg".to_string(), 1, 1),
+        ]];
+        forget_deleted(&mut groups, &["/r/F".into()]);
+        assert_eq!(
+            groups[0].len(),
+            2,
+            "the copy inside the deleted folder is gone"
+        );
+        let survivors = ["/r/x/b.jpg".to_string(), "/r/y/c.jpg".to_string()];
+        assert_eq!(refused_selection(&groups, &survivors).len(), 2);
+
+        let mut two = vec![vec![
+            ("/r/F/a.jpg".to_string(), 1, 1),
+            ("/r/x/b.jpg".to_string(), 1, 1),
+        ]];
+        forget_deleted(&mut two, &["/r/./F/".into()]);
+        assert!(two.is_empty(), "a lone survivor is not a group anymore");
     }
 
     #[test]
