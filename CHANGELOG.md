@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.37.5](https://github.com/juninmd/faxina/compare/v1.37.4...v1.37.5) (2026-12-04)
+
+
+### Bug Fixes
+
+* **orbit:** follow the motion preference while the hole is mounted ([#187](https://github.com/juninmd/faxina/issues/187)) ([af9bb50](https://github.com/juninmd/faxina/commit/af9bb509da72328eba9f3bfc35593c5db2905b1e))
+
 ## [1.37.4](https://github.com/juninmd/faxina/compare/v1.37.3...v1.37.4) (2026-12-04)
 
 
