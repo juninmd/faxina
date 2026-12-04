@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.37.9](https://github.com/juninmd/faxina/compare/v1.37.8...v1.37.9) (2026-12-04)
+
+
+### Bug Fixes
+
+* **dupes:** stop claiming no duplicates after a cancelled search ([#184](https://github.com/juninmd/faxina/issues/184)) ([ccc4ec3](https://github.com/juninmd/faxina/commit/ccc4ec379d0cd50eeaadeae900ef205963f1e0ae))
+
 ## [1.37.8](https://github.com/juninmd/faxina/compare/v1.37.7...v1.37.8) (2026-12-04)
 
 
