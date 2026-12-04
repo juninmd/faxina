@@ -9,7 +9,7 @@ export interface Mark {
 
 export type Marks = ReadonlyMap<string, Mark>;
 
-function isChildOf(child: string, parent: string): boolean {
+export function isChildOf(child: string, parent: string): boolean {
   return child.startsWith(`${parent}\\`) || child.startsWith(`${parent}/`);
 }
 

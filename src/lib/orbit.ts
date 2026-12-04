@@ -1,4 +1,5 @@
 import type { WorktreeOptIn } from "./api";
+import { isChildOf } from "./marks";
 
 /** How an item leaves the disk: each route keeps its own backend command and checks. */
 export type OrbitRoute = "path" | "link" | "worktree";
@@ -40,6 +41,15 @@ export function planOrbit(marks: Iterable<string>, items: Iterable<OrbitItem>): 
     else paths.add(it.path);
   }
   return { paths: [...paths], links, worktrees };
+}
+
+/**
+ * Queued items that add bytes on top of the marks: a path equal to or inside a marked one is
+ * freed with that mark (nested paths free 0 in the backend), so it must not be summed twice.
+ */
+export function queuedOutsideMarks(items: Iterable<OrbitItem>, marked: Iterable<string>): OrbitItem[] {
+  const marks = [...marked];
+  return [...items].filter((it) => !marks.some((m) => it.path === m || isChildOf(it.path, m)));
 }
 
 /** Groups items by source in first-seen order, for the tray. */

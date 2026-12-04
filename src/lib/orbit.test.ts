@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { groupBySource, type OrbitItem, planOrbit } from "./orbit";
+import { groupBySource, type OrbitItem, planOrbit, queuedOutsideMarks } from "./orbit";
 
 const item = (path: string, route: OrbitItem["route"], source = "Grandes"): OrbitItem => ({
   path,
@@ -33,6 +33,22 @@ describe("planOrbit", () => {
   test("a worktree keeps the level it was picked with", () => {
     const plan = planOrbit([], [{ ...item("/w", "worktree"), optIn: "definitive" }]);
     expect(plan.worktrees).toEqual([{ path: "/w", optIn: "definitive" }]);
+  });
+});
+
+describe("queuedOutsideMarks", () => {
+  test("a queued child of a marked folder is excluded (the backend frees it with the folder)", () => {
+    const kept = queuedOutsideMarks([item("/a/F/big.iso", "path")], ["/a/F"]);
+    expect(kept).toEqual([]);
+  });
+
+  test("a sibling sharing a name prefix with a marked path is kept", () => {
+    const kept = queuedOutsideMarks([item("/a/foo", "path")], ["/a/fo"]);
+    expect(kept.map((i) => i.path)).toEqual(["/a/foo"]);
+  });
+
+  test("an exact match of a marked path is excluded", () => {
+    expect(queuedOutsideMarks([item("/a/F", "path")], ["/a/F"])).toEqual([]);
   });
 });
 
