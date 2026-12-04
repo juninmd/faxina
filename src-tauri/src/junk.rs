@@ -246,13 +246,14 @@ fn glob_match(pattern: &str, name: &str, case_insensitive: bool) -> bool {
     let (mut p, mut t) = (0usize, 0usize);
     let (mut star, mut mark) = (usize::MAX, 0usize);
     while t < txt.len() {
-        if p < pat.len() && (pat[p] == '?' || pat[p] == txt[t]) {
-            p += 1;
-            t += 1;
-        } else if p < pat.len() && pat[p] == '*' {
+        // `*` is checked first: a literal `*` in the name must not consume the wildcard.
+        if p < pat.len() && pat[p] == '*' {
             star = p;
             p += 1;
             mark = t;
+        } else if p < pat.len() && (pat[p] == '?' || pat[p] == txt[t]) {
+            p += 1;
+            t += 1;
         } else if star != usize::MAX {
             p = star + 1;
             mark += 1;
@@ -1037,6 +1038,15 @@ mod tests {
         assert!(!glob_match("Cache", "Cache2", false));
         assert!(glob_match("Chrome*", "chrome beta", true));
         assert!(!glob_match("Chrome*", "chrome beta", false));
+    }
+
+    #[test]
+    fn a_literal_star_in_a_name_does_not_consume_the_wildcard() {
+        // `*` is legal in file names on Linux and macOS; the pattern's wildcard must still match.
+        assert!(glob_match("*.log", "*x.log", false));
+        assert!(glob_match("*.log", "*.log", false));
+        assert!(glob_match("Chrome*", "Chrome*Beta", false));
+        assert!(!glob_match("*.log", "*x.txt", false));
     }
 
     #[test]
