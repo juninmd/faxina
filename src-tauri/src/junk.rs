@@ -342,29 +342,28 @@ fn resolve(def: &JunkDef, rule: &Rule, projects: &Projects) -> Vec<PathBuf> {
     out
 }
 
+// Walks with an explicit stack and the same depth cap as measure_tree, so a very deep chain can
+// neither overflow the command thread's stack nor be counted past what a clean would reach.
 pub fn dir_size(path: &Path) -> (u64, u64) {
-    dir_size_within(path, 0)
-}
-
-// Same depth cap as measure_tree, so a very deep chain cannot overflow the command thread's stack.
-fn dir_size_within(path: &Path, depth: usize) -> (u64, u64) {
-    if depth > MAX_DEPTH {
-        return (0, 0);
-    }
-    let Ok(rd) = fs::read_dir(path) else {
-        return (0, 0);
-    };
-    rd.flatten()
-        .filter_map(|e| e.metadata().ok().map(|m| (e.path(), m)))
-        .filter(|(_, m)| !is_link(m))
-        .map(|(p, m)| {
-            if m.is_dir() {
-                dir_size_within(&p, depth + 1)
-            } else {
-                (m.len(), 1)
+    let mut total = (0, 0);
+    let mut pending = vec![(path.to_path_buf(), 0usize)];
+    while let Some((dir, depth)) = pending.pop() {
+        let Ok(rd) = fs::read_dir(&dir) else {
+            continue;
+        };
+        for (p, m) in rd
+            .flatten()
+            .filter_map(|e| e.metadata().ok().map(|m| (e.path(), m)))
+            .filter(|(_, m)| !is_link(m))
+        {
+            if !m.is_dir() {
+                total = (total.0 + m.len(), total.1 + 1);
+            } else if depth < MAX_DEPTH {
+                pending.push((p, depth + 1));
             }
-        })
-        .fold((0, 0), |a, b| (a.0 + b.0, a.1 + b.1))
+        }
+    }
+    total
 }
 
 fn old_enough(meta: &fs::Metadata, min_age: Duration) -> bool {
