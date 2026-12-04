@@ -305,7 +305,8 @@ pub fn definitions() -> Vec<JunkDef> {
                 "Arquivos temporários",
                 SISTEMA,
                 Base::Temp,
-                vec![whole("")],
+                // `ai-temp` lists these under its own label.
+                vec![excluding(whole(""), &["torchinductor_*", "tfhub_modules"])],
             )
         },
         def(
@@ -883,7 +884,7 @@ mod tests {
 
     /// Folder targets of each definition whose base has a fixed path, resolved without touching
     /// disk. Bases found at scan time (projects, model stores, build caches) have none.
-    fn folder_targets(defs: &[JunkDef]) -> Vec<(&'static str, std::path::PathBuf, Scope)> {
+    fn folder_targets(defs: &[JunkDef]) -> Vec<(&'static str, std::path::PathBuf, Rule)> {
         defs.iter()
             .flat_map(|d| {
                 let base = crate::junk::base_dir(d.base);
@@ -894,21 +895,23 @@ mod tests {
                         .split('/')
                         .filter(|s| !s.is_empty())
                         .fold(base.clone(), |p, s| p.join(s));
-                    Some((d.id, path, r.scope))
+                    Some((d.id, path, *r))
                 })
             })
             .collect()
     }
 
     /// Describes each target that sits inside another definition's whole-folder target.
-    fn overlapping_folders(targets: &[(&'static str, std::path::PathBuf, Scope)]) -> Vec<String> {
+    fn overlapping_folders(targets: &[(&'static str, std::path::PathBuf, Rule)]) -> Vec<String> {
         targets
             .iter()
-            .filter(|(_, _, scope)| *scope == Scope::Contents)
-            .flat_map(move |(wide_id, wide, _)| {
+            .filter(|(_, _, rule)| rule.scope == Scope::Contents)
+            .flat_map(move |(wide_id, wide, rule)| {
                 targets
                     .iter()
-                    .filter(move |(id, path, _)| id != wide_id && path.starts_with(wide))
+                    .filter(move |(id, path, _)| {
+                        id != wide_id && path.starts_with(wide) && !excluded_by(rule, wide, path)
+                    })
                     .map(move |(id, path, _)| {
                         format!(
                             "{id} ({}) is inside {wide_id} ({})",
@@ -918,6 +921,16 @@ mod tests {
                     })
             })
             .collect()
+    }
+
+    /// An entry the wide rule excludes is left to the narrower definition.
+    fn excluded_by(rule: &Rule, wide: &std::path::Path, path: &std::path::Path) -> bool {
+        let first = path.strip_prefix(wide).ok().and_then(|r| r.iter().next());
+        first.and_then(|c| c.to_str()).is_some_and(|n| {
+            rule.excludes
+                .iter()
+                .any(|e| crate::junk::glob_match(e, n, true))
+        })
     }
 
     #[test]
@@ -934,5 +947,20 @@ mod tests {
             caches("narrow", "uv", DESENVOLVIMENTO, Base::Home, &[".cache/uv"]),
         ];
         assert_eq!(overlapping_folders(&folder_targets(&defs)).len(), 1);
+    }
+
+    #[test]
+    fn a_folder_the_wide_rule_excludes_is_not_an_overlap() {
+        let defs = [
+            def(
+                "wide",
+                "Tudo",
+                SISTEMA,
+                Base::Home,
+                vec![excluding(whole(".cache"), &["u*"])],
+            ),
+            caches("narrow", "uv", DESENVOLVIMENTO, Base::Home, &[".cache/uv"]),
+        ];
+        assert!(overlapping_folders(&folder_targets(&defs)).is_empty());
     }
 }
