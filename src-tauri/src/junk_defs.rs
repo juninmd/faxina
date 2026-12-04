@@ -112,8 +112,7 @@ pub struct JunkDef {
     pub procs: &'static [&'static str],
 }
 
-#[cfg_attr(not(windows), allow(dead_code))]
-const DAY: Duration = Duration::from_secs(24 * 3600);
+pub(crate) const DAY: Duration = Duration::from_secs(24 * 3600);
 const NOW: Duration = Duration::ZERO;
 
 pub(crate) fn def(
