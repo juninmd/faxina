@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.37.12](https://github.com/juninmd/faxina/compare/v1.37.11...v1.37.12) (2026-12-04)
+
+
+### Bug Fixes
+
+* **junk:** clean only the cache folders of Store app AppContainers ([#166](https://github.com/juninmd/faxina/issues/166)) ([db0957d](https://github.com/juninmd/faxina/commit/db0957dba11e969bcda68c47def97abaddeddcc7))
+* **junk:** keep chromium and app site storage out of cache cleaning ([#167](https://github.com/juninmd/faxina/issues/167)) ([f25f0ad](https://github.com/juninmd/faxina/commit/f25f0adf9b180f0ca415e8e4feac2900b68315b4))
+
 ## [1.37.11](https://github.com/juninmd/faxina/compare/v1.37.10...v1.37.11) (2026-12-04)
 
 
