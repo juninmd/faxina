@@ -8,6 +8,21 @@ use crate::junk_groups::*;
 
 pub fn definitions() -> Vec<JunkDef> {
     let mut v = vec![
+        // Weights are opt-in on every OS; the Linux `xdgcache` rule excludes these folders.
+        opt_in(
+            caches(
+                "ai-datasets",
+                "Datasets e modelos baixados (Hugging Face, Whisper)",
+                IA,
+                Base::Home,
+                &[
+                    ".cache/huggingface/datasets",
+                    ".cache/huggingface/assets",
+                    ".cache/whisper",
+                ],
+            ),
+            "Remove datasets, assets e modelos baixados. Eles precisam ser baixados novamente; isso pode consumir tempo e internet.",
+        ),
         caches(
             "npx-cache",
             "npx e servidores MCP (pacotes baixados)",
@@ -81,20 +96,6 @@ pub fn definitions() -> Vec<JunkDef> {
 #[cfg(any(windows, target_os = "macos"))]
 fn home_cache() -> Vec<JunkDef> {
     vec![
-        opt_in(
-            caches(
-                "ai-datasets",
-                "Datasets e modelos baixados (Hugging Face, Whisper)",
-                IA,
-                Base::Home,
-                &[
-                    ".cache/huggingface/datasets",
-                    ".cache/huggingface/assets",
-                    ".cache/whisper",
-                ],
-            ),
-            "Remove datasets, assets e modelos baixados. Eles precisam ser baixados novamente; isso pode consumir tempo e internet.",
-        ),
         def(
             "huggingface-xet-cache",
             "Hugging Face Xet (cache de transferência)",

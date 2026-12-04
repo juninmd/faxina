@@ -729,7 +729,11 @@ pub fn definitions() -> Vec<JunkDef> {
             "Caches de apps (~/.cache)",
             SISTEMA,
             Base::Cache,
-            vec![whole("")],
+            // Model weights are opt-in (see junk_ai_defs / junk_tools_defs), never wiped here.
+            vec![excluding(
+                whole(""),
+                &["huggingface", "torch", "whisper", "lm-studio"],
+            )],
         ),
         def(
             "npm",
@@ -755,6 +759,28 @@ mod tests {
         ids.dedup();
         assert_eq!(ids.len(), defs.len());
         assert!(defs.iter().all(|d| !d.rules.is_empty()));
+    }
+
+    /// `~/.cache` is wiped whole on Linux, so every weight folder in it must be kept by that rule
+    /// and offered by an opt-in definition instead.
+    #[cfg(all(unix, not(target_os = "macos")))]
+    #[test]
+    fn linux_cache_keeps_model_weights_for_their_opt_in_defs() {
+        let defs = definitions();
+        let xdg = defs.iter().find(|d| d.id == "xdgcache").expect("xdgcache");
+        for weights in ["huggingface", "torch", "whisper", "lm-studio"] {
+            assert!(
+                xdg.rules.iter().any(|r| r.excludes.contains(&weights)),
+                "xdgcache would wipe {weights}"
+            );
+        }
+        for id in ["ml-models", "ai-datasets", "lmstudio-legacy"] {
+            let d = defs
+                .iter()
+                .find(|d| d.id == id)
+                .unwrap_or_else(|| panic!("{id} missing"));
+            assert!(d.caution.is_some(), "{id} must be opt-in");
+        }
     }
 
     #[test]
