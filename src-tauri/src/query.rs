@@ -35,11 +35,21 @@ pub struct Hit {
     pub is_dir: bool,
 }
 
+/// Lowercases one char only when that yields exactly one char. `?` counts chars, so a char that
+/// expands (U+0130 'İ' -> "i" + combining dot) must keep its width on both sides of the match.
+fn fold_char(c: char) -> char {
+    let mut lower = c.to_lowercase();
+    match (lower.next(), lower.next()) {
+        (Some(l), None) => l,
+        _ => c,
+    }
+}
+
 /// `*` matches any run (including none), `?` exactly one character. Case-insensitive.
 #[cfg(test)]
 pub fn glob_match(pattern: &str, name: &str) -> bool {
-    let p: Vec<char> = pattern.to_lowercase().chars().collect();
-    let n: Vec<char> = name.to_lowercase().chars().collect();
+    let p: Vec<char> = pattern.chars().map(fold_char).collect();
+    let n: Vec<char> = name.chars().map(fold_char).collect();
     glob_match_chars(&p, &n)
 }
 
@@ -101,7 +111,7 @@ impl Matcher<'_> {
         }
         if let Some(pattern) = &self.glob {
             scratch.clear();
-            scratch.extend(node.name.chars().flat_map(char::to_lowercase));
+            scratch.extend(node.name.chars().map(fold_char));
             glob_match_chars(pattern, scratch)
         } else {
             contains_ignore_case(&node.name, &self.text)
@@ -120,7 +130,9 @@ pub fn search(
 ) -> Vec<Hit> {
     let limit = if q.limit == 0 { 200 } else { q.limit }.min(MAX_LIMIT);
     let text = q.text.trim().to_lowercase();
-    let glob = text.contains(['*', '?']).then(|| text.chars().collect());
+    let glob = text
+        .contains(['*', '?'])
+        .then(|| q.text.trim().chars().map(fold_char).collect());
     let m = Matcher {
         q,
         glob,
@@ -351,6 +363,20 @@ mod tests {
         );
         assert_eq!(glob.len(), 1);
         assert_eq!(glob[0].name, "Relatório_FINAL.PDF");
+        // U+0130 lowercases to two chars; `?` must still take exactly one.
+        t.children.push(file("İ.pdf", 300, 100, Kind::Documents));
+        let one_char = search(
+            &t,
+            Path::new("/r"),
+            &Query {
+                text: "?.pdf".into(),
+                ..Default::default()
+            },
+            1000,
+            |_| true,
+        );
+        assert_eq!(one_char.len(), 1);
+        assert_eq!(one_char[0].name, "İ.pdf");
     }
 
     #[test]
