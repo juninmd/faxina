@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { groupBySource, type OrbitItem, planOrbit } from "./orbit";
+import { countFiles, groupBySource, type OrbitItem, planOrbit } from "./orbit";
 
 const item = (path: string, route: OrbitItem["route"], source = "Grandes"): OrbitItem => ({
   path,
@@ -30,6 +30,18 @@ describe("planOrbit", () => {
     expect(plan.paths).toEqual([]);
   });
 
+  test("a marked worktree goes only through delete_worktrees, never delete_paths", () => {
+    const plan = planOrbit(["/W"], [{ ...item("/W", "worktree"), optIn: "local" }]);
+    expect(plan.paths).toEqual([]);
+    expect(plan.worktrees).toEqual([{ path: "/W", optIn: "local" }]);
+  });
+
+  test("a marked link goes only through delete_broken_links, never delete_paths", () => {
+    const plan = planOrbit(["/L"], [item("/L", "link", "Vazios")]);
+    expect(plan.paths).toEqual([]);
+    expect(plan.links).toEqual(["/L"]);
+  });
+
   test("a worktree keeps the level it was picked with", () => {
     const plan = planOrbit([], [{ ...item("/w", "worktree"), optIn: "definitive" }]);
     expect(plan.worktrees).toEqual([{ path: "/w", optIn: "definitive" }]);
@@ -46,4 +58,23 @@ test("groupBySource keeps first-seen order", () => {
     ["Duplicatas", 2],
     ["Grandes", 1],
   ]);
+});
+
+describe("countFiles", () => {
+  test("a deleted folder counts the files it held, not one per path", () => {
+    const files = new Map([["/r/app/node_modules", 20000]]);
+    expect(countFiles(["/r/app/node_modules"], files)).toBe(20000);
+  });
+
+  test("a path that failed to delete is not counted", () => {
+    const files = new Map([
+      ["/r/gone", 3],
+      ["/r/kept", 5000],
+    ]);
+    expect(countFiles(["/r/gone"], files)).toBe(3);
+  });
+
+  test("an item without a known count is one file", () => {
+    expect(countFiles(["/r/link", "/r/big.iso"], new Map([["/r/big.iso", undefined]]))).toBe(2);
+  });
 });

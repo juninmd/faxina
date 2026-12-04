@@ -784,13 +784,13 @@ fn declares_filter(config: &str) -> bool {
         if !matches!(scope, "local" | "worktree") {
             return false;
         }
-        let key = rest
-            .split('=')
-            .next()
-            .unwrap_or_default()
-            .to_ascii_lowercase();
-        key.starts_with("filter.")
-            && (key.ends_with(".clean") || key.ends_with(".process") || key.ends_with(".smudge"))
+        // The subsection name may itself contain `=` or `.`, so match the whole entry: a
+        // false positive only refuses a checkout, a miss would run the command.
+        let entry = rest.to_ascii_lowercase();
+        entry.starts_with("filter.")
+            && [".clean", ".smudge", ".process"]
+                .iter()
+                .any(|suffix| entry.contains(suffix))
     })
 }
 
@@ -1241,6 +1241,17 @@ mod tests {
 
         assert!(remove(&checkout, OptIn::Definitive).unwrap().freed > 0);
         assert!(!checkout.exists());
+    }
+
+    #[test]
+    fn declared_filter_detection_survives_an_equals_sign_in_the_subsection() {
+        // `git config --list` prints the subsection verbatim, so `[filter "a=b"]` appears as
+        // `filter.a=b.clean=...`; cutting the key at the first `=` would hide the command.
+        assert!(declares_filter("local\tfilter.a=b.clean=echo x\n"));
+        assert!(declares_filter("worktree\tfilter.x.smudge=y\n"));
+        assert!(declares_filter("local\tfilter.a=b.process=z\n"));
+        assert!(!declares_filter("global\tfilter.a=b.clean=x\n"));
+        assert!(!declares_filter("local\tcore.editor=x\n"));
     }
 
     #[test]
