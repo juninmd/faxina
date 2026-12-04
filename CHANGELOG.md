@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.37.11](https://github.com/juninmd/faxina/compare/v1.37.10...v1.37.11) (2026-12-04)
+
+
+### Bug Fixes
+
+* **cli:** reject non-UTF-8 arguments instead of panicking ([#171](https://github.com/juninmd/faxina/issues/171)) ([c784d90](https://github.com/juninmd/faxina/commit/c784d9052a2f8c13aba130ca56b651c81ae61d9a))
+* **export:** count each byte once in json and html totals ([#169](https://github.com/juninmd/faxina/issues/169)) ([54c7582](https://github.com/juninmd/faxina/commit/54c7582b4aa4490b463722b95d28a13d5920e46c))
+* **junk:** count and remove cache links consistently with measure ([#173](https://github.com/juninmd/faxina/issues/173)) ([8e827e0](https://github.com/juninmd/faxina/commit/8e827e0b791f01359b0763ee698ba00a36a5f211))
+* **junk:** credit bytes a failed permanent delete already removed ([#174](https://github.com/juninmd/faxina/issues/174)) ([0406a90](https://github.com/juninmd/faxina/commit/0406a90ea6e249191cf4576f9c655f50e5022e6e))
+* **junk:** keep model weights out of the linux ~/.cache rule ([#172](https://github.com/juninmd/faxina/issues/172)) ([9bf259c](https://github.com/juninmd/faxina/commit/9bf259c0cec775e8652828a165cdd3f062e52ad7))
+
 ## [1.37.10](https://github.com/juninmd/faxina/compare/v1.37.9...v1.37.10) (2026-12-04)
 
 
