@@ -1,5 +1,31 @@
 # Changelog
 
+## [1.37.5](https://github.com/juninmd/faxina/compare/v1.37.4...v1.37.5) (2026-12-04)
+
+
+### Bug Fixes
+
+* **orbit:** follow the motion preference while the hole is mounted ([#187](https://github.com/juninmd/faxina/issues/187)) ([af9bb50](https://github.com/juninmd/faxina/commit/af9bb509da72328eba9f3bfc35593c5db2905b1e))
+
+## [1.37.4](https://github.com/juninmd/faxina/compare/v1.37.3...v1.37.4) (2026-12-04)
+
+
+### Bug Fixes
+
+* **query:** fold word-final sigma so Greek names match ([#181](https://github.com/juninmd/faxina/issues/181)) ([d2654df](https://github.com/juninmd/faxina/commit/d2654df7aec9f0b31e402cd30d71dfed7a401da5))
+
+## [1.37.3](https://github.com/juninmd/faxina/compare/v1.37.2...v1.37.3) (2026-12-04)
+
+
+### Bug Fixes
+
+* **category:** treat bin as build output only for .NET projects ([#178](https://github.com/juninmd/faxina/issues/178)) ([722bc88](https://github.com/juninmd/faxina/commit/722bc881b7a0f1df002b0120d9393e480e1bdaa5))
+* **dupes:** clear the duplicate notice on reset and new search ([#186](https://github.com/juninmd/faxina/issues/186)) ([0bd29f2](https://github.com/juninmd/faxina/commit/0bd29f2d6dd1696bb66f232895b0c4c969c360e2))
+* **dupes:** let a folder that holds every copy count as taking it ([#180](https://github.com/juninmd/faxina/issues/180)) ([0305d26](https://github.com/juninmd/faxina/commit/0305d2670088446fa250002d2d6409a0741ad4e5))
+* **orbit:** route a marked link or worktree only through its command ([#175](https://github.com/juninmd/faxina/issues/175)) ([b8f251b](https://github.com/juninmd/faxina/commit/b8f251b6abc39676a64f2f9f9b7f609e8c33f4f8))
+* **report:** count files, not deleted paths, in the cleanup report ([#179](https://github.com/juninmd/faxina/issues/179)) ([dc3af98](https://github.com/juninmd/faxina/commit/dc3af98db977a2867e4c6c087a2c86d9d886174e))
+* **worktrees:** refuse filter.* whose subsection contains '=' ([#188](https://github.com/juninmd/faxina/issues/188)) ([6865c1e](https://github.com/juninmd/faxina/commit/6865c1e74152d249848e609240aebb34f0a96f1f))
+
 ## [1.37.2](https://github.com/juninmd/faxina/compare/v1.37.1...v1.37.2) (2026-12-03)
 
 

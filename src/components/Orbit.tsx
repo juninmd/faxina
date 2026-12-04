@@ -3,6 +3,7 @@ import type { Rule } from "../domain";
 import { formatBytes } from "../lib/format";
 import { kindColor } from "../lib/kinds";
 import type { Mark } from "../lib/marks";
+import type { MotionPref } from "../lib/motion";
 import { groupBySource, type OrbitItem, trayItems } from "../lib/orbit";
 import CountUp from "./CountUp";
 import HoleCanvas from "./HoleCanvas";
@@ -20,6 +21,7 @@ export default function Orbit({
   queued,
   junk,
   eating,
+  motion,
   onUnmark,
   onUnqueue,
   onUnpick,
@@ -30,6 +32,7 @@ export default function Orbit({
   queued: OrbitItem[];
   junk: Rule[];
   eating: boolean;
+  motion: MotionPref;
   onUnmark: (path: string) => void;
   onUnqueue: (path: string) => void;
   onUnpick: (id: string) => void;
@@ -80,7 +83,7 @@ export default function Orbit({
       )}
       <aside aria-label="Órbita" className={`orbit-tray ${open ? "is-open" : ""}`}>
         <div className="relative h-48 shrink-0 overflow-hidden border-b border-slate-800" data-orbit-target="">
-          <HoleCanvas mass={Math.min(1, total / (60 * GB))} pulse={pulse} eating={eating} />
+          <HoleCanvas mass={Math.min(1, total / (60 * GB))} pulse={pulse} eating={eating} motion={motion} />
           <div className="absolute top-3 left-4">
             <h2 className="text-lg font-semibold text-white">Órbita</h2>
             <p className="text-xs text-slate-400">
