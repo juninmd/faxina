@@ -90,20 +90,31 @@ pub fn refused_selection(
             );
         }
     }
+    // A member is taken by a requested path that is the file itself or any folder holding it.
+    let covering = |path: &str| -> Vec<&String> {
+        identity(path)
+            .ancestors()
+            .filter_map(|ancestor| wanted.get(ancestor))
+            .flatten()
+            .copied()
+            .collect()
+    };
     for group in groups {
-        let members: Vec<(Option<&Vec<&String>>, u64, u64)> = group
+        let members: Vec<(Vec<&String>, u64, u64)> = group
             .iter()
-            .map(|(path, size, modified)| (wanted.get(&identity(path)), *size, *modified))
+            .map(|(path, size, modified)| (covering(path), *size, *modified))
             .collect();
         // A copy already gone from disk is not a survivor, or the last one could be deleted.
         let all_taken = group
             .iter()
             .zip(&members)
             .all(|((path, _, _), (asked, _, _))| {
-                asked.is_some() || std::fs::symlink_metadata(path).is_err()
+                !asked.is_empty() || std::fs::symlink_metadata(path).is_err()
             });
         for ((path, _, _), (asked, size, modified)) in group.iter().zip(&members) {
-            let Some(spellings) = asked else { continue };
+            if asked.is_empty() {
+                continue;
+            }
             let reason = if all_taken {
                 "Uma cópia de cada grupo de duplicatas precisa ficar."
             } else if !unchanged(Path::new(path), *size, *modified) {
@@ -111,7 +122,7 @@ pub fn refused_selection(
             } else {
                 continue;
             };
-            for raw in spellings.iter() {
+            for raw in asked {
                 refused.insert((*raw).clone(), reason.to_string());
             }
         }
@@ -786,6 +797,29 @@ mod tests {
         fs::remove_file(r.join("b.txt")).unwrap();
         let refused = refused_selection(&groups, std::slice::from_ref(&a));
         assert!(refused[&a].contains("precisa ficar"), "{refused:?}");
+    }
+
+    #[test]
+    fn a_folder_holding_every_copy_counts_as_taking_them() {
+        let tmp = tempfile::tempdir().unwrap();
+        let r = tmp.path();
+        fs::create_dir_all(r.join("a")).unwrap();
+        fs::create_dir_all(r.join("b")).unwrap();
+        fs::write(r.join("a/x.jpg"), b"same bytes").unwrap();
+        fs::write(r.join("b/x.jpg"), b"same bytes").unwrap();
+        let groups = expected_of(&run(r, 1));
+        let path = |n: &str| r.join(n).to_string_lossy().into_owned();
+
+        // Deleting the folder `a` and the copy in `b` takes both copies of the group.
+        let folder_and_copy = [path("a"), path("b/x.jpg")];
+        let refused = refused_selection(&groups, &folder_and_copy);
+        assert!(
+            refused.contains_key(&path("a")),
+            "folder covering a copy is refused"
+        );
+        assert!(refused[&path("b/x.jpg")].contains("precisa ficar"));
+        // One folder that holds only one copy leaves the other copy alone.
+        assert!(refused_selection(&groups, &[path("a")]).is_empty());
     }
 
     #[test]
