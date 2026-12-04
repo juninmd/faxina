@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { DupGroup } from "./api";
-import { defaultPick, dupNotice, groupPick, keeperOf, pruneDeleted, showsNoDuplicates } from "./dupes";
+import { defaultPick, dupNotice, groupPick, keeperOf, NO_META, pruneDeleted, showsNoDuplicates } from "./dupes";
 
 const group = (hash: string, ...paths: string[]): DupGroup => ({
   hash,
@@ -38,6 +38,10 @@ describe("dupNotice", () => {
 
   test("returns null when neither cancelled nor truncated", () => {
     expect(dupNotice({ cancelled: false, truncated: false })).toBeNull();
+  });
+
+  test("a reset clears the previous search's notice", () => {
+    expect(dupNotice(NO_META)).toBeNull();
   });
 });
 

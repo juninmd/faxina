@@ -1,5 +1,8 @@
 import type { DupGroup } from "./api";
 
+/** Search outcome with nothing to report: the state before a search and after a reset. */
+export const NO_META = { cancelled: false, truncated: false };
+
 /** Every copy except the oldest one: the usual "keep the original" pick. */
 /** Notice string for duplicate search states (cancelled or truncated due to MAX_DUP_GROUPS). */
 export function dupNotice(res: { cancelled: boolean; truncated: boolean }): string | null {

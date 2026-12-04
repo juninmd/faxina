@@ -9,6 +9,7 @@ import {
   KEEPER_RULES,
   type KeeperRule,
   keeperOf,
+  NO_META,
   pruneDeleted,
   showsNoDuplicates,
 } from "../lib/dupes";
@@ -49,10 +50,7 @@ export function DupesPanel({
   const [root, setRoot] = useState(defaultRoot);
   const [minSize, setMinSize] = useState(MIN_SIZES[1].value);
   const [groups, setGroups] = useState<DupGroup[] | null>(null);
-  const [dupMeta, setDupMeta] = useState<{ cancelled: boolean; truncated: boolean }>({
-    cancelled: false,
-    truncated: false,
-  });
+  const [dupMeta, setDupMeta] = useState<{ cancelled: boolean; truncated: boolean }>(NO_META);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [tick, setTick] = useState<DupTick | null>(null);
   const [error, setError] = useState("");
@@ -91,6 +89,7 @@ export function DupesPanel({
     if (tick) cancel();
     setTick(null);
     setGroups(null);
+    setDupMeta(NO_META);
     setPicked(new Set());
     setError("");
   };
@@ -108,6 +107,7 @@ export function DupesPanel({
     const mine = epoch.current;
     setError("");
     setGroups(null);
+    setDupMeta(NO_META);
     setShown(PAGE);
     setTick({ stage: 0, done: 0, total: 0 });
     const run = ++runs.current;
