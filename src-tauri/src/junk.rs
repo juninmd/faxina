@@ -343,6 +343,14 @@ fn resolve(def: &JunkDef, rule: &Rule, projects: &Projects) -> Vec<PathBuf> {
 }
 
 pub fn dir_size(path: &Path) -> (u64, u64) {
+    dir_size_within(path, 0)
+}
+
+// Same depth cap as measure_tree, so a very deep chain cannot overflow the command thread's stack.
+fn dir_size_within(path: &Path, depth: usize) -> (u64, u64) {
+    if depth > MAX_DEPTH {
+        return (0, 0);
+    }
     let Ok(rd) = fs::read_dir(path) else {
         return (0, 0);
     };
@@ -351,7 +359,7 @@ pub fn dir_size(path: &Path) -> (u64, u64) {
         .filter(|(_, m)| !is_link(m))
         .map(|(p, m)| {
             if m.is_dir() {
-                dir_size(&p)
+                dir_size_within(&p, depth + 1)
             } else {
                 (m.len(), 1)
             }
@@ -1132,6 +1140,21 @@ mod tests {
         assert!(ok, "mklink /J needs no admin rights");
         assert_eq!(dir_size(&cache).0, 10);
         assert_eq!(measure(&cache, &whole("")), (10, 1));
+    }
+
+    #[test]
+    fn dir_size_stops_at_the_same_depth_cap_as_measure() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("cache");
+        fs::create_dir_all(&root).unwrap();
+        fs::write(root.join("top.bin"), [0u8; 10]).unwrap();
+        let mut deep = root.clone();
+        for i in 0..MAX_DEPTH + 5 {
+            deep = deep.join(format!("d{i}"));
+        }
+        fs::create_dir_all(&deep).unwrap();
+        fs::write(deep.join("bottom.bin"), [0u8; 1000]).unwrap();
+        assert_eq!(dir_size(&root), (10, 1));
     }
 
     // Directory mtimes can only be set through a handle on Unix; std cannot open a folder on Windows.
