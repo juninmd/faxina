@@ -233,7 +233,7 @@ fn real_dir(p: &Path) -> bool {
 
 /// Matches one path segment or file name against a glob with `*` and `?`.
 /// Winapp2-style partial globs (`Chrome*`, `*Cache*`) are the whole point.
-fn glob_match(pattern: &str, name: &str, case_insensitive: bool) -> bool {
+pub(crate) fn glob_match(pattern: &str, name: &str, case_insensitive: bool) -> bool {
     let fold = |s: &str| -> Vec<char> {
         if case_insensitive {
             s.chars().flat_map(char::to_lowercase).collect()
