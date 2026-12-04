@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.37.14](https://github.com/juninmd/faxina/compare/v1.37.13...v1.37.14) (2026-12-04)
+
+
+### Bug Fixes
+
+* **dupes:** apply the keeper rule chosen while a search runs ([#141](https://github.com/juninmd/faxina/issues/141)) ([d1307b0](https://github.com/juninmd/faxina/commit/d1307b0d1fe70c769f3ad33b2a7f6c1b1b5403d6))
+
 ## [1.37.13](https://github.com/juninmd/faxina/compare/v1.37.12...v1.37.13) (2026-12-04)
 
 
