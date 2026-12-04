@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.37.16](https://github.com/juninmd/faxina/compare/v1.37.15...v1.37.16) (2026-12-04)
+
+
+### Bug Fixes
+
+* **canvas:** resize hole bitmap when only the height changes ([#158](https://github.com/juninmd/faxina/issues/158)) ([519fd38](https://github.com/juninmd/faxina/commit/519fd38b8a2e6637e326b4a5017b4f0f5f54eb47))
+* **review:** respect left-out locations in selected status and headers ([#160](https://github.com/juninmd/faxina/issues/160)) ([0cbb015](https://github.com/juninmd/faxina/commit/0cbb0157c426f85dbbf81895cbf0c655a5f25ae1))
+
 ## [1.37.15](https://github.com/juninmd/faxina/compare/v1.37.14...v1.37.15) (2026-12-04)
 
 
