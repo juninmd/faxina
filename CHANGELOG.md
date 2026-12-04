@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.37.4](https://github.com/juninmd/faxina/compare/v1.37.3...v1.37.4) (2026-12-04)
+
+
+### Bug Fixes
+
+* **query:** fold word-final sigma so Greek names match ([#181](https://github.com/juninmd/faxina/issues/181)) ([d2654df](https://github.com/juninmd/faxina/commit/d2654df7aec9f0b31e402cd30d71dfed7a401da5))
+
 ## [1.37.3](https://github.com/juninmd/faxina/compare/v1.37.2...v1.37.3) (2026-12-04)
 
 
