@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.37.6](https://github.com/juninmd/faxina/compare/v1.37.5...v1.37.6) (2026-12-04)
+
+
+### Bug Fixes
+
+* **worktrees:** ignore progress ticks from earlier searches ([#189](https://github.com/juninmd/faxina/issues/189)) ([2e47f7f](https://github.com/juninmd/faxina/commit/2e47f7fd126bed400df7041bf83c544129922e93))
+
 ## [1.37.5](https://github.com/juninmd/faxina/compare/v1.37.4...v1.37.5) (2026-12-04)
 
 
