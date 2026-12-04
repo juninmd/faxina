@@ -388,9 +388,11 @@ fn tree_old_enough(dir: &Path, min_age: Duration, depth: usize) -> bool {
     })
 }
 
-/// Size and file count of what a rule would remove from `dir`, before touching anything.
-pub fn measure(dir: &Path, rule: &Rule) -> (u64, u64) {
-    measure_tree(dir, rule, cfg!(windows), 0)
+/// Size and file count of what `clean` would remove from `dir`, before touching anything.
+/// Runs the clean's own plan, so entries younger than `min_age` are not counted.
+pub fn measure(dir: &Path, rule: &Rule, min_age: Duration) -> (u64, u64) {
+    let plan = clean_tree(dir, rule, min_age, cfg!(windows), Disposal::Preview, 0);
+    (plan.freed, plan.removed)
 }
 
 fn measure_tree(dir: &Path, rule: &Rule, ci: bool, depth: usize) -> (u64, u64) {
@@ -469,7 +471,7 @@ fn scan_snapshot(defs: &[JunkDef], projects: &Projects) -> (Vec<JunkItem>, Snaps
             }
             let measured: Vec<_> = paths
                 .par_iter()
-                .map(|target| measure(&target.path, &target.rule))
+                .map(|target| measure(&target.path, &target.rule, target.min_age))
                 .collect();
             // Several rules may share one folder: the review shows it once, with their sum.
             let mut locations: Vec<Location> = Vec::new();
@@ -1131,7 +1133,7 @@ mod tests {
             .success();
         assert!(ok, "mklink /J needs no admin rights");
         assert_eq!(dir_size(&cache).0, 10);
-        assert_eq!(measure(&cache, &whole("")), (10, 1));
+        assert_eq!(measure(&cache, &whole(""), Duration::ZERO), (10, 1));
     }
 
     // Directory mtimes can only be set through a handle on Unix; std cannot open a folder on Windows.
@@ -1197,7 +1199,7 @@ mod tests {
         fs::write(tmp.path().join("remove.tmp"), b"xx").unwrap();
         fs::write(tmp.path().join("keep.tmp"), b"yy").unwrap();
         let rule = crate::junk_defs::excluding(whole(""), &["keep.tmp"]);
-        let (size, files) = measure(tmp.path(), &rule);
+        let (size, files) = measure(tmp.path(), &rule, Duration::ZERO);
         assert_eq!((size, files), (2, 1));
         let r = clean_dir(tmp.path(), &rule, Duration::ZERO, true);
         assert_eq!((r.freed, r.removed), (2, 1));
@@ -1212,6 +1214,22 @@ mod tests {
         let r = clean_dir(tmp.path(), &whole(""), Duration::from_secs(3600), true);
         assert_eq!((r.removed, r.skipped), (0, 1));
         assert!(tmp.path().join("new.tmp").exists());
+    }
+
+    #[test]
+    fn review_counts_only_what_clean_would_free() {
+        let tmp = tempfile::tempdir().unwrap();
+        fs::write(tmp.path().join("fresh.bin"), [0u8; 500]).unwrap();
+        let min_age = Duration::from_secs(3600);
+        let review = measure(tmp.path(), &whole(""), min_age);
+        let cleaned = clean_dir(tmp.path(), &whole(""), min_age, true);
+        assert_eq!(review, (cleaned.freed, cleaned.removed));
+        assert_eq!(
+            review,
+            (0, 0),
+            "a fresh file is kept, so the review shows nothing"
+        );
+        assert!(tmp.path().join("fresh.bin").exists());
     }
 
     #[test]
