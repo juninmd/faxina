@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.37.15](https://github.com/juninmd/faxina/compare/v1.37.14...v1.37.15) (2026-12-04)
+
+
+### Bug Fixes
+
+* **category:** treat only macOS /Library as app data ([#162](https://github.com/juninmd/faxina/issues/162)) ([4ebbd14](https://github.com/juninmd/faxina/commit/4ebbd14474e32af8f8a35ea4dba91951b6c59344))
+
 ## [1.37.14](https://github.com/juninmd/faxina/compare/v1.37.13...v1.37.14) (2026-12-04)
 
 
