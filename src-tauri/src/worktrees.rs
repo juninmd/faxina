@@ -213,7 +213,6 @@ pub fn find(root: &Path, progress: &(dyn Fn(Tick) + Sync)) -> Vec<Worktree> {
     paths.retain(|(p, _)| fs::canonicalize(p).ok() != root_canon);
     paths.sort_unstable();
     paths.dedup();
-    paths.truncate(MAX_ITEMS);
     let total = paths.len() as u64;
     let done = AtomicU64::new(0);
     let check = |(p, _): &(PathBuf, Kind)| {
@@ -241,6 +240,8 @@ pub fn find(root: &Path, progress: &(dyn Fn(Tick) + Sync)) -> Vec<Worktree> {
             .then_with(|| b.size.cmp(&a.size))
             .then_with(|| a.path.cmp(&b.path))
     });
+    // The cap keeps the removable-first head of the list, so it must come after the sort.
+    trees.truncate(MAX_ITEMS);
     trees
 }
 
@@ -1473,5 +1474,26 @@ mod tests {
         let outcome = remove(&repo, OptIn::Local).unwrap();
         assert!(outcome.freed > 0);
         assert!(!repo.exists(), "the repository must leave the disk");
+    }
+
+    #[test]
+    fn the_cap_applies_after_the_removable_first_sort() {
+        if !available() {
+            return;
+        }
+        let volume = tempfile::tempdir().unwrap();
+        // An empty `.git` directory is refused by git, and these names sort before the repository.
+        for i in 0..=MAX_ITEMS {
+            fs::create_dir_all(volume.path().join(format!("a{i:03}")).join(".git")).unwrap();
+        }
+        let base = volume.path().join("zz");
+        fs::create_dir(&base).unwrap();
+        repo_with_remote(&base);
+
+        let found = find(volume.path(), &|_| {});
+        assert_eq!(found.len(), MAX_ITEMS);
+        let listed = by_name(&found, "repo");
+        assert_eq!(listed.allowance, Allowance::Synced);
+        assert_eq!(found[0].allowance, Allowance::Synced);
     }
 }
