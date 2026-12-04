@@ -86,6 +86,8 @@ export function DupesPanel({
     epoch.current += 1;
     // A search still running is no longer wanted: stop it and clear its progress, or the button sticks.
     if (tick) cancel();
+    // Clear the gate too, or a late tick from the cancelled search brings the button back.
+    searching.current = 0;
     setTick(null);
     setGroups(null);
     setDupMeta(NO_META);
