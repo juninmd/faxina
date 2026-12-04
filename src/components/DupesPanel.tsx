@@ -11,6 +11,7 @@ import {
   keeperOf,
   NO_META,
   pruneDeleted,
+  showsNoDuplicates,
 } from "../lib/dupes";
 import { parseExcludedNames } from "../lib/exclusions";
 import { baseName, formatAge, formatBytes, formatCount } from "../lib/format";
@@ -331,7 +332,7 @@ export function DupesPanel({
         </p>
       )}
 
-      {groups?.length === 0 && (
+      {groups && showsNoDuplicates(groups, dupMeta) && (
         <div
           role="status"
           className="flex flex-col items-center justify-center gap-3 rounded-3xl border border-slate-800/80 bg-slate-900/60 p-12 text-center shadow-lg backdrop-blur-md"
