@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { needsResize } from "../lib/canvasSize";
 import { shouldAnimate } from "../lib/motion";
 
 interface Star {
@@ -43,7 +44,7 @@ export default function HoleCanvas({ mass, pulse, eating }: { mass: number; puls
       const dpr = window.devicePixelRatio || 1;
       const W = el.clientWidth;
       const H = el.clientHeight;
-      if (el.width !== Math.round(W * dpr)) {
+      if (needsResize(el, W, H, dpr)) {
         el.width = Math.round(W * dpr);
         el.height = Math.round(H * dpr);
       }
