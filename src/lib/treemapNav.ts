@@ -37,3 +37,11 @@ export function nextTile(points: Point[], current: number, key: string): number 
 export function ringPoint(angle: number, radius: number): Point {
   return { x: radius * Math.sin(angle), y: -radius * Math.cos(angle) };
 }
+
+/**
+ * Inner and outer radius of a ring, counted from the centre disc. Depth, not d3 partition y:
+ * partition scales y by the tree height, so a shallow folder would shift its rings.
+ */
+export function ringBand(depth: number, ring: number): [number, number] {
+  return [depth * ring, (depth + 1) * ring];
+}
