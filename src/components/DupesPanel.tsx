@@ -2,7 +2,16 @@ import { listen } from "@tauri-apps/api/event";
 import { confirm, open } from "@tauri-apps/plugin-dialog";
 import { useEffect, useRef, useState } from "react";
 import { api, type DupGroup } from "../lib/api";
-import { defaultPick, dupNotice, groupPick, KEEPER_RULES, type KeeperRule, keeperOf, pruneDeleted } from "../lib/dupes";
+import {
+  defaultPick,
+  dupNotice,
+  groupPick,
+  KEEPER_RULES,
+  type KeeperRule,
+  keeperOf,
+  NO_META,
+  pruneDeleted,
+} from "../lib/dupes";
 import { parseExcludedNames } from "../lib/exclusions";
 import { baseName, formatAge, formatBytes, formatCount } from "../lib/format";
 import type { OrbitItem } from "../lib/orbit";
@@ -40,10 +49,7 @@ export function DupesPanel({
   const [root, setRoot] = useState(defaultRoot);
   const [minSize, setMinSize] = useState(MIN_SIZES[1].value);
   const [groups, setGroups] = useState<DupGroup[] | null>(null);
-  const [dupMeta, setDupMeta] = useState<{ cancelled: boolean; truncated: boolean }>({
-    cancelled: false,
-    truncated: false,
-  });
+  const [dupMeta, setDupMeta] = useState<{ cancelled: boolean; truncated: boolean }>(NO_META);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [tick, setTick] = useState<DupTick | null>(null);
   const [error, setError] = useState("");
@@ -82,6 +88,7 @@ export function DupesPanel({
     if (tick) cancel();
     setTick(null);
     setGroups(null);
+    setDupMeta(NO_META);
     setPicked(new Set());
     setError("");
   };
@@ -99,6 +106,7 @@ export function DupesPanel({
     const mine = epoch.current;
     setError("");
     setGroups(null);
+    setDupMeta(NO_META);
     setShown(PAGE);
     setTick({ stage: 0, done: 0, total: 0 });
     const run = ++runs.current;

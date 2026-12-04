@@ -50,7 +50,7 @@ import { GROUP_ORDER } from "./lib/grouping";
 import { kindColor } from "./lib/kinds";
 import { type Mark, toggleMarkMap } from "./lib/marks";
 import { getMotionPref, MOTION_LABELS, type MotionPref, setMotionPref, shouldAnimate } from "./lib/motion";
-import { type OrbitItem, planOrbit } from "./lib/orbit";
+import { countFiles, type OrbitItem, planOrbit } from "./lib/orbit";
 import { platformName } from "./lib/platform";
 import { PAGE_COMMANDS, SPACES, type Space, spaceOf } from "./lib/spaces";
 import { byOptIn } from "./lib/worktrees";
@@ -298,6 +298,9 @@ export default function App() {
         let failed = 0;
         let skipped = 0;
         let removed = 0;
+        const filesOf = new Map<string, number | undefined>();
+        for (const m of marked.values()) filesOf.set(m.path, m.files);
+        for (const q of queued.values()) filesOf.set(q.path, q.files);
         let reason: string | undefined;
         // Links and worktrees always go to the trash, whatever the dialog says.
         let alwaysTrashed = 0;
@@ -308,7 +311,7 @@ export default function App() {
           if (trashOnly) alwaysTrashed += r.freed;
           failed += r.failed.length;
           skipped += r.failed.length;
-          removed += done.length;
+          removed += countFiles(done, filesOf);
           reason ??= r.failed[0]?.error;
         };
         // A failing step must not hide what the earlier ones already removed.
@@ -639,6 +642,7 @@ export default function App() {
         marks={orbitMarks}
         junk={scanned ? picked : []}
         eating={hole !== null}
+        motion={motion}
         onUnmark={unmark}
         onUnpick={(id) => setSelected((s) => s.filter((x) => x !== id))}
         queued={[...queued.values()]}

@@ -140,6 +140,8 @@ pub struct DirHints {
     /// Cargo.toml, pom.xml or build.sbt: the tools whose output folder is called `target`.
     pub has_target_manifest: bool,
     pub has_build_manifest: bool,
+    /// A .csproj, .fsproj, .vbproj or .sln: there `bin` is build output, elsewhere it is source.
+    pub has_dotnet: bool,
     pub under_app_data: bool,
     /// Assets/ and ProjectSettings/ side by side: a Unity project, whose `Library` is a cache.
     pub has_unity: bool,
@@ -211,7 +213,8 @@ pub fn classify_dir(name: &str, hints: DirHints) -> Option<Kind> {
         return Some(Kind::Build);
     }
     if hints.has_build_manifest
-        && (matches!(lower, "dist" | "build" | "out" | "bin" | "obj")
+        && (matches!(lower, "dist" | "build" | "out" | "obj")
+            || (lower == "bin" && hints.has_dotnet)
             || MANIFEST_BUILD_DIRS.contains(&lower)
             || lower.starts_with("cmake-build-"))
     {
@@ -277,6 +280,7 @@ pub fn hints_for<'a>(file_names: impl IntoIterator<Item = &'a str>) -> DirHints 
                 || ends_with_ignore_ascii_case(n, ".sln") =>
             {
                 h.has_build_manifest = true;
+                h.has_dotnet = true;
             }
             _ => {}
         }
@@ -399,6 +403,17 @@ mod tests {
             Some(Kind::Build)
         );
         assert_eq!(classify_dir("dist", DirHints::default()), None);
+    }
+
+    #[test]
+    fn bin_is_build_only_for_dotnet() {
+        // Node's bin/ (Express bin/www, CLI entry points) and Rust's src/bin are source.
+        assert_eq!(classify_dir("bin", hints_for(["package.json"])), None);
+        assert_eq!(classify_dir("bin", hints_for(["Cargo.toml"])), None);
+        assert_eq!(
+            classify_dir("bin", hints_for(["App.csproj"])),
+            Some(Kind::Build)
+        );
     }
 
     #[test]
