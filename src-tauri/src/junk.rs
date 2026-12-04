@@ -577,10 +577,11 @@ fn clean_tree(
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
-        if excluded(rule, &name, ci) {
+        // Links are never counted or removed here (guard refuses them, measure skips them).
+        if excluded(rule, &name, ci) || is_link(&meta) {
             continue;
         }
-        let is_tree = meta.is_dir() && !is_link(&meta);
+        let is_tree = meta.is_dir();
         if is_tree {
             match rule.scope {
                 Scope::Contents if rule.excludes.is_empty() => {
@@ -1151,6 +1152,43 @@ mod tests {
         assert!(ok, "mklink /J needs no admin rights");
         assert_eq!(dir_size(&cache).0, 10);
         assert_eq!(measure(&cache, &whole("")), (10, 1));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_in_a_cache_is_neither_counted_nor_followed() {
+        let tmp = tempfile::tempdir().unwrap();
+        let outside = tmp.path().join("precious.bin");
+        fs::write(&outside, [0u8; 500]).unwrap();
+        let outside_dir = tmp.path().join("precious");
+        fs::create_dir_all(&outside_dir).unwrap();
+        fs::write(outside_dir.join("keep.bin"), [0u8; 300]).unwrap();
+        let cache = tmp.path().join("cache");
+        fs::create_dir_all(&cache).unwrap();
+        fs::write(cache.join("a.bin"), [0u8; 10]).unwrap();
+        std::os::unix::fs::symlink(&outside, cache.join("link.bin")).unwrap();
+        std::os::unix::fs::symlink(&outside_dir, cache.join("linked_dir")).unwrap();
+        let rule = whole("");
+
+        let measured = measure(&cache, &rule);
+        let previewed = clean_tree(&cache, &rule, Duration::ZERO, false, Disposal::Preview, 0);
+        assert_eq!(
+            measured,
+            (previewed.freed, previewed.removed),
+            "preview disagrees"
+        );
+        let cleaned = clean_tree(&cache, &rule, Duration::ZERO, false, Disposal::Permanent, 0);
+        assert_eq!(
+            measured,
+            (cleaned.freed, cleaned.removed),
+            "clean disagrees"
+        );
+
+        assert_eq!(fs::metadata(&outside).unwrap().len(), 500);
+        assert_eq!(
+            fs::metadata(outside_dir.join("keep.bin")).unwrap().len(),
+            300
+        );
     }
 
     // Directory mtimes can only be set through a handle on Unix; std cannot open a folder on Windows.
