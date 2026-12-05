@@ -14,6 +14,9 @@ pub struct Entry {
     pub modified: u64,
     /// Storage identity for files that may be hard-linked elsewhere.
     pub id: Option<u128>,
+    /// The file has links beyond this entry (unix nlink > 1). Windows does not report link
+    /// counts here, so it stays false there and only `id` dedupes.
+    pub linked: bool,
 }
 
 /// Remembers which files were already counted, so a hard link adds its size only once.
@@ -60,15 +63,27 @@ fn list_std(dir: &Path, with_ids: bool) -> io::Result<Vec<Entry>> {
             size: if m.is_dir() { 0 } else { m.len() },
             modified: mtime(&m),
             id: if with_ids { unix_id(&m) } else { None },
+            linked: is_linked(&m),
         });
     }
     Ok(out)
 }
 
 #[cfg(unix)]
+fn is_linked(m: &fs::Metadata) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    m.is_file() && m.nlink() > 1
+}
+
+#[cfg(not(unix))]
+fn is_linked(_: &fs::Metadata) -> bool {
+    false
+}
+
+#[cfg(unix)]
 fn unix_id(m: &fs::Metadata) -> Option<u128> {
     use std::os::unix::fs::MetadataExt;
-    (m.is_file() && m.nlink() > 1).then(|| (u128::from(m.dev()) << 64) | u128::from(m.ino()))
+    is_linked(m).then(|| (u128::from(m.dev()) << 64) | u128::from(m.ino()))
 }
 
 #[cfg(not(unix))]
@@ -193,6 +208,7 @@ mod win {
                     },
                     modified: ((info.LastWriteTime - EPOCH_DIFF).max(0) / 10_000_000) as u64,
                     id: (!is_dir).then_some(info.FileId as u64 as u128),
+                    linked: false,
                 });
             }
             if info.NextEntryOffset == 0 {

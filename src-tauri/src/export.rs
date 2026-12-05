@@ -1,6 +1,8 @@
 //! Report rendering for search results: CSV, JSON and a self-contained HTML page. Pure string
 //! building, so it is shared by the app command and the command-line tool.
 
+use std::path::Path;
+
 use serde::Deserialize;
 
 use crate::query::Hit;
@@ -69,12 +71,34 @@ fn csv(hits: &[Hit]) -> String {
     out
 }
 
+/// Bytes the listing accounts for. A folder hit already carries its subtree, so a listed hit
+/// inside a listed folder is not added again. Folders are not dropped: their children may be
+/// missing from `hits` (filtered by size), and then the folder's size is the only count.
+fn listed_bytes(hits: &[Hit]) -> u64 {
+    // Path ordering is component-wise and keeps a folder's descendants right after it.
+    let mut order: Vec<&Hit> = hits.iter().collect();
+    order.sort_by(|a, b| Path::new(&a.path).cmp(Path::new(&b.path)));
+    let mut total = 0;
+    let mut covered: Option<&Path> = None;
+    for h in order {
+        let path = Path::new(&h.path);
+        if covered.is_some_and(|folder| path.starts_with(folder)) {
+            continue;
+        }
+        total += h.size;
+        if h.is_dir {
+            covered = Some(path);
+        }
+    }
+    total
+}
+
 fn json(hits: &[Hit], root: &str, generated_at: u64) -> String {
     let doc = serde_json::json!({
         "root": root,
         "generatedAt": generated_at,
         "count": hits.len(),
-        "totalBytes": hits.iter().map(|h| h.size).sum::<u64>(),
+        "totalBytes": listed_bytes(hits),
         "items": hits,
     });
     serde_json::to_string_pretty(&doc).unwrap_or_default()
@@ -109,7 +133,7 @@ fn escape(s: &str) -> String {
 }
 
 fn html(hits: &[Hit], root: &str, generated_at: u64) -> String {
-    let total: u64 = hits.iter().map(|h| h.size).sum();
+    let total = listed_bytes(hits);
     let rows: String = hits
         .iter()
         .map(|h| {
@@ -174,6 +198,44 @@ mod tests {
         assert_eq!(v["count"], 2);
         assert_eq!(v["totalBytes"], 15);
         assert_eq!(v["items"][0]["kind"], "media");
+    }
+
+    fn at(path: &str, size: u64, is_dir: bool) -> Hit {
+        Hit {
+            path: path.into(),
+            name: path.rsplit('/').next().unwrap_or(path).into(),
+            size,
+            modified: 7,
+            kind: Kind::Media,
+            is_dir,
+        }
+    }
+
+    #[test]
+    fn total_does_not_count_a_file_inside_a_listed_folder_twice() {
+        // The folder's size already includes its child, which is also listed.
+        let hits = [
+            at("/r/dir", 15, true),
+            at("/r/dir/child", 10, false),
+            at("/r/other", 5, false),
+        ];
+        let v: serde_json::Value = serde_json::from_str(&json(&hits, "/r", 0)).unwrap();
+        assert_eq!(v["totalBytes"], 20);
+    }
+
+    #[test]
+    fn total_counts_a_folder_whose_children_are_not_listed() {
+        // Children filtered out by size are absent, so the folder's subtree size is the only count.
+        let hits = [at("/r/dir", 15, true), at("/r/dirx", 5, false)];
+        let v: serde_json::Value = serde_json::from_str(&json(&hits, "/r", 0)).unwrap();
+        assert_eq!(v["totalBytes"], 20);
+    }
+
+    #[test]
+    fn html_total_matches_json_total() {
+        let hits = [at("/r/dir", 15, true), at("/r/dir/child", 10, false)];
+        assert!(html(&hits, "/r", 0).contains("<p>/r · 2 itens · 15 B ·"));
+        assert_eq!(listed_bytes(&hits), 15);
     }
 
     #[test]
