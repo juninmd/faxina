@@ -2,7 +2,7 @@
 //! Model stores the user pulled on purpose (Ollama, LM Studio) and chat transcripts are NOT listed.
 
 #[allow(unused_imports)]
-use crate::junk_defs::{caches, def, matching, opt_in, whole, Base, JunkDef};
+use crate::junk_defs::{caches, def, matching, opt_in, whole, Base, JunkDef, DAY};
 #[allow(unused_imports)]
 use crate::junk_groups::*;
 
@@ -172,13 +172,17 @@ fn platform() -> Vec<JunkDef> {
             Base::Roaming,
             &["NVIDIA/ComputeCache"],
         ),
-        caches(
-            "jupyter-runtime",
-            "Jupyter (arquivos de kernel em execução)",
-            DESENVOLVIMENTO,
-            Base::Roaming,
-            &["jupyter/runtime"],
-        ),
+        // Connection files of live kernels: only files untouched for a day can be dead sessions.
+        JunkDef {
+            min_age: DAY,
+            ..caches(
+                "jupyter-runtime",
+                "Jupyter (arquivos de kernel em execução)",
+                DESENVOLVIMENTO,
+                Base::Roaming,
+                &["jupyter/runtime"],
+            )
+        },
         caches(
             "chrome-devtools-mcp",
             "Chrome DevTools MCP (navegador baixado)",
@@ -271,23 +275,52 @@ fn platform() -> Vec<JunkDef> {
         Base::Cache,
         &["uv"],
     ));
-    v.push(caches(
-        "jupyter-runtime",
-        "Jupyter (arquivos de kernel em execução)",
-        DESENVOLVIMENTO,
-        Base::Home,
-        &["Library/Jupyter/runtime"],
-    ));
+    v.push(JunkDef {
+        min_age: DAY,
+        ..caches(
+            "jupyter-runtime",
+            "Jupyter (arquivos de kernel em execução)",
+            DESENVOLVIMENTO,
+            Base::Home,
+            &["Library/Jupyter/runtime"],
+        )
+    });
     v
 }
 
 #[cfg(all(unix, not(target_os = "macos")))]
 fn platform() -> Vec<JunkDef> {
-    vec![caches(
-        "jupyter-runtime",
-        "Jupyter (arquivos de kernel em execução)",
-        DESENVOLVIMENTO,
-        Base::Local,
-        &["jupyter/runtime"],
-    )]
+    vec![JunkDef {
+        min_age: DAY,
+        ..caches(
+            "jupyter-runtime",
+            "Jupyter (arquivos de kernel em execução)",
+            DESENVOLVIMENTO,
+            Base::Local,
+            &["jupyter/runtime"],
+        )
+    }]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::definitions;
+    use std::time::Duration;
+
+    // Connection files of running kernels and servers must survive a clean: removing one orphans the notebook.
+    #[test]
+    fn jupyter_runtime_only_removes_connection_files_older_than_a_day() {
+        let defs = definitions();
+        let jupyter: Vec<_> = defs.iter().filter(|d| d.id == "jupyter-runtime").collect();
+        assert!(
+            !jupyter.is_empty(),
+            "jupyter-runtime must exist on this platform"
+        );
+        for d in jupyter {
+            assert!(
+                d.min_age >= Duration::from_secs(24 * 60 * 60),
+                "jupyter-runtime would delete connection files of live kernels"
+            );
+        }
+    }
 }
