@@ -50,12 +50,17 @@ export default function Review({
   const displayRules = rules.filter((r) => r.size > 0 || r.blocked);
   const categoryNames = groupRules(displayRules, groups).map(([name]) => name);
   const activeGroup = group === "all" || categoryNames.includes(group) ? group : "all";
+  const picked = displayRules
+    .filter((r) => selected.includes(r.id) && !excluded.includes(r.id) && !r.blocked)
+    .map((r) => withoutSkipped(r, skipped[r.id]))
+    .filter((r): r is Rule => r !== null);
+  const pickedIds = picked.map((r) => r.id);
   const sections = reviewSections(
     displayRules,
     groups,
     { query, group: activeGroup, status },
     sort,
-    selected,
+    pickedIds,
     excluded,
   );
   const visibleRules = sections.flatMap((section) => section.rules);
@@ -64,10 +69,6 @@ export default function Review({
   const filtersActive = query.trim() !== "" || activeGroup !== "all" || status !== "all";
   const allCollapsed = sections.length > 0 && sections.every((section) => collapsed.has(section.group));
 
-  const picked = displayRules
-    .filter((r) => selected.includes(r.id) && !excluded.includes(r.id) && !r.blocked)
-    .map((r) => withoutSkipped(r, skipped[r.id]))
-    .filter((r): r is Rule => r !== null);
   const pickedOf = (id: string) => picked.find((p) => p.id === id);
   const detailPicked = pickedOf(detail.id);
   const detailLocked = !!detail.blocked || excluded.includes(detail.id);
@@ -304,7 +305,7 @@ export default function Review({
                   {sections.map((section) => {
                     const isCollapsed = collapsed.has(section.group);
                     const eligible = selectableIds(section.rules);
-                    const allSelected = eligible.length > 0 && eligible.every((id) => selected.includes(id));
+                    const allSelected = eligible.length > 0 && eligible.every((id) => pickedIds.includes(id));
 
                     return (
                       <section key={section.group} className="flex flex-col gap-2">

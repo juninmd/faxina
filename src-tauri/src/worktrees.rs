@@ -748,8 +748,15 @@ fn read_state(path: &Path, admin: Option<&Path>) -> State {
     }
     // A main checkout owns every branch and tag, so all of them must be on the remote; a linked
     // worktree only answers for its own HEAD (the branches stay in the main repository).
-    let scope = if admin.is_none() { "--all" } else { "HEAD" };
-    match git(path, &["rev-list", "--count", scope, "--not", "--remotes"]) {
+    // The stash is held back on its own; its stash and index commits are not local work.
+    let mut args = vec!["rev-list", "--count"];
+    if admin.is_none() {
+        args.extend(["--exclude=refs/stash", "--all"]);
+    } else {
+        args.push("HEAD");
+    }
+    args.extend(["--not", "--remotes"]);
+    match git(path, &args) {
         Ok(ahead) => match ahead.trim().parse::<u64>() {
             Ok(count) => {
                 state.ahead = count;
@@ -1484,5 +1491,29 @@ mod tests {
         let outcome = remove(&repo, OptIn::Local).unwrap();
         assert!(outcome.freed > 0);
         assert!(!repo.exists(), "the repository must leave the disk");
+    }
+
+    #[test]
+    fn a_stash_in_a_main_checkout_is_not_counted_as_local_commits() {
+        if !available() {
+            return;
+        }
+        let volume = tempfile::tempdir().unwrap();
+        let work = volume.path().join("work");
+        fs::create_dir_all(&work).unwrap();
+        let repo = repo_with_remote(&work);
+
+        // A stash adds a stash commit and an index commit under refs/stash; neither is a local
+        // commit, so they must not be reported as unpushed work (the stash hold covers them).
+        fs::write(repo.join("README.md"), "changed\n").unwrap();
+        git_ok(&repo, &["stash", "push", "-m", "wip"]);
+        let found = find(&work, &|_| {});
+        let listed = by_name(&found, "repo");
+        assert_eq!(listed.ahead, 0, "{listed:?}");
+        assert!(!listed
+            .reason
+            .as_deref()
+            .unwrap_or_default()
+            .contains("fora do remoto"));
     }
 }

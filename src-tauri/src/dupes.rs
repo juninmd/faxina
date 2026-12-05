@@ -104,7 +104,13 @@ pub fn refused_selection(
             .iter()
             .map(|(path, size, modified)| (covering(path), *size, *modified))
             .collect();
-        let all_taken = members.iter().all(|(asked, _, _)| !asked.is_empty());
+        // A copy already gone from disk is not a survivor, or the last one could be deleted.
+        let all_taken = group
+            .iter()
+            .zip(&members)
+            .all(|((path, _, _), (asked, _, _))| {
+                !asked.is_empty() || std::fs::symlink_metadata(path).is_err()
+            });
         for ((path, _, _), (asked, size, modified)) in group.iter().zip(&members) {
             if asked.is_empty() {
                 continue;
@@ -124,11 +130,15 @@ pub fn refused_selection(
     refused
 }
 
-/// Forgets deleted copies; a group left with one file is no longer a duplicate.
+/// Forgets deleted copies and every copy inside a deleted folder; a group left with one file is
+/// no longer a duplicate. Matches by path component, so `F/` and `./F` reach `F/a.jpg`.
 pub fn forget_deleted(groups: &mut Vec<Vec<Expected>>, deleted: &[String]) {
-    let gone: std::collections::HashSet<&str> = deleted.iter().map(String::as_str).collect();
+    let gone: Vec<&Path> = deleted.iter().map(Path::new).collect();
     for group in groups.iter_mut() {
-        group.retain(|(path, _, _)| !gone.contains(path.as_str()));
+        group.retain(|(path, _, _)| {
+            let path = Path::new(path);
+            !gone.iter().any(|d| path.starts_with(d))
+        });
     }
     groups.retain(|g| g.len() > 1);
 }
@@ -274,6 +284,9 @@ fn walk(dir: &Path, w: &Walk) -> Vec<Candidate> {
             }
         } else if e.size >= w.min_size
             && !is_noise_file(&e.name)
+            // Deleting one link of a file with more links frees nothing, and the twin may sit
+            // where the walk never looks, so such files are never offered.
+            && !e.linked
             && e.id.is_none_or(|id| w.links.first(id))
         {
             files.push((dir.join(&e.name), e.size, e.modified));
@@ -780,6 +793,20 @@ mod tests {
     }
 
     #[test]
+    fn a_copy_deleted_outside_the_app_does_not_count_as_a_survivor() {
+        let tmp = tempfile::tempdir().unwrap();
+        let r = tmp.path();
+        fs::write(r.join("a.txt"), b"same bytes").unwrap();
+        fs::write(r.join("b.txt"), b"same bytes").unwrap();
+        let groups = expected_of(&run(r, 1));
+        let a = r.join("a.txt").to_string_lossy().into_owned();
+        // Explorer removed b while the panel still lists it: a is now the only copy.
+        fs::remove_file(r.join("b.txt")).unwrap();
+        let refused = refused_selection(&groups, std::slice::from_ref(&a));
+        assert!(refused[&a].contains("precisa ficar"), "{refused:?}");
+    }
+
+    #[test]
     fn a_folder_holding_every_copy_counts_as_taking_them() {
         let tmp = tempfile::tempdir().unwrap();
         let r = tmp.path();
@@ -828,6 +855,31 @@ mod tests {
     }
 
     #[test]
+    fn deleting_a_folder_forgets_the_copies_inside_it() {
+        // Deleting `F` takes `F/a.jpg` with it; the survivors must still be protected together.
+        let mut groups = vec![vec![
+            ("/r/F/a.jpg".to_string(), 1, 1),
+            ("/r/x/b.jpg".to_string(), 1, 1),
+            ("/r/y/c.jpg".to_string(), 1, 1),
+        ]];
+        forget_deleted(&mut groups, &["/r/F".into()]);
+        assert_eq!(
+            groups[0].len(),
+            2,
+            "the copy inside the deleted folder is gone"
+        );
+        let survivors = ["/r/x/b.jpg".to_string(), "/r/y/c.jpg".to_string()];
+        assert_eq!(refused_selection(&groups, &survivors).len(), 2);
+
+        let mut two = vec![vec![
+            ("/r/F/a.jpg".to_string(), 1, 1),
+            ("/r/x/b.jpg".to_string(), 1, 1),
+        ]];
+        forget_deleted(&mut two, &["/r/./F/".into()]);
+        assert!(two.is_empty(), "a lone survivor is not a group anymore");
+    }
+
+    #[test]
     fn hard_links_are_not_duplicates() {
         // Deleting one link frees nothing, so offering it would be a lie.
         let tmp = tempfile::tempdir().unwrap();
@@ -835,6 +887,28 @@ mod tests {
         fs::write(r.join("a.bin"), b"linked bytes").unwrap();
         fs::hard_link(r.join("a.bin"), r.join("b.bin")).unwrap();
         assert!(run(r, 1).is_empty());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_hard_link_whose_twin_is_outside_the_walk_is_not_offered() {
+        // The twin sits in a dot-folder the walk never enters, so the visited link would be
+        // the only one seen; deleting it frees nothing because .cache/a.bin keeps the inode.
+        let tmp = tempfile::tempdir().unwrap();
+        let r = tmp.path();
+        fs::create_dir(r.join(".cache")).unwrap();
+        fs::write(r.join(".cache").join("a.bin"), b"shared bytes").unwrap();
+        fs::hard_link(r.join(".cache").join("a.bin"), r.join("b.bin")).unwrap();
+        fs::write(r.join("c.bin"), b"shared bytes").unwrap();
+        let groups = run(r, 1);
+        let offered: Vec<&str> = groups
+            .iter()
+            .flat_map(|g| g.files.iter().map(|f| f.path.as_str()))
+            .collect();
+        assert!(
+            !offered.iter().any(|p| p.ends_with("b.bin")),
+            "linked copy offered: {offered:?}"
+        );
     }
 
     #[test]

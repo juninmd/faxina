@@ -4,7 +4,7 @@ import { formatBytes } from "../lib/format";
 import { kindColor } from "../lib/kinds";
 import type { Mark } from "../lib/marks";
 import type { MotionPref } from "../lib/motion";
-import { groupBySource, type OrbitItem, trayItems } from "../lib/orbit";
+import { groupBySource, type OrbitItem, queuedOutsideMarks } from "../lib/orbit";
 import CountUp from "./CountUp";
 import HoleCanvas from "./HoleCanvas";
 import Icon from "./Icon";
@@ -40,9 +40,9 @@ export default function Orbit({
   onSwallow: () => void;
 }) {
   const [open, setOpen] = useState(false);
-  const panelItems = trayItems(
-    marks.map((m) => m.path),
+  const panelItems = queuedOutsideMarks(
     queued,
+    marks.map((m) => m.path),
   );
   const count = marks.length + panelItems.length + junk.length;
   const total =

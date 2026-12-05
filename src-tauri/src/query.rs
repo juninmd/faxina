@@ -35,12 +35,26 @@ pub struct Hit {
     pub is_dir: bool,
 }
 
-/// The one case fold for queries and names. Per-char lowercasing, then `ς` -> `σ`: `str::to_lowercase`
-/// makes a word-final `Σ` into `ς`, which would never match a name folded per char.
+/// Lowercases one char only when that yields exactly one char. `?` counts chars, so a char that
+/// expands (U+0130 'İ' -> "i" + combining dot) must keep its width on both sides of the match.
+/// Then `ς` -> `σ`: `str::to_lowercase` makes a word-final `Σ` into `ς`, which would never match
+/// a name folded per char.
+fn fold_char(c: char) -> char {
+    let mut lower = c.to_lowercase();
+    let l = match (lower.next(), lower.next()) {
+        (Some(l), None) => l,
+        _ => c,
+    };
+    if l == 'ς' {
+        'σ'
+    } else {
+        l
+    }
+}
+
+/// The one case fold for queries and names.
 fn fold_chars(s: &str) -> impl Iterator<Item = char> + '_ {
-    s.chars()
-        .flat_map(char::to_lowercase)
-        .map(|c| if c == 'ς' { 'σ' } else { c })
+    s.chars().map(fold_char)
 }
 
 /// `*` matches any run (including none), `?` exactly one character. Case-insensitive.
@@ -55,12 +69,13 @@ fn glob_match_chars(p: &[char], n: &[char]) -> bool {
     let (mut pi, mut ni) = (0, 0);
     let mut star: Option<(usize, usize)> = None;
     while ni < n.len() {
-        if pi < p.len() && (p[pi] == '?' || p[pi] == n[ni]) {
-            pi += 1;
-            ni += 1;
-        } else if pi < p.len() && p[pi] == '*' {
+        // `*` first: a name may contain a literal `*`, which must not consume the wildcard.
+        if pi < p.len() && p[pi] == '*' {
             star = Some((pi, ni));
             pi += 1;
+        } else if pi < p.len() && (p[pi] == '?' || p[pi] == n[ni]) {
+            pi += 1;
+            ni += 1;
         } else if let Some((sp, sn)) = star {
             pi = sp + 1;
             ni = sn + 1;
@@ -250,6 +265,16 @@ mod tests {
     }
 
     #[test]
+    fn a_star_in_the_name_does_not_cancel_the_wildcard() {
+        // Linux and macOS allow `*` in file names; the pattern's `*` must still be a wildcard.
+        assert!(glob_match("*ab", "*abab"));
+        assert!(glob_match("*", "*"));
+        assert!(glob_match("*x*", "*x"));
+        assert!(glob_match("a*", "a*"));
+        assert!(!glob_match("*b", "a*"));
+    }
+
+    #[test]
     fn text_is_a_case_insensitive_substring_without_wildcards() {
         let q = Query {
             text: "MOVIE".into(),
@@ -361,6 +386,21 @@ mod tests {
         );
         assert_eq!(glob.len(), 1);
         assert_eq!(glob[0].name, "Relatório_FINAL.PDF");
+        // U+0130 lowercases to two chars; `?` must still take exactly one.
+        t.children.push(file("İ.pdf", 300, 100, Kind::Documents));
+        let one_char = search(
+            &t,
+            Path::new("/r"),
+            &Query {
+                text: "?.pdf".into(),
+                ..Default::default()
+            },
+            1000,
+            |_| true,
+        );
+        assert_eq!(one_char.len(), 1);
+        assert_eq!(one_char[0].name, "İ.pdf");
+
         // Word-final Σ lowercases to ς in whole-string folding; names fold per char to σ.
         t.children
             .push(file("ΟΔΟΣΑ.pdf", 300, 100, Kind::Documents));

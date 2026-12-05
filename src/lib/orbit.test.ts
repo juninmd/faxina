@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { countFiles, groupBySource, type OrbitItem, planOrbit, trayItems } from "./orbit";
+import { countFiles, groupBySource, type OrbitItem, planOrbit, queuedOutsideMarks } from "./orbit";
 
 const item = (path: string, route: OrbitItem["route"], source = "Grandes"): OrbitItem => ({
   path,
@@ -48,6 +48,22 @@ describe("planOrbit", () => {
   });
 });
 
+describe("queuedOutsideMarks", () => {
+  test("a queued child of a marked folder is excluded (the backend frees it with the folder)", () => {
+    const kept = queuedOutsideMarks([item("/a/F/big.iso", "path")], ["/a/F"]);
+    expect(kept).toEqual([]);
+  });
+
+  test("a sibling sharing a name prefix with a marked path is kept", () => {
+    const kept = queuedOutsideMarks([item("/a/foo", "path")], ["/a/fo"]);
+    expect(kept.map((i) => i.path)).toEqual(["/a/foo"]);
+  });
+
+  test("an exact match of a marked path is excluded", () => {
+    expect(queuedOutsideMarks([item("/a/F", "path")], ["/a/F"])).toEqual([]);
+  });
+});
+
 test("groupBySource keeps first-seen order", () => {
   const g = groupBySource([
     item("1", "path", "Duplicatas"),
@@ -58,35 +74,6 @@ test("groupBySource keeps first-seen order", () => {
     ["Duplicatas", 2],
     ["Grandes", 1],
   ]);
-});
-
-describe("trayItems", () => {
-  const mark = (path: string, size: number) => ({ path, size });
-
-  test("a path marked in the map and queued by a panel is counted once", () => {
-    const marks = [mark("/same", 700)];
-    const queued = [{ ...item("/same", "path"), size: 700 }];
-    const tray = trayItems(
-      marks.map((m) => m.path),
-      queued,
-    );
-    expect(marks.length + tray.length).toBe(1);
-    expect(marks.reduce((s, m) => s + m.size, 0) + tray.reduce((s, q) => s + q.size, 0)).toBe(700);
-  });
-
-  test("a distinct queued path is still counted", () => {
-    const marks = [mark("/map", 100)];
-    const queued = [
-      { ...item("/map", "path"), size: 100 },
-      { ...item("/panel", "path"), size: 50 },
-    ];
-    const tray = trayItems(
-      marks.map((m) => m.path),
-      queued,
-    );
-    expect(tray.map((q) => q.path)).toEqual(["/panel"]);
-    expect(marks.length + tray.length).toBe(2);
-  });
 });
 
 describe("countFiles", () => {
