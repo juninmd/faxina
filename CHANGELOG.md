@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.37.19](https://github.com/juninmd/faxina/compare/v1.37.18...v1.37.19) (2026-12-05)
+
+
+### Bug Fixes
+
+* **worktrees:** stop counting stash commits as local commits ([#142](https://github.com/juninmd/faxina/issues/142)) ([9f5f6d8](https://github.com/juninmd/faxina/commit/9f5f6d8669e2fed6b20a11abc894e47b705cc506))
+
 ## [1.37.18](https://github.com/juninmd/faxina/compare/v1.37.17...v1.37.18) (2026-12-05)
 
 
