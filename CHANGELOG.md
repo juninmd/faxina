@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.37.18](https://github.com/juninmd/faxina/compare/v1.37.17...v1.37.18) (2026-12-05)
+
+
+### Bug Fixes
+
+* **map:** drop selection whose path vanished after a refresh ([#157](https://github.com/juninmd/faxina/issues/157)) ([9857811](https://github.com/juninmd/faxina/commit/98578117fc548e14db1e96701bbc1065f82a1a37))
+
 ## [1.37.17](https://github.com/juninmd/faxina/compare/v1.37.16...v1.37.17) (2026-12-05)
 
 
