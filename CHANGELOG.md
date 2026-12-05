@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.37.23](https://github.com/juninmd/faxina/compare/v1.37.22...v1.37.23) (2026-12-05)
+
+
+### Bug Fixes
+
+* **guard:** protect credential store ancestors from deletion ([#145](https://github.com/juninmd/faxina/issues/145)) ([11a45de](https://github.com/juninmd/faxina/commit/11a45de6c509d65395b622d82733ac0e751ecd58))
+
 ## [1.37.22](https://github.com/juninmd/faxina/compare/v1.37.21...v1.37.22) (2026-12-05)
 
 
