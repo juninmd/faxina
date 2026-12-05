@@ -139,7 +139,8 @@ export default function App() {
   // Each analysis takes a ticket; cancelling takes a new one, so the abandoned result is dropped.
   const junkTicket = useRef(0);
   const junkScanId = useRef<number | null>(null);
-  const loadJunk = useCallback(async () => {
+  // `quiet` keeps the notice of a just-finished cleanup on screen; it is only passed by that path.
+  const loadJunk = useCallback(async (opts?: { quiet?: boolean }) => {
     const mine = ++junkTicket.current;
     setJunkLoading(true);
     setScanError(false);
@@ -156,9 +157,11 @@ export default function App() {
       setLeftOut({});
       const firstActive = merged.find((r) => r.size > 0 && !r.blocked) || merged[0];
       setDetail(firstActive);
-      setNotice(
-        rec.length ? "Análise concluída. Revise os itens para liberar espaço." : "Análise concluída: tudo limpo!",
-      );
+      if (opts?.quiet !== true) {
+        setNotice(
+          rec.length ? "Análise concluída. Revise os itens para liberar espaço." : "Análise concluída: tudo limpo!",
+        );
+      }
     } catch {
       if (mine === junkTicket.current) setScanError(true);
     } finally {
@@ -375,7 +378,7 @@ export default function App() {
         setEpoch((n) => n + 1);
         // Caches can sit inside the mapped folder too, so the sidebar's disk card is re-read either way.
         await Promise.all([scan.refresh(), refreshDisks()]);
-        if (ids.length) await loadJunk();
+        if (ids.length) await loadJunk({ quiet: true });
       },
     );
   };
@@ -520,7 +523,7 @@ export default function App() {
                 <button
                   type="button"
                   className="cursor-pointer rounded-xl border border-rose-500/40 bg-rose-500/20 px-4 py-2 text-xs font-semibold text-rose-100 hover:bg-rose-500/30"
-                  onClick={loadJunk}
+                  onClick={() => loadJunk()}
                 >
                   Tentar de novo
                 </button>
