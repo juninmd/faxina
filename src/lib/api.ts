@@ -190,7 +190,7 @@ export const api = {
     invoke<DupResult>("find_duplicates", { path, minSize, excludeNames }),
   findEmpty: (path: string) => invoke<EmptyItem[]>("find_empty", { path }),
   deleteBrokenLinks: (paths: string[]) => invoke<DeleteReport>("delete_broken_links", { paths }),
-  findWorktrees: (path: string) => invoke<Worktree[]>("find_worktrees", { path }),
+  findWorktrees: (path: string, search: number) => invoke<Worktree[]>("find_worktrees", { path, search }),
   deleteWorktrees: (paths: string[], optIn: WorktreeOptIn = "synced") =>
     invoke<WorktreeReport>("delete_worktrees", { paths, optIn }),
   cancelDuplicates: () => invoke<void>("cancel_duplicates"),
@@ -203,6 +203,8 @@ export const api = {
 };
 
 export interface WorktreeTick {
+  /** The search (see `findWorktrees`) this tick belongs to. */
+  search: number;
   phase: "walk" | "check";
   done: number;
   total: number;

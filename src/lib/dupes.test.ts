@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { DupGroup } from "./api";
-import { defaultPick, dupNotice, groupPick, keeperOf, pruneDeleted } from "./dupes";
+import { defaultPick, dupNotice, groupPick, keeperOf, NO_META, pruneDeleted, showsNoDuplicates } from "./dupes";
 
 const group = (hash: string, ...paths: string[]): DupGroup => ({
   hash,
@@ -38,6 +38,24 @@ describe("dupNotice", () => {
 
   test("returns null when neither cancelled nor truncated", () => {
     expect(dupNotice({ cancelled: false, truncated: false })).toBeNull();
+  });
+
+  test("a reset clears the previous search's notice", () => {
+    expect(dupNotice(NO_META)).toBeNull();
+  });
+});
+
+describe("showsNoDuplicates", () => {
+  test("a finished search with no groups claims the files are unique", () => {
+    expect(showsNoDuplicates([], { cancelled: false, truncated: false })).toBe(true);
+  });
+
+  test("a cancelled search with no groups says nothing about uniqueness", () => {
+    expect(showsNoDuplicates([], { cancelled: true, truncated: false })).toBe(false);
+  });
+
+  test("groups found means there is no empty-state claim", () => {
+    expect(showsNoDuplicates([group("a", "/o", "/c1")], { cancelled: false, truncated: false })).toBe(false);
   });
 });
 

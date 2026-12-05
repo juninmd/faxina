@@ -184,7 +184,7 @@ fn remove_entry(e: &fs::DirEntry) -> io::Result<()> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use std::cell::RefCell;
 
@@ -313,15 +313,27 @@ mod tests {
 
     /// Keeps `dir/inner.txt` undeletable while alive: an open handle without share-delete on
     /// Windows, a read-only folder on Unix.
-    struct Lock {
+    pub(crate) struct Lock {
         #[cfg(windows)]
         _file: fs::File,
         #[cfg(unix)]
         dir: PathBuf,
     }
 
+    /// Root ignores the read-only folder a Unix lock relies on, so a lock proves nothing there.
+    pub(crate) fn lock_blocks_removal() -> bool {
+        let tmp = tempfile::tempdir().unwrap();
+        let probe = tmp.path().join("probe");
+        fs::create_dir_all(&probe).unwrap();
+        fs::write(probe.join("inner.txt"), b"x").unwrap();
+        let lock = Lock::new(&probe);
+        let blocked = fs::remove_dir_all(&probe).is_err();
+        drop(lock);
+        blocked
+    }
+
     impl Lock {
-        fn new(dir: &Path) -> Self {
+        pub(crate) fn new(dir: &Path) -> Self {
             #[cfg(windows)]
             {
                 use std::os::windows::fs::OpenOptionsExt;

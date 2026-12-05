@@ -87,7 +87,11 @@ impl Projects {
                     })
             })
             .collect();
-        Self::from_roots_excluding(&roots, &excluded).with_volume_stores(&roots)
+        let mut projects = Self::from_roots_excluding(&roots, &excluded).with_volume_stores(&roots);
+        // The fixed definitions already list home stores such as `~/.pnpm-store`; listing them again double counts.
+        projects.package_stores =
+            crate::junk_builds::without_listed(projects.package_stores, &excluded);
+        projects
     }
 
     /// Volume stores found next to the projects: model caches, Cargo targets and package stores.
