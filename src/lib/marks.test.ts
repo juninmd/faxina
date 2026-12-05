@@ -37,6 +37,26 @@ describe("toggleMarkMap", () => {
     expect([...m.keys()].sort()).toEqual(["/r/app", "/r/app-v2"]);
   });
 
+  describe("root paths that end with a separator", () => {
+    const keysAfter = (...paths: string[]) =>
+      [...paths.reduce((m, p) => toggleMarkMap(m, mark(p)), new Map<string, Mark>()).keys()].sort();
+
+    test("a drive root absorbs its descendant in either order", () => {
+      expect(keysAfter("C:\\", "C:\\Users")).toEqual(["C:\\"]);
+      expect(keysAfter("C:\\Users", "C:\\")).toEqual(["C:\\"]);
+    });
+
+    test("a filesystem root absorbs its descendant in either order", () => {
+      expect(keysAfter("/", "/home")).toEqual(["/"]);
+      expect(keysAfter("/home", "/")).toEqual(["/"]);
+    });
+
+    test("a name that only shares a prefix with a parent is not a descendant", () => {
+      expect(keysAfter("C:\\Users", "C:\\UsersX")).toEqual(["C:\\Users", "C:\\UsersX"]);
+      expect(keysAfter("C:\\UsersX", "C:\\Users")).toEqual(["C:\\Users", "C:\\UsersX"]);
+    });
+  });
+
   test("keeps the file count of a folder when it is marked", () => {
     const added = toggleMarkMap(new Map(), { ...mark("/r/app/node_modules", 900), files: 20000 });
     expect(added.get("/r/app/node_modules")?.files).toBe(20000);

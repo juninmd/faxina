@@ -12,7 +12,9 @@ export interface Mark {
 export type Marks = ReadonlyMap<string, Mark>;
 
 export function isChildOf(child: string, parent: string): boolean {
-  return child.startsWith(`${parent}\\`) || child.startsWith(`${parent}/`);
+  // A root such as "C:\" or "/" already ends in a separator; strip it so the prefix is not doubled.
+  const base = parent.replace(/[\\/]+$/, "");
+  return child.startsWith(`${base}\\`) || child.startsWith(`${base}/`);
 }
 
 /**
