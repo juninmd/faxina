@@ -94,14 +94,26 @@ pub fn stale_deps(
     out
 }
 
-fn collect_stale(node: &Node, path: PathBuf, now: u64, min_secs: u64, out: &mut Vec<Suggestion>) {
-    let project_modified = node
-        .children
+/// Newest mtime among the sources under `node`, skipping reclaimable subtrees. A directory's
+/// `modified` is rolled up from every descendant, so it would let a nested install look fresh.
+fn source_modified(node: &Node) -> u64 {
+    node.children
         .iter()
         .filter(|c| !c.reclaimable)
-        .map(|c| c.modified)
+        .map(|c| {
+            // A folder without listed children (empty, or cut by the scan) keeps its own mtime.
+            if c.is_dir && !c.children.is_empty() {
+                source_modified(c)
+            } else {
+                c.modified
+            }
+        })
         .max()
-        .unwrap_or(0);
+        .unwrap_or(0)
+}
+
+fn collect_stale(node: &Node, path: PathBuf, now: u64, min_secs: u64, out: &mut Vec<Suggestion>) {
+    let project_modified = source_modified(node);
     for c in &node.children {
         if !c.is_dir || c.grouped {
             continue;
@@ -367,6 +379,48 @@ mod tests {
         let mut names: Vec<_> = s.iter().map(|x| x.name.as_str()).collect();
         names.sort_unstable();
         assert_eq!(names, ["old/.venv", "old/target"]);
+    }
+
+    #[test]
+    fn a_fresh_nested_install_does_not_hide_a_stale_root_build_folder() {
+        const DAY: u64 = 24 * 3600;
+        let now = 1000 * DAY;
+        let (old, fresh) = (now - 400 * DAY, now - DAY);
+        let build = |mtime| {
+            let mut b = dir(
+                "node_modules",
+                Kind::Build,
+                vec![Node::file("big.bin".into(), 80 << 20, 0, Kind::Build)],
+            );
+            b.modified = mtime;
+            b
+        };
+        // Directory mtimes are rolled up from every descendant, so `packages` looks fresh.
+        let mut packages = dir(
+            "packages",
+            Kind::Other,
+            vec![dir(
+                "a",
+                Kind::Other,
+                vec![
+                    build(fresh),
+                    Node::file("index.ts".into(), 1 << 20, old, Kind::Code),
+                ],
+            )],
+        );
+        packages.modified = fresh;
+        let src = dir(
+            "src",
+            Kind::Other,
+            vec![Node::file("main.ts".into(), 1 << 20, old, Kind::Code)],
+        );
+        let proj = dir("proj", Kind::Other, vec![src, build(old), packages]);
+        let root = dir("/root", Kind::Other, vec![proj]);
+
+        let s = stale_deps(&root, Path::new("/root"), now, 180 * DAY, 10);
+        let mut names: Vec<_> = s.iter().map(|x| x.name.as_str()).collect();
+        names.sort_unstable();
+        assert_eq!(names, ["a/node_modules", "proj/node_modules"]);
     }
 
     #[test]

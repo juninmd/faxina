@@ -56,6 +56,17 @@ pub fn definitions() -> Vec<JunkDef> {
             ),
             "Se esta pasta não pertence a um projeto (sem package.json ao lado), são dependências instaladas. Rode npm/pnpm install de novo; alterações feitas dentro dela se perdem.",
         ),
+        // Weights are opt-in on every OS; on Linux the Linux `xdgcache` rule excludes this folder.
+        opt_in(
+            def(
+                "ml-models",
+                "Modelos de IA baixados (Hugging Face, PyTorch)",
+                IA,
+                Base::Home,
+                vec![whole(".cache/huggingface/hub"), whole(".cache/torch")],
+            ),
+            "São pesos baixados de repositórios públicos. Voltam a ser baixados quando você usar, o que pode consumir horas e muitos gigabytes.",
+        ),
     ];
     // Only the OS-specific lists mutate it, so Linux would warn on a plain `let mut`.
     #[cfg(any(windows, target_os = "macos"))]
@@ -72,16 +83,6 @@ pub fn definitions() -> Vec<JunkDef> {
 #[cfg(any(windows, target_os = "macos"))]
 fn home_cache() -> Vec<JunkDef> {
     vec![
-        opt_in(
-            def(
-                "ml-models",
-                "Modelos de IA baixados (Hugging Face, PyTorch)",
-                IA,
-                Base::Home,
-                vec![whole(".cache/huggingface/hub"), whole(".cache/torch")],
-            ),
-            "São pesos baixados de repositórios públicos. Voltam a ser baixados quando você usar, o que pode consumir horas e muitos gigabytes.",
-        ),
         def(
             "browser-binaries",
             "Navegadores de teste (Puppeteer, Prisma)",

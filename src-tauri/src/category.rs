@@ -140,6 +140,8 @@ pub struct DirHints {
     /// Cargo.toml, pom.xml or build.sbt: the tools whose output folder is called `target`.
     pub has_target_manifest: bool,
     pub has_build_manifest: bool,
+    /// A .csproj, .fsproj, .vbproj or .sln: there `bin` is build output, elsewhere it is source.
+    pub has_dotnet: bool,
     pub under_app_data: bool,
     /// Assets/ and ProjectSettings/ side by side: a Unity project, whose `Library` is a cache.
     pub has_unity: bool,
@@ -168,10 +170,12 @@ pub fn app_data_below(parent_in_app_data: bool, dir: &Path) -> bool {
     }
     if lower == "library" {
         // Only macOS's own `~/Library` and `/Library`; `Projeto/library/tmp` is the user's code.
+        // A volume root's `Library` is the user's folder on Windows (`D:\Library`).
         return parent_in_app_data
-            || dir
-                .parent()
-                .is_some_and(|p| p.parent().is_none() || dirs::home_dir().as_deref() == Some(p));
+            || dir.parent().is_some_and(|p| {
+                dirs::home_dir().as_deref() == Some(p)
+                    || (cfg!(target_os = "macos") && p.parent().is_none())
+            });
     }
     parent_in_app_data || APP_DATA_DIRS.contains(&lower)
 }
@@ -211,7 +215,8 @@ pub fn classify_dir(name: &str, hints: DirHints) -> Option<Kind> {
         return Some(Kind::Build);
     }
     if hints.has_build_manifest
-        && (matches!(lower, "dist" | "build" | "out" | "bin" | "obj")
+        && (matches!(lower, "dist" | "build" | "out" | "obj")
+            || (lower == "bin" && hints.has_dotnet)
             || MANIFEST_BUILD_DIRS.contains(&lower)
             || lower.starts_with("cmake-build-"))
     {
@@ -277,6 +282,7 @@ pub fn hints_for<'a>(file_names: impl IntoIterator<Item = &'a str>) -> DirHints 
                 || ends_with_ignore_ascii_case(n, ".sln") =>
             {
                 h.has_build_manifest = true;
+                h.has_dotnet = true;
             }
             _ => {}
         }
@@ -402,6 +408,17 @@ mod tests {
     }
 
     #[test]
+    fn bin_is_build_only_for_dotnet() {
+        // Node's bin/ (Express bin/www, CLI entry points) and Rust's src/bin are source.
+        assert_eq!(classify_dir("bin", hints_for(["package.json"])), None);
+        assert_eq!(classify_dir("bin", hints_for(["Cargo.toml"])), None);
+        assert_eq!(
+            classify_dir("bin", hints_for(["App.csproj"])),
+            Some(Kind::Build)
+        );
+    }
+
+    #[test]
     fn generic_build_dirs_need_a_matching_manifest() {
         // A user folder called "Pods" in Documents is not an Xcode artifact.
         for n in ["Pods", "Carthage", "_build", ".dart_tool"] {
@@ -456,6 +473,11 @@ mod tests {
         if let Some(home) = dirs::home_dir() {
             assert!(under_app_data(&home.join("Library/Caches")));
         }
+        // A user's own `Library` at a volume root is not app data; only macOS's `/Library` is.
+        #[cfg(target_os = "macos")]
+        assert!(under_app_data(Path::new("/Library/Caches")));
+        #[cfg(not(target_os = "macos"))]
+        assert!(!under_app_data(Path::new("/Library/tmp")));
         assert!(under_app_data(Path::new("/home/u/.cache/pip")));
         assert!(under_app_data(Path::new("C:/Users/u/AppData/Local")));
         assert!(!under_app_data(Path::new("C:/Users/u/Documents/Projeto")));

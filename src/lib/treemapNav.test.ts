@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { nextTile, ringPoint } from "./treemapNav";
+import type { ViewNode } from "./api";
+import { nextTile, reresolveSelection, ringPoint } from "./treemapNav";
 
 // Two columns: top-left, top-right, bottom-left.
 const grid = [
@@ -48,5 +49,50 @@ describe("ringPoint", () => {
     const right = ringPoint(Math.PI / 2, 100);
     expect(right.x).toBeCloseTo(100);
     expect(right.y).toBeCloseTo(0);
+  });
+});
+
+function node(path: string, children: ViewNode[] = [], size = 1): ViewNode {
+  return {
+    name: path.split("/").pop() ?? path,
+    path,
+    size,
+    files: 1,
+    modified: 0,
+    kind: "other",
+    isDir: children.length > 0,
+    grouped: false,
+    reclaimable: false,
+    children,
+  };
+}
+
+describe("reresolveSelection", () => {
+  test("keeps the selection on the fresh node when the path still exists after a refresh", () => {
+    const stale = node("/r/a", [], 10);
+    const view = node("/r", [node("/r/a", [], 4)]);
+    const picked = reresolveSelection(view, stale);
+    expect(picked).toBe(view.children[0] ?? null);
+    expect(picked?.size).toBe(4);
+  });
+
+  test("finds a selected descendant deeper than the top level", () => {
+    const deep = node("/r/a/b");
+    const view = node("/r", [node("/r/a", [deep])]);
+    expect(reresolveSelection(view, node("/r/a/b"))).toBe(deep);
+  });
+
+  test("drops the selection once its path is gone, so a deleted item cannot be marked again", () => {
+    const view = node("/r", [node("/r/keep")]);
+    expect(reresolveSelection(view, node("/r/deleted"))).toBeNull();
+  });
+
+  test("the focused folder itself is not a selectable child", () => {
+    const view = node("/r", [node("/r/a")]);
+    expect(reresolveSelection(view, node("/r"))).toBeNull();
+  });
+
+  test("no selection stays no selection", () => {
+    expect(reresolveSelection(node("/r", [node("/r/a")]), null)).toBeNull();
   });
 });

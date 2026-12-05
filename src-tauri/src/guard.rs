@@ -137,6 +137,8 @@ impl Protection {
         .into_iter()
         .flatten()
         .filter_map(|d| dunce(&d).ok())
+        // Ancestors too: deleting `~/.config` would take `~/.config/gh` with it.
+        .chain(credential_dirs())
         .collect();
         Self {
             exact,
@@ -159,8 +161,8 @@ impl Protection {
     }
 
     /// What belongs to the person rather than to the OS: the volume root, the OS-owned entries at a
-    /// drive root and the known folders (with their ancestors). A reviewed cache may live inside
-    /// `%SystemRoot%`, but never inside these.
+    /// drive root, the known folders and the credential stores (each with its ancestors). A
+    /// reviewed cache may live inside `%SystemRoot%`, but never inside these.
     pub fn is_user_protected(&self, p: &Path) -> bool {
         // A volume root itself is never deletable.
         if p.parent().is_none() {
@@ -322,6 +324,8 @@ mod tests {
         assert!(is_protected(&home.join(".ssh").join("id_ed25519")));
         assert!(is_protected(&home.join(".aws").join("credentials")));
         assert!(is_protected(&home.join(".config").join("gcloud")));
+        // The ancestor holds the credential store, so deleting it would take the store too.
+        assert!(is_protected(&home.join(".config")));
     }
 
     #[test]

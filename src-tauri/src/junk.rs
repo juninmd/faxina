@@ -246,13 +246,14 @@ pub(crate) fn glob_match(pattern: &str, name: &str, case_insensitive: bool) -> b
     let (mut p, mut t) = (0usize, 0usize);
     let (mut star, mut mark) = (usize::MAX, 0usize);
     while t < txt.len() {
-        if p < pat.len() && (pat[p] == '?' || pat[p] == txt[t]) {
-            p += 1;
-            t += 1;
-        } else if p < pat.len() && pat[p] == '*' {
+        // `*` is checked first: a literal `*` in the name must not consume the wildcard.
+        if p < pat.len() && pat[p] == '*' {
             star = p;
             p += 1;
             mark = t;
+        } else if p < pat.len() && (pat[p] == '?' || pat[p] == txt[t]) {
+            p += 1;
+            t += 1;
         } else if star != usize::MAX {
             p = star + 1;
             mark += 1;
@@ -342,21 +343,28 @@ fn resolve(def: &JunkDef, rule: &Rule, projects: &Projects) -> Vec<PathBuf> {
     out
 }
 
+// Walks with an explicit stack and the same depth cap as measure_tree, so a very deep chain can
+// neither overflow the command thread's stack nor be counted past what a clean would reach.
 pub fn dir_size(path: &Path) -> (u64, u64) {
-    let Ok(rd) = fs::read_dir(path) else {
-        return (0, 0);
-    };
-    rd.flatten()
-        .filter_map(|e| e.metadata().ok().map(|m| (e.path(), m)))
-        .filter(|(_, m)| !is_link(m))
-        .map(|(p, m)| {
-            if m.is_dir() {
-                dir_size(&p)
-            } else {
-                (m.len(), 1)
+    let mut total = (0, 0);
+    let mut pending = vec![(path.to_path_buf(), 0usize)];
+    while let Some((dir, depth)) = pending.pop() {
+        let Ok(rd) = fs::read_dir(&dir) else {
+            continue;
+        };
+        for (p, m) in rd
+            .flatten()
+            .filter_map(|e| e.metadata().ok().map(|m| (e.path(), m)))
+            .filter(|(_, m)| !is_link(m))
+        {
+            if !m.is_dir() {
+                total = (total.0 + m.len(), total.1 + 1);
+            } else if depth < MAX_DEPTH {
+                pending.push((p, depth + 1));
             }
-        })
-        .fold((0, 0), |a, b| (a.0 + b.0, a.1 + b.1))
+        }
+    }
+    total
 }
 
 fn old_enough(meta: &fs::Metadata, min_age: Duration) -> bool {
@@ -388,9 +396,11 @@ fn tree_old_enough(dir: &Path, min_age: Duration, depth: usize) -> bool {
     })
 }
 
-/// Size and file count of what a rule would remove from `dir`, before touching anything.
-pub fn measure(dir: &Path, rule: &Rule) -> (u64, u64) {
-    measure_tree(dir, rule, cfg!(windows), 0)
+/// Size and file count of what `clean` would remove from `dir`, before touching anything.
+/// Runs the clean's own plan, so entries younger than `min_age` are not counted.
+pub fn measure(dir: &Path, rule: &Rule, min_age: Duration) -> (u64, u64) {
+    let plan = clean_tree(dir, rule, min_age, cfg!(windows), Disposal::Preview, 0);
+    (plan.freed, plan.removed)
 }
 
 fn measure_tree(dir: &Path, rule: &Rule, ci: bool, depth: usize) -> (u64, u64) {
@@ -469,7 +479,7 @@ fn scan_snapshot(defs: &[JunkDef], projects: &Projects) -> (Vec<JunkItem>, Snaps
             }
             let measured: Vec<_> = paths
                 .par_iter()
-                .map(|target| measure(&target.path, &target.rule))
+                .map(|target| measure(&target.path, &target.rule, target.min_age))
                 .collect();
             // Several rules may share one folder: the review shows it once, with their sum.
             let mut locations: Vec<Location> = Vec::new();
@@ -577,10 +587,11 @@ fn clean_tree(
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
-        if excluded(rule, &name, ci) {
+        // Links are never counted or removed here (guard refuses them, measure skips them).
+        if excluded(rule, &name, ci) || is_link(&meta) {
             continue;
         }
-        let is_tree = meta.is_dir() && !is_link(&meta);
+        let is_tree = meta.is_dir();
         if is_tree {
             match rule.scope {
                 Scope::Contents if rule.excludes.is_empty() => {
@@ -590,7 +601,10 @@ fn clean_tree(
                         report.skipped += 1;
                     }
                 }
+                // Excludes must be checked entry by entry, so a Contents rule with them walks
+                // the subfolders too (measure_tree does the same).
                 Scope::Contents | Scope::Files if rule.recurse => recurse.push(path),
+                Scope::Contents => recurse.push(path),
                 _ => {}
             }
         } else {
@@ -652,7 +666,14 @@ fn remove_entries(items: &[(PathBuf, u64, u64)], disposal: Disposal) -> CleanRep
                         removed: *files,
                         ..CleanReport::default()
                     },
-                    Err(reason) => failed(&reason),
+                    Err(reason) => {
+                        let (freed, removed) = credit_after_failure(p, *size, *files);
+                        CleanReport {
+                            freed,
+                            removed,
+                            ..failed(&reason)
+                        }
+                    }
                 }
             })
             .reduce(CleanReport::default, merge);
@@ -671,6 +692,18 @@ fn remove_entries(items: &[(PathBuf, u64, u64)], disposal: Disposal) -> CleanRep
             Err(reason) => failed(&reason),
         })
         .fold(CleanReport::default(), merge)
+}
+
+/// What a failed permanent delete really removed: remove_tree deletes every removable child before
+/// it reports the error, so a folder can be partly gone. A file that failed removed nothing.
+fn credit_after_failure(path: &Path, size: u64, files: u64) -> (u64, u64) {
+    match fs::symlink_metadata(path) {
+        Ok(meta) if meta.is_dir() && !is_link(&meta) => {
+            let (left, left_files) = dir_size(path);
+            (size.saturating_sub(left), files.saturating_sub(left_files))
+        }
+        _ => (0, 0),
+    }
 }
 
 fn merge(a: CleanReport, b: CleanReport) -> CleanReport {
@@ -1040,6 +1073,15 @@ mod tests {
     }
 
     #[test]
+    fn a_literal_star_in_a_name_does_not_consume_the_wildcard() {
+        // `*` is legal in file names on Linux and macOS; the pattern's wildcard must still match.
+        assert!(glob_match("*.log", "*x.log", false));
+        assert!(glob_match("*.log", "*.log", false));
+        assert!(glob_match("Chrome*", "Chrome*Beta", false));
+        assert!(!glob_match("*.log", "*x.txt", false));
+    }
+
+    #[test]
     fn expand_matches_partial_globs_and_profiles() {
         let tmp = tempfile::tempdir().unwrap();
         for p in ["Chrome", "Chrome Beta"] {
@@ -1131,7 +1173,60 @@ mod tests {
             .success();
         assert!(ok, "mklink /J needs no admin rights");
         assert_eq!(dir_size(&cache).0, 10);
-        assert_eq!(measure(&cache, &whole("")), (10, 1));
+        // The junction itself is unlinked (one entry, no bytes); its target is never counted.
+        assert_eq!(measure(&cache, &whole(""), Duration::ZERO), (10, 2));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_in_a_cache_is_neither_counted_nor_followed() {
+        let tmp = tempfile::tempdir().unwrap();
+        let outside = tmp.path().join("precious.bin");
+        fs::write(&outside, [0u8; 500]).unwrap();
+        let outside_dir = tmp.path().join("precious");
+        fs::create_dir_all(&outside_dir).unwrap();
+        fs::write(outside_dir.join("keep.bin"), [0u8; 300]).unwrap();
+        let cache = tmp.path().join("cache");
+        fs::create_dir_all(&cache).unwrap();
+        fs::write(cache.join("a.bin"), [0u8; 10]).unwrap();
+        std::os::unix::fs::symlink(&outside, cache.join("link.bin")).unwrap();
+        std::os::unix::fs::symlink(&outside_dir, cache.join("linked_dir")).unwrap();
+        let rule = whole("");
+
+        let measured = measure(&cache, &rule);
+        let previewed = clean_tree(&cache, &rule, Duration::ZERO, false, Disposal::Preview, 0);
+        assert_eq!(
+            measured,
+            (previewed.freed, previewed.removed),
+            "preview disagrees"
+        );
+        let cleaned = clean_tree(&cache, &rule, Duration::ZERO, false, Disposal::Permanent, 0);
+        assert_eq!(
+            measured,
+            (cleaned.freed, cleaned.removed),
+            "clean disagrees"
+        );
+
+        assert_eq!(fs::metadata(&outside).unwrap().len(), 500);
+        assert_eq!(
+            fs::metadata(outside_dir.join("keep.bin")).unwrap().len(),
+            300
+        );
+    }
+
+    #[test]
+    fn dir_size_stops_at_the_same_depth_cap_as_measure() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("cache");
+        fs::create_dir_all(&root).unwrap();
+        fs::write(root.join("top.bin"), [0u8; 10]).unwrap();
+        let mut deep = root.clone();
+        for i in 0..MAX_DEPTH + 5 {
+            deep = deep.join(format!("d{i}"));
+        }
+        fs::create_dir_all(&deep).unwrap();
+        fs::write(deep.join("bottom.bin"), [0u8; 1000]).unwrap();
+        assert_eq!(dir_size(&root), (10, 1));
     }
 
     // Directory mtimes can only be set through a handle on Unix; std cannot open a folder on Windows.
@@ -1197,12 +1292,28 @@ mod tests {
         fs::write(tmp.path().join("remove.tmp"), b"xx").unwrap();
         fs::write(tmp.path().join("keep.tmp"), b"yy").unwrap();
         let rule = crate::junk_defs::excluding(whole(""), &["keep.tmp"]);
-        let (size, files) = measure(tmp.path(), &rule);
+        let (size, files) = measure(tmp.path(), &rule, Duration::ZERO);
         assert_eq!((size, files), (2, 1));
         let r = clean_dir(tmp.path(), &rule, Duration::ZERO, true);
         assert_eq!((r.freed, r.removed), (2, 1));
         assert!(tmp.path().join("keep.tmp").exists());
         assert!(!tmp.path().join("remove.tmp").exists());
+    }
+
+    #[test]
+    fn excluded_subfolder_under_a_whole_rule_survives_clean_and_is_not_measured() {
+        let tmp = tempfile::tempdir().unwrap();
+        let weights = tmp.path().join("huggingface/hub");
+        fs::create_dir_all(&weights).unwrap();
+        fs::write(weights.join("model.safetensors"), [0u8; 100]).unwrap();
+        fs::create_dir_all(tmp.path().join("pip/http")).unwrap();
+        fs::write(tmp.path().join("pip/http/wheel.bin"), [0u8; 7]).unwrap();
+        let rule = crate::junk_defs::excluding(whole(""), &["huggingface"]);
+        assert_eq!(measure(tmp.path(), &rule), (7, 1));
+        let r = clean_dir(tmp.path(), &rule, Duration::ZERO, true);
+        assert_eq!((r.freed, r.removed), (7, 1));
+        assert!(weights.join("model.safetensors").exists());
+        assert!(!tmp.path().join("pip/http/wheel.bin").exists());
     }
 
     #[test]
@@ -1212,6 +1323,22 @@ mod tests {
         let r = clean_dir(tmp.path(), &whole(""), Duration::from_secs(3600), true);
         assert_eq!((r.removed, r.skipped), (0, 1));
         assert!(tmp.path().join("new.tmp").exists());
+    }
+
+    #[test]
+    fn review_counts_only_what_clean_would_free() {
+        let tmp = tempfile::tempdir().unwrap();
+        fs::write(tmp.path().join("fresh.bin"), [0u8; 500]).unwrap();
+        let min_age = Duration::from_secs(3600);
+        let review = measure(tmp.path(), &whole(""), min_age);
+        let cleaned = clean_dir(tmp.path(), &whole(""), min_age, true);
+        assert_eq!(review, (cleaned.freed, cleaned.removed));
+        assert_eq!(
+            review,
+            (0, 0),
+            "a fresh file is kept, so the review shows nothing"
+        );
+        assert!(tmp.path().join("fresh.bin").exists());
     }
 
     #[test]
@@ -1379,5 +1506,31 @@ mod tests {
                 item.paths.join(" | "),
             );
         }
+    }
+
+    #[test]
+    fn a_folder_partly_removed_before_a_failure_is_credited_for_what_went() {
+        if !crate::remove::tests::lock_blocks_removal() {
+            eprintln!("skipped: this user can delete locked entries (root)");
+            return;
+        }
+        let tmp = tempfile::tempdir().unwrap();
+        let cache = tmp.path().join("cache");
+        let locked = cache.join("locked");
+        fs::create_dir_all(&locked).unwrap();
+        fs::write(locked.join("inner.txt"), b"x").unwrap();
+        for i in 0..500 {
+            fs::write(cache.join(format!("ok{i}.bin")), [0u8; 10]).unwrap();
+        }
+        let (size, files) = dir_size(&cache);
+        let lock = crate::remove::tests::Lock::new(&locked);
+        let report = remove_entries(&[(cache.clone(), size, files)], Disposal::Permanent);
+        drop(lock);
+        assert_eq!(report.failed, 1);
+        assert!(report.reason.is_some());
+        // The 500 siblings were deleted before the locked child failed: those bytes really went.
+        assert_eq!(report.freed, 500 * 10);
+        assert_eq!(report.removed, 500);
+        assert!(locked.join("inner.txt").exists());
     }
 }

@@ -112,8 +112,7 @@ pub struct JunkDef {
     pub procs: &'static [&'static str],
 }
 
-#[cfg_attr(not(windows), allow(dead_code))]
-const DAY: Duration = Duration::from_secs(24 * 3600);
+pub(crate) const DAY: Duration = Duration::from_secs(24 * 3600);
 const NOW: Duration = Duration::ZERO;
 
 pub(crate) fn def(
@@ -175,9 +174,9 @@ macro_rules! chromium_caches {
         const $name: &[Rule] = &[
             whole(concat!($root, "/User Data/*Cache*")),
             whole(concat!($root, "/User Data/*/*Cache*")),
-            whole(concat!($root, "/User Data/*/Service Worker")),
+            whole(concat!($root, "/User Data/*/Service Worker/CacheStorage")),
+            whole(concat!($root, "/User Data/*/Service Worker/ScriptCache")),
             whole(concat!($root, "/User Data/*/blob_storage")),
-            whole(concat!($root, "/User Data/*/File System")),
             whole(concat!($root, "/User Data/*/Shared Dictionary/cache")),
             whole(concat!($root, "/User Data/Crashpad")),
             whole(concat!($root, "/User Data/*/Crashpad")),
@@ -206,7 +205,8 @@ chromium_caches!(THORIUM_CACHES, "Thorium");
 #[cfg(windows)]
 const OPERA_CACHES: &[Rule] = &[
     whole("Opera Software/Opera*/*Cache*"),
-    whole("Opera Software/Opera*/Service Worker"),
+    whole("Opera Software/Opera*/Service Worker/CacheStorage"),
+    whole("Opera Software/Opera*/Service Worker/ScriptCache"),
     whole("Opera Software/Opera*/blob_storage"),
     whole("Opera Software/Opera*/Shared Dictionary/cache"),
 ];
@@ -294,6 +294,22 @@ fn common() -> Vec<JunkDef> {
     v
 }
 
+/// Microsoft Store / UWP apps: application cache and temp state, plus logs only.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn uwp_rules() -> Vec<Rule> {
+    vec![
+        whole("Packages/*/AC/INetCache"),
+        whole("Packages/*/AC/Temp"),
+        whole("Packages/*/TempState"),
+        matching("Packages/*/Settings", &["*.log", "*.log.*"], false),
+        matching(
+            "Packages/*/SystemAppData/Helium",
+            &["*.log", "*.log.*"],
+            false,
+        ),
+    ]
+}
+
 #[cfg(windows)]
 pub fn definitions() -> Vec<JunkDef> {
     let mut v = vec![
@@ -375,22 +391,12 @@ pub fn definitions() -> Vec<JunkDef> {
                 whole("NVIDIA Corporation/NV_Cache"),
             ],
         ),
-        // Microsoft Store / UWP apps: application cache and temp state, plus logs only.
         def(
             "uwp",
             "Apps da Microsoft Store (cache)",
             SISTEMA,
             Base::Local,
-            vec![
-                whole("Packages/*/AC"),
-                whole("Packages/*/TempState"),
-                matching("Packages/*/Settings", &["*.log", "*.log.*"], false),
-                matching(
-                    "Packages/*/SystemAppData/Helium",
-                    &["*.log", "*.log.*"],
-                    false,
-                ),
-            ],
+            uwp_rules(),
         ),
         needs_closed(
             def(
@@ -553,7 +559,8 @@ pub fn definitions() -> Vec<JunkDef> {
                 whole("discord/Cache"),
                 whole("discord/Code Cache"),
                 whole("discord/GPUCache"),
-                whole("discord/Service Worker"),
+                whole("discord/Service Worker/CacheStorage"),
+                whole("discord/Service Worker/ScriptCache"),
             ],
         ),
         def(
@@ -565,7 +572,8 @@ pub fn definitions() -> Vec<JunkDef> {
                 whole("Slack/Cache"),
                 whole("Slack/Code Cache"),
                 whole("Slack/GPUCache"),
-                whole("Slack/Service Worker"),
+                whole("Slack/Service Worker/CacheStorage"),
+                whole("Slack/Service Worker/ScriptCache"),
                 whole("Slack/logs"),
             ],
         ),
@@ -729,7 +737,11 @@ pub fn definitions() -> Vec<JunkDef> {
             "Caches de apps (~/.cache)",
             SISTEMA,
             Base::Cache,
-            vec![whole("")],
+            // Model weights are opt-in (see junk_ai_defs / junk_tools_defs), never wiped here.
+            vec![excluding(
+                whole(""),
+                &["huggingface", "torch", "whisper", "lm-studio"],
+            )],
         ),
         def(
             "npm",
@@ -757,6 +769,28 @@ mod tests {
         assert!(defs.iter().all(|d| !d.rules.is_empty()));
     }
 
+    /// `~/.cache` is wiped whole on Linux, so every weight folder in it must be kept by that rule
+    /// and offered by an opt-in definition instead.
+    #[cfg(all(unix, not(target_os = "macos")))]
+    #[test]
+    fn linux_cache_keeps_model_weights_for_their_opt_in_defs() {
+        let defs = definitions();
+        let xdg = defs.iter().find(|d| d.id == "xdgcache").expect("xdgcache");
+        for weights in ["huggingface", "torch", "whisper", "lm-studio"] {
+            assert!(
+                xdg.rules.iter().any(|r| r.excludes.contains(&weights)),
+                "xdgcache would wipe {weights}"
+            );
+        }
+        for id in ["ml-models", "ai-datasets", "lmstudio-legacy"] {
+            let d = defs
+                .iter()
+                .find(|d| d.id == id)
+                .unwrap_or_else(|| panic!("{id} missing"));
+            assert!(d.caution.is_some(), "{id} must be opt-in");
+        }
+    }
+
     #[test]
     fn opt_in_defs_carry_a_warning() {
         let defs = definitions();
@@ -772,10 +806,12 @@ mod tests {
             .all(|d| !matches!(
                 d.id,
                 "ollama-models"
+                    | "llama-cache"
                     | "lmstudio-models"
                     | "lmstudio-legacy"
                     | "gpt4all-models"
                     | "model-stores"
+                    | "ai-weights"
             )));
     }
 
@@ -807,6 +843,25 @@ mod tests {
                 }
                 for e in r.excludes {
                     assert!(!bad(e), "{}: {}", d.id, e);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn service_workers_and_file_system_keep_their_data() {
+        // Service Worker also holds registrations and File System holds web app data; only the
+        // CacheStorage and ScriptCache subfolders are regenerable.
+        for d in definitions() {
+            for r in &d.rules {
+                assert!(!r.path.contains("File System"), "{}: {}", d.id, r.path);
+                if r.path.contains("Service Worker") {
+                    assert!(
+                        r.path.ends_with("/CacheStorage") || r.path.ends_with("/ScriptCache"),
+                        "{}: {}",
+                        d.id,
+                        r.path
+                    );
                 }
             }
         }
@@ -857,6 +912,18 @@ mod tests {
                 defs.iter().any(|d| d.group == *group),
                 "category {group:?} has no definition"
             );
+        }
+    }
+
+    /// AC also holds per-app cookies and browsing history, so a Store package rule must name
+    /// a cache subfolder; wiping `AC` itself would delete that data too.
+    #[test]
+    fn uwp_rules_never_wipe_a_whole_appcontainer() {
+        for r in uwp_rules() {
+            let segs: Vec<&str> = r.path.split('/').collect();
+            if segs.first() == Some(&"Packages") && segs.get(2) == Some(&"AC") {
+                assert!(segs.len() > 3, "{} wipes the whole AppContainer", r.path);
+            }
         }
     }
 

@@ -1,5 +1,168 @@
 # Changelog
 
+## [1.37.23](https://github.com/juninmd/faxina/compare/v1.37.22...v1.37.23) (2026-12-05)
+
+
+### Bug Fixes
+
+* **guard:** protect credential store ancestors from deletion ([#145](https://github.com/juninmd/faxina/issues/145)) ([11a45de](https://github.com/juninmd/faxina/commit/11a45de6c509d65395b622d82733ac0e751ecd58))
+
+## [1.37.22](https://github.com/juninmd/faxina/compare/v1.37.21...v1.37.22) (2026-12-05)
+
+
+### Bug Fixes
+
+* **junk:** make llama.cpp model cache opt-in ([#155](https://github.com/juninmd/faxina/issues/155)) ([b9be7d0](https://github.com/juninmd/faxina/commit/b9be7d08de73ed54cbac4df1fb4c86502f48155b))
+* **scan:** clear error when a folder open succeeds ([#156](https://github.com/juninmd/faxina/issues/156)) ([2001c69](https://github.com/juninmd/faxina/commit/2001c694f01d98aa7a6f54842a318a52a532a840))
+
+## [1.37.21](https://github.com/juninmd/faxina/compare/v1.37.20...v1.37.21) (2026-12-05)
+
+
+### Bug Fixes
+
+* **junk:** make ai-weights opt-in ([#143](https://github.com/juninmd/faxina/issues/143)) ([5c72be8](https://github.com/juninmd/faxina/commit/5c72be8de9491160e03a3c3072d2f81dfe836df9))
+
+## [1.37.20](https://github.com/juninmd/faxina/compare/v1.37.19...v1.37.20) (2026-12-05)
+
+
+### Bug Fixes
+
+* **junk:** match literal star in names without eating the wildcard ([#154](https://github.com/juninmd/faxina/issues/154)) ([b615eb8](https://github.com/juninmd/faxina/commit/b615eb849aa47aefd89874714ce57a0ece9f9837))
+
+## [1.37.19](https://github.com/juninmd/faxina/compare/v1.37.18...v1.37.19) (2026-12-05)
+
+
+### Bug Fixes
+
+* **worktrees:** stop counting stash commits as local commits ([#142](https://github.com/juninmd/faxina/issues/142)) ([9f5f6d8](https://github.com/juninmd/faxina/commit/9f5f6d8669e2fed6b20a11abc894e47b705cc506))
+
+## [1.37.18](https://github.com/juninmd/faxina/compare/v1.37.17...v1.37.18) (2026-12-05)
+
+
+### Bug Fixes
+
+* **map:** drop selection whose path vanished after a refresh ([#157](https://github.com/juninmd/faxina/issues/157)) ([9857811](https://github.com/juninmd/faxina/commit/98578117fc548e14db1e96701bbc1065f82a1a37))
+
+## [1.37.17](https://github.com/juninmd/faxina/compare/v1.37.16...v1.37.17) (2026-12-05)
+
+
+### Bug Fixes
+
+* **junk:** keep live jupyter kernel connection files ([#161](https://github.com/juninmd/faxina/issues/161)) ([e598cb4](https://github.com/juninmd/faxina/commit/e598cb4e5576f940d5c119bf7615b57221336a83))
+
+## [1.37.16](https://github.com/juninmd/faxina/compare/v1.37.15...v1.37.16) (2026-12-04)
+
+
+### Bug Fixes
+
+* **canvas:** resize hole bitmap when only the height changes ([#158](https://github.com/juninmd/faxina/issues/158)) ([519fd38](https://github.com/juninmd/faxina/commit/519fd38b8a2e6637e326b4a5017b4f0f5f54eb47))
+* **review:** respect left-out locations in selected status and headers ([#160](https://github.com/juninmd/faxina/issues/160)) ([0cbb015](https://github.com/juninmd/faxina/commit/0cbb0157c426f85dbbf81895cbf0c655a5f25ae1))
+
+## [1.37.15](https://github.com/juninmd/faxina/compare/v1.37.14...v1.37.15) (2026-12-04)
+
+
+### Bug Fixes
+
+* **category:** treat only macOS /Library as app data ([#162](https://github.com/juninmd/faxina/issues/162)) ([4ebbd14](https://github.com/juninmd/faxina/commit/4ebbd14474e32af8f8a35ea4dba91951b6c59344))
+
+## [1.37.14](https://github.com/juninmd/faxina/compare/v1.37.13...v1.37.14) (2026-12-04)
+
+
+### Bug Fixes
+
+* **dupes:** apply the keeper rule chosen while a search runs ([#141](https://github.com/juninmd/faxina/issues/141)) ([d1307b0](https://github.com/juninmd/faxina/commit/d1307b0d1fe70c769f3ad33b2a7f6c1b1b5403d6))
+
+## [1.37.13](https://github.com/juninmd/faxina/compare/v1.37.12...v1.37.13) (2026-12-04)
+
+
+### Bug Fixes
+
+* **commands:** publish empty-folder results only from the newest search ([#164](https://github.com/juninmd/faxina/issues/164)) ([398db07](https://github.com/juninmd/faxina/commit/398db0797c67716dfceb0101961ead97fdd8e725))
+* **query:** keep one char per glob '?' when lowercasing expands a char ([#165](https://github.com/juninmd/faxina/issues/165)) ([4ea55bd](https://github.com/juninmd/faxina/commit/4ea55bdfefe6a3436f84b8bdb032e4569e25f5ea))
+* **view:** age stale projects from sources, not rolled-up mtimes ([#163](https://github.com/juninmd/faxina/issues/163)) ([c2ae625](https://github.com/juninmd/faxina/commit/c2ae6251355b09392a3d918ab53305a5273ab85e))
+
+## [1.37.12](https://github.com/juninmd/faxina/compare/v1.37.11...v1.37.12) (2026-12-04)
+
+
+### Bug Fixes
+
+* **junk:** clean only the cache folders of Store app AppContainers ([#166](https://github.com/juninmd/faxina/issues/166)) ([db0957d](https://github.com/juninmd/faxina/commit/db0957dba11e969bcda68c47def97abaddeddcc7))
+* **junk:** keep chromium and app site storage out of cache cleaning ([#167](https://github.com/juninmd/faxina/issues/167)) ([f25f0ad](https://github.com/juninmd/faxina/commit/f25f0adf9b180f0ca415e8e4feac2900b68315b4))
+
+## [1.37.11](https://github.com/juninmd/faxina/compare/v1.37.10...v1.37.11) (2026-12-04)
+
+
+### Bug Fixes
+
+* **cli:** reject non-UTF-8 arguments instead of panicking ([#171](https://github.com/juninmd/faxina/issues/171)) ([c784d90](https://github.com/juninmd/faxina/commit/c784d9052a2f8c13aba130ca56b651c81ae61d9a))
+* **export:** count each byte once in json and html totals ([#169](https://github.com/juninmd/faxina/issues/169)) ([54c7582](https://github.com/juninmd/faxina/commit/54c7582b4aa4490b463722b95d28a13d5920e46c))
+* **junk:** count and remove cache links consistently with measure ([#173](https://github.com/juninmd/faxina/issues/173)) ([8e827e0](https://github.com/juninmd/faxina/commit/8e827e0b791f01359b0763ee698ba00a36a5f211))
+* **junk:** credit bytes a failed permanent delete already removed ([#174](https://github.com/juninmd/faxina/issues/174)) ([0406a90](https://github.com/juninmd/faxina/commit/0406a90ea6e249191cf4576f9c655f50e5022e6e))
+* **junk:** keep model weights out of the linux ~/.cache rule ([#172](https://github.com/juninmd/faxina/issues/172)) ([9bf259c](https://github.com/juninmd/faxina/commit/9bf259c0cec775e8652828a165cdd3f062e52ad7))
+
+## [1.37.10](https://github.com/juninmd/faxina/compare/v1.37.9...v1.37.10) (2026-12-04)
+
+
+### Bug Fixes
+
+* **orbit:** stop counting queued items nested in a marked folder twice ([#177](https://github.com/juninmd/faxina/issues/177)) ([70491ff](https://github.com/juninmd/faxina/commit/70491ffaf12d47a6453d00cebfb638cd28ae560f))
+
+## [1.37.9](https://github.com/juninmd/faxina/compare/v1.37.8...v1.37.9) (2026-12-04)
+
+
+### Bug Fixes
+
+* **dupes:** stop claiming no duplicates after a cancelled search ([#184](https://github.com/juninmd/faxina/issues/184)) ([ccc4ec3](https://github.com/juninmd/faxina/commit/ccc4ec379d0cd50eeaadeae900ef205963f1e0ae))
+
+## [1.37.8](https://github.com/juninmd/faxina/compare/v1.37.7...v1.37.8) (2026-12-04)
+
+
+### Bug Fixes
+
+* **dupes:** clear search gate on reset so late ticks cannot revive progress ([#185](https://github.com/juninmd/faxina/issues/185)) ([fdb9ba9](https://github.com/juninmd/faxina/commit/fdb9ba9fb1c9417afcc19908129b66886e33a189))
+* **dupes:** refuse last copy when the others are already gone ([#182](https://github.com/juninmd/faxina/issues/182)) ([a2b618c](https://github.com/juninmd/faxina/commit/a2b618c5f5f377c1cf46970e11cdfa3fc8ab92fd))
+
+## [1.37.7](https://github.com/juninmd/faxina/compare/v1.37.6...v1.37.7) (2026-12-04)
+
+
+### Bug Fixes
+
+* **junk:** stop listing ~/.pnpm-store twice on linux ([#190](https://github.com/juninmd/faxina/issues/190)) ([e27eca1](https://github.com/juninmd/faxina/commit/e27eca1c3c9af0e682b72598f17b35556ef0b0ac))
+* **scan:** stop scan refresh failures rejecting the caller ([#183](https://github.com/juninmd/faxina/issues/183)) ([582dcc5](https://github.com/juninmd/faxina/commit/582dcc59c48f8fcf1526d1852c2350698ece08ad))
+
+## [1.37.6](https://github.com/juninmd/faxina/compare/v1.37.5...v1.37.6) (2026-12-04)
+
+
+### Bug Fixes
+
+* **worktrees:** ignore progress ticks from earlier searches ([#189](https://github.com/juninmd/faxina/issues/189)) ([2e47f7f](https://github.com/juninmd/faxina/commit/2e47f7fd126bed400df7041bf83c544129922e93))
+
+## [1.37.5](https://github.com/juninmd/faxina/compare/v1.37.4...v1.37.5) (2026-12-04)
+
+
+### Bug Fixes
+
+* **orbit:** follow the motion preference while the hole is mounted ([#187](https://github.com/juninmd/faxina/issues/187)) ([af9bb50](https://github.com/juninmd/faxina/commit/af9bb509da72328eba9f3bfc35593c5db2905b1e))
+
+## [1.37.4](https://github.com/juninmd/faxina/compare/v1.37.3...v1.37.4) (2026-12-04)
+
+
+### Bug Fixes
+
+* **query:** fold word-final sigma so Greek names match ([#181](https://github.com/juninmd/faxina/issues/181)) ([d2654df](https://github.com/juninmd/faxina/commit/d2654df7aec9f0b31e402cd30d71dfed7a401da5))
+
+## [1.37.3](https://github.com/juninmd/faxina/compare/v1.37.2...v1.37.3) (2026-12-04)
+
+
+### Bug Fixes
+
+* **category:** treat bin as build output only for .NET projects ([#178](https://github.com/juninmd/faxina/issues/178)) ([722bc88](https://github.com/juninmd/faxina/commit/722bc881b7a0f1df002b0120d9393e480e1bdaa5))
+* **dupes:** clear the duplicate notice on reset and new search ([#186](https://github.com/juninmd/faxina/issues/186)) ([0bd29f2](https://github.com/juninmd/faxina/commit/0bd29f2d6dd1696bb66f232895b0c4c969c360e2))
+* **dupes:** let a folder that holds every copy count as taking it ([#180](https://github.com/juninmd/faxina/issues/180)) ([0305d26](https://github.com/juninmd/faxina/commit/0305d2670088446fa250002d2d6409a0741ad4e5))
+* **orbit:** route a marked link or worktree only through its command ([#175](https://github.com/juninmd/faxina/issues/175)) ([b8f251b](https://github.com/juninmd/faxina/commit/b8f251b6abc39676a64f2f9f9b7f609e8c33f4f8))
+* **report:** count files, not deleted paths, in the cleanup report ([#179](https://github.com/juninmd/faxina/issues/179)) ([dc3af98](https://github.com/juninmd/faxina/commit/dc3af98db977a2867e4c6c087a2c86d9d886174e))
+* **worktrees:** refuse filter.* whose subsection contains '=' ([#188](https://github.com/juninmd/faxina/issues/188)) ([6865c1e](https://github.com/juninmd/faxina/commit/6865c1e74152d249848e609240aebb34f0a96f1f))
+
 ## [1.37.2](https://github.com/juninmd/faxina/compare/v1.37.1...v1.37.2) (2026-12-03)
 
 
