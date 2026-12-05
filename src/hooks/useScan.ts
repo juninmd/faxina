@@ -66,7 +66,11 @@ export function useScan() {
       const mine = ++latest.current;
       try {
         const v = await api.getView(path, depth);
-        if (mine === latest.current) setView(v);
+        if (mine === latest.current) {
+          // A folder that opened fine clears the error left by an earlier failed open.
+          setError("");
+          setView(v);
+        }
       } catch (e) {
         if (mine === latest.current) setError(String(e));
       }
