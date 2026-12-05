@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.37.20](https://github.com/juninmd/faxina/compare/v1.37.19...v1.37.20) (2026-12-05)
+
+
+### Bug Fixes
+
+* **junk:** match literal star in names without eating the wildcard ([#154](https://github.com/juninmd/faxina/issues/154)) ([b615eb8](https://github.com/juninmd/faxina/commit/b615eb849aa47aefd89874714ce57a0ece9f9837))
+
 ## [1.37.19](https://github.com/juninmd/faxina/compare/v1.37.18...v1.37.19) (2026-12-05)
 
 
