@@ -806,6 +806,7 @@ mod tests {
             .all(|d| !matches!(
                 d.id,
                 "ollama-models"
+                    | "llama-cache"
                     | "lmstudio-models"
                     | "lmstudio-legacy"
                     | "gpt4all-models"

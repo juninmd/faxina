@@ -126,12 +126,15 @@ fn home_cache() -> Vec<JunkDef> {
             Base::Home,
             &[".cache/opencode", ".cache/unsloth"],
         ),
-        caches(
-            "llama-cache",
-            "llama.cpp (cache de modelos compilados)",
-            IA,
-            Base::Home,
-            &[".cache/llama.cpp"],
+        opt_in(
+            caches(
+                "llama-cache",
+                "llama.cpp (modelos baixados)",
+                IA,
+                Base::Home,
+                &[".cache/llama.cpp"],
+            ),
+            "Modelos GGUF baixados pelo llama.cpp com `-hf` ficam aqui, com vários GB cada. O próximo uso baixa de novo.",
         ),
     ]
 }
