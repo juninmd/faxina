@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.37.17](https://github.com/juninmd/faxina/compare/v1.37.16...v1.37.17) (2026-12-05)
+
+
+### Bug Fixes
+
+* **junk:** keep live jupyter kernel connection files ([#161](https://github.com/juninmd/faxina/issues/161)) ([e598cb4](https://github.com/juninmd/faxina/commit/e598cb4e5576f940d5c119bf7615b57221336a83))
+
 ## [1.37.16](https://github.com/juninmd/faxina/compare/v1.37.15...v1.37.16) (2026-12-04)
 
 
