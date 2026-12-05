@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.37.22](https://github.com/juninmd/faxina/compare/v1.37.21...v1.37.22) (2026-12-05)
+
+
+### Bug Fixes
+
+* **junk:** make llama.cpp model cache opt-in ([#155](https://github.com/juninmd/faxina/issues/155)) ([b9be7d0](https://github.com/juninmd/faxina/commit/b9be7d08de73ed54cbac4df1fb4c86502f48155b))
+* **scan:** clear error when a folder open succeeds ([#156](https://github.com/juninmd/faxina/issues/156)) ([2001c69](https://github.com/juninmd/faxina/commit/2001c694f01d98aa7a6f54842a318a52a532a840))
+
 ## [1.37.21](https://github.com/juninmd/faxina/compare/v1.37.20...v1.37.21) (2026-12-05)
 
 
