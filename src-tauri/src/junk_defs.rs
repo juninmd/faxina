@@ -834,10 +834,18 @@ mod tests {
             "key3.db",
             "key4.db",
         ];
+        // Saved chats of AI agent CLIs: their folders hold transcripts, not caches.
+        const CHAT_STORES: &[&str] = &[".gemini/tmp"];
         let bad = |s: &str| FORBIDDEN.iter().any(|w| s.to_lowercase().contains(w));
         for d in definitions() {
             for r in &d.rules {
                 assert!(!bad(r.path), "{}: {}", d.id, r.path);
+                assert!(
+                    !CHAT_STORES.iter().any(|c| r.path.contains(c)),
+                    "{}: {}",
+                    d.id,
+                    r.path
+                );
                 for p in r.patterns {
                     assert!(!bad(p), "{}: {}", d.id, p);
                 }
