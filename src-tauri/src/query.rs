@@ -69,12 +69,13 @@ fn glob_match_chars(p: &[char], n: &[char]) -> bool {
     let (mut pi, mut ni) = (0, 0);
     let mut star: Option<(usize, usize)> = None;
     while ni < n.len() {
-        if pi < p.len() && (p[pi] == '?' || p[pi] == n[ni]) {
-            pi += 1;
-            ni += 1;
-        } else if pi < p.len() && p[pi] == '*' {
+        // `*` first: a name may contain a literal `*`, which must not consume the wildcard.
+        if pi < p.len() && p[pi] == '*' {
             star = Some((pi, ni));
             pi += 1;
+        } else if pi < p.len() && (p[pi] == '?' || p[pi] == n[ni]) {
+            pi += 1;
+            ni += 1;
         } else if let Some((sp, sn)) = star {
             pi = sp + 1;
             ni = sn + 1;
@@ -261,6 +262,16 @@ mod tests {
         assert!(glob_match("a*b*c", "aXXbYYc"));
         assert!(!glob_match("*.mkv", "movie.mkv.part"));
         assert!(!glob_match("?", ""));
+    }
+
+    #[test]
+    fn a_star_in_the_name_does_not_cancel_the_wildcard() {
+        // Linux and macOS allow `*` in file names; the pattern's `*` must still be a wildcard.
+        assert!(glob_match("*ab", "*abab"));
+        assert!(glob_match("*", "*"));
+        assert!(glob_match("*x*", "*x"));
+        assert!(glob_match("a*", "a*"));
+        assert!(!glob_match("*b", "a*"));
     }
 
     #[test]
