@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.37.21](https://github.com/juninmd/faxina/compare/v1.37.20...v1.37.21) (2026-12-05)
+
+
+### Bug Fixes
+
+* **junk:** make ai-weights opt-in ([#143](https://github.com/juninmd/faxina/issues/143)) ([5c72be8](https://github.com/juninmd/faxina/commit/5c72be8de9491160e03a3c3072d2f81dfe836df9))
+
 ## [1.37.20](https://github.com/juninmd/faxina/compare/v1.37.19...v1.37.20) (2026-12-05)
 
 
