@@ -1,4 +1,4 @@
-import type { Worktree, WorktreeOptIn } from "./api";
+import type { Worktree, WorktreeOptIn, WorktreeTick } from "./api";
 
 /**
  * Whether the row can be picked. `definitive` only unlocks after the user turns on the damage
@@ -24,4 +24,9 @@ export function byOptIn(items: { path: string; optIn: WorktreeOptIn }[]): Map<Wo
   const levels = new Map<WorktreeOptIn, string[]>();
   for (const { path, optIn } of items) levels.set(optIn, [...(levels.get(optIn) ?? []), path]);
   return levels;
+}
+
+/** Whether a progress tick belongs to the search the panel is showing now. */
+export function isCurrentTick(tick: Pick<WorktreeTick, "search">, current: number): boolean {
+  return tick.search === current;
 }

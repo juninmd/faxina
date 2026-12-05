@@ -44,6 +44,8 @@ pub struct AppState {
     empty_root: Mutex<Option<PathBuf>>,
     /// Empty folders last shown: each is re-checked before removal, which is recursive.
     empty_folders: Mutex<HashSet<String>>,
+    /// Bumped by every empty-folder search; only the newest may publish its root and folders.
+    empty_epoch: AtomicU64,
     /// Root and worktrees last shown, published together so a removal can never pair a new root
     /// with an old list.
     worktree_list: Mutex<Option<(PathBuf, Vec<PathBuf>)>>,
@@ -517,16 +519,28 @@ pub async fn find_empty(
     if guard::is_protected(&root) {
         return Err("pasta protegida do sistema".into());
     }
-    *lock(&state.empty_root) = Some(root.clone());
+    let mine = state.empty_epoch.fetch_add(1, Ordering::SeqCst) + 1;
+    let root_shown = root.clone();
     let found = tauri::async_runtime::spawn_blocking(move || empty::find(&root))
         .await
         .map_err(|e| e.to_string())?;
-    *lock(&state.empty_folders) = found
-        .iter()
-        .filter(|i| i.kind == empty::EmptyKind::Folder)
-        .map(|i| i.path.clone())
-        .collect();
+    publish_empty(&state, mine, root_shown, &found);
     Ok(found)
+}
+
+/// Publishes a search's root and empty folders together. Dropped when a newer search started
+/// after `mine`: its list is the one on screen, and removals are re-checked only against it.
+fn publish_empty(state: &AppState, mine: u64, root: PathBuf, found: &[EmptyItem]) {
+    // Checked under the lock that holds the list, so a newer publish can never interleave.
+    let mut folders = lock(&state.empty_folders);
+    if state.empty_epoch.load(Ordering::SeqCst) == mine {
+        *lock(&state.empty_root) = Some(root);
+        *folders = found
+            .iter()
+            .filter(|i| i.kind == empty::EmptyKind::Folder)
+            .map(|i| i.path.clone())
+            .collect();
+    }
 }
 
 /// Removes dangling links found by `find_empty`. `delete_paths` refuses every link on purpose;
@@ -558,6 +572,16 @@ pub async fn delete_broken_links(
     .map_err(|e| e.to_string())
 }
 
+/// A worktree search tick tagged with the search the webview started, so a tick still arriving
+/// from an earlier search (the walk is not cancelled) cannot overwrite the current progress.
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct WorktreeProgress {
+    search: u64,
+    #[serde(flatten)]
+    tick: worktrees::Tick,
+}
+
 /// Linked Git worktrees under `path`. Unlike the duplicate and empty searches, the chosen folder
 /// is never a target itself (a worktree is always below it), so a home or volume root can be
 /// searched; `guard::check` still refuses anything outside this root at removal time.
@@ -566,6 +590,7 @@ pub async fn find_worktrees(
     app: AppHandle,
     state: State<'_, AppState>,
     path: String,
+    search: u64,
 ) -> Result<Vec<worktrees::Worktree>, String> {
     let root = PathBuf::from(&path);
     if !root.is_dir() {
@@ -582,7 +607,7 @@ pub async fn find_worktrees(
             let edge = tick.total > 0 && tick.done == tick.total;
             if edge || at.elapsed() >= std::time::Duration::from_millis(100) {
                 *at = std::time::Instant::now();
-                let _ = app.emit("worktrees-progress", tick);
+                let _ = app.emit("worktrees-progress", WorktreeProgress { search, tick });
             }
         })
     })
@@ -672,6 +697,23 @@ mod tests {
         *lock(&state.junk) = Some((7, junk::Snapshot::default()));
         state.junk_ticket.store(8, Ordering::SeqCst);
         assert!(take_junk_snapshot(&state, 7).is_err());
+    }
+
+    #[test]
+    fn older_empty_search_cannot_overwrite_a_newer_result() {
+        let state = AppState::default();
+        let folder = |p: &str| EmptyItem {
+            path: p.into(),
+            kind: empty::EmptyKind::Folder,
+        };
+        let older = state.empty_epoch.fetch_add(1, Ordering::SeqCst) + 1;
+        let newer = state.empty_epoch.fetch_add(1, Ordering::SeqCst) + 1;
+        // The newer search finishes first, the older one last.
+        publish_empty(&state, newer, "/new".into(), &[folder("/new/a")]);
+        publish_empty(&state, older, "/old".into(), &[folder("/old/b")]);
+        assert_eq!(lock(&state.empty_root).as_deref(), Some(Path::new("/new")));
+        assert!(lock(&state.empty_folders).contains("/new/a"));
+        assert!(!lock(&state.empty_folders).contains("/old/b"));
     }
 
     #[test]
@@ -958,6 +1000,21 @@ mod tests {
         // Snapshot is still available for real clean
         let snap_after = take_junk_snapshot(&state, 1);
         assert!(snap_after.is_ok());
+    }
+
+    #[test]
+    fn worktree_progress_carries_the_search_it_belongs_to() {
+        let tick = worktrees::Tick {
+            phase: "walk",
+            done: 4,
+            total: 0,
+            found: 1,
+            current: "/a".into(),
+        };
+        let json = serde_json::to_value(WorktreeProgress { search: 9, tick }).unwrap();
+        assert_eq!(json["search"], 9);
+        assert_eq!(json["done"], 4);
+        assert_eq!(json["current"], "/a");
     }
 
     #[test]

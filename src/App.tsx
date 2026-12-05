@@ -34,6 +34,7 @@ import {
   readSettings,
   readTotals,
   recommended,
+  recordsCleanup,
   saveHistory,
   saveSettings,
   saveTotals,
@@ -50,7 +51,7 @@ import { GROUP_ORDER } from "./lib/grouping";
 import { kindColor } from "./lib/kinds";
 import { type Mark, toggleMarkMap } from "./lib/marks";
 import { getMotionPref, MOTION_LABELS, type MotionPref, setMotionPref, shouldAnimate } from "./lib/motion";
-import { countFiles, type OrbitItem, planOrbit } from "./lib/orbit";
+import { countFiles, type OrbitItem, planOrbit, queuedOutsideMarks } from "./lib/orbit";
 import { platformName } from "./lib/platform";
 import { PAGE_COMMANDS, SPACES, type Space, spaceOf } from "./lib/spaces";
 import { byOptIn } from "./lib/worktrees";
@@ -139,7 +140,8 @@ export default function App() {
   // Each analysis takes a ticket; cancelling takes a new one, so the abandoned result is dropped.
   const junkTicket = useRef(0);
   const junkScanId = useRef<number | null>(null);
-  const loadJunk = useCallback(async () => {
+  // `quiet` keeps the notice of a just-finished cleanup on screen; it is only passed by that path.
+  const loadJunk = useCallback(async (opts?: { quiet?: boolean }) => {
     const mine = ++junkTicket.current;
     setJunkLoading(true);
     setScanError(false);
@@ -156,9 +158,11 @@ export default function App() {
       setLeftOut({});
       const firstActive = merged.find((r) => r.size > 0 && !r.blocked) || merged[0];
       setDetail(firstActive);
-      setNotice(
-        rec.length ? "Análise concluída. Revise os itens para liberar espaço." : "Análise concluída: tudo limpo!",
-      );
+      if (opts?.quiet !== true) {
+        setNotice(
+          rec.length ? "Análise concluída. Revise os itens para liberar espaço." : "Análise concluída: tudo limpo!",
+        );
+      }
     } catch {
       if (mine === junkTicket.current) setScanError(true);
     } finally {
@@ -200,6 +204,7 @@ export default function App() {
   }, []);
 
   const record = (rep: Report) => {
+    if (!recordsCleanup(rep)) return;
     setHistory((h) => [rep, ...h].slice(0, 12));
     setTotals((t) => addToTotals(t, rep));
   };
@@ -357,8 +362,10 @@ export default function App() {
             reason ??= r.reason ?? undefined;
           });
         }
-        record(createReport(batch, destination, freed, skipped, removed, alwaysTrashed));
-        if (ids.length) setPage("report");
+        const report = createReport(batch, destination, freed, skipped, removed, alwaysTrashed);
+        record(report);
+        // The report page shows the latest recorded cleanup; with nothing removed it would show an older one.
+        if (ids.length && recordsCleanup(report)) setPage("report");
         const where =
           permanent && alwaysTrashed
             ? `${formatBytes(freed - alwaysTrashed)} excluídos definitivamente e ${formatBytes(alwaysTrashed)} enviados à Lixeira`
@@ -375,7 +382,7 @@ export default function App() {
         setEpoch((n) => n + 1);
         // Caches can sit inside the mapped folder too, so the sidebar's disk card is re-read either way.
         await Promise.all([scan.refresh(), refreshDisks()]);
-        if (ids.length) await loadJunk();
+        if (ids.length) await loadJunk({ quiet: true });
       },
     );
   };
@@ -451,7 +458,9 @@ export default function App() {
   const orbitMarks = [...marked.values()];
   // A path both marked on the map and queued from a panel is deleted once (`planOrbit`), so it counts once.
   const queuedOnly = [...queued.entries()].filter(([path]) => !marked.has(path)).map(([, q]) => q);
-  const otherSize = orbitMarks.reduce((n, m) => n + m.size, 0) + queuedOnly.reduce((n, q) => n + q.size, 0);
+  const otherSize =
+    orbitMarks.reduce((n, m) => n + m.size, 0) +
+    queuedOutsideMarks(queuedOnly, marked.keys()).reduce((n, q) => n + q.size, 0);
   const space = spaceOf(page);
 
   return (
@@ -518,7 +527,7 @@ export default function App() {
                 <button
                   type="button"
                   className="cursor-pointer rounded-xl border border-rose-500/40 bg-rose-500/20 px-4 py-2 text-xs font-semibold text-rose-100 hover:bg-rose-500/30"
-                  onClick={loadJunk}
+                  onClick={() => loadJunk()}
                 >
                   Tentar de novo
                 </button>
@@ -642,6 +651,7 @@ export default function App() {
         marks={orbitMarks}
         junk={scanned ? picked : []}
         eating={hole !== null}
+        motion={motion}
         onUnmark={unmark}
         onUnpick={(id) => setSelected((s) => s.filter((x) => x !== id))}
         queued={[...queued.values()]}

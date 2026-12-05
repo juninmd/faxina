@@ -27,6 +27,17 @@ FILTROS (search)
   --limit <n>          máximo de resultados (padrão 200)
 ";
 
+/// Arguments must be UTF-8: `std::env::args()` would panic on the first byte that is not.
+pub fn utf8_args(args: &[std::ffi::OsString]) -> Result<Vec<String>, String> {
+    args.iter()
+        .map(|a| {
+            a.clone()
+                .into_string()
+                .map_err(|bad| format!("argumento não está em UTF-8: {}", bad.to_string_lossy()))
+        })
+        .collect()
+}
+
 fn now() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -230,6 +241,27 @@ mod tests {
         let v: serde_json::Value = serde_json::from_str(&out).unwrap();
         assert_eq!(v["count"], 1);
         assert_eq!(v["items"][0]["name"], "alpha.log");
+    }
+
+    #[test]
+    fn valid_utf8_args_pass_through() {
+        let argv = vec![std::ffi::OsString::from("search"), "/tmp".into()];
+        assert_eq!(
+            utf8_args(&argv),
+            Ok(vec!["search".to_string(), "/tmp".to_string()])
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn non_utf8_arg_is_an_error_not_a_panic() {
+        use std::os::unix::ffi::OsStringExt;
+        let argv = vec![
+            std::ffi::OsString::from("search"),
+            std::ffi::OsString::from_vec(vec![b'/', 0xff]),
+        ];
+        let err = utf8_args(&argv).unwrap_err();
+        assert!(err.contains("UTF-8"), "got: {err}");
     }
 
     #[test]
