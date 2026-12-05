@@ -1173,8 +1173,8 @@ mod tests {
             .success();
         assert!(ok, "mklink /J needs no admin rights");
         assert_eq!(dir_size(&cache).0, 10);
-        // The junction itself is unlinked (one entry, no bytes); its target is never counted.
-        assert_eq!(measure(&cache, &whole(""), Duration::ZERO), (10, 2));
+        // Links are skipped by the clean plan: neither the junction nor its target is counted.
+        assert_eq!(measure(&cache, &whole(""), Duration::ZERO), (10, 1));
     }
 
     #[cfg(unix)]
@@ -1193,7 +1193,7 @@ mod tests {
         std::os::unix::fs::symlink(&outside_dir, cache.join("linked_dir")).unwrap();
         let rule = whole("");
 
-        let measured = measure(&cache, &rule);
+        let measured = measure(&cache, &rule, Duration::ZERO);
         let previewed = clean_tree(&cache, &rule, Duration::ZERO, false, Disposal::Preview, 0);
         assert_eq!(
             measured,
@@ -1309,7 +1309,7 @@ mod tests {
         fs::create_dir_all(tmp.path().join("pip/http")).unwrap();
         fs::write(tmp.path().join("pip/http/wheel.bin"), [0u8; 7]).unwrap();
         let rule = crate::junk_defs::excluding(whole(""), &["huggingface"]);
-        assert_eq!(measure(tmp.path(), &rule), (7, 1));
+        assert_eq!(measure(tmp.path(), &rule, Duration::ZERO), (7, 1));
         let r = clean_dir(tmp.path(), &rule, Duration::ZERO, true);
         assert_eq!((r.freed, r.removed), (7, 1));
         assert!(weights.join("model.safetensors").exists());
