@@ -2,7 +2,17 @@ import { listen } from "@tauri-apps/api/event";
 import { confirm, open } from "@tauri-apps/plugin-dialog";
 import { useEffect, useRef, useState } from "react";
 import { api, type DupGroup } from "../lib/api";
-import { defaultPick, dupNotice, groupPick, KEEPER_RULES, type KeeperRule, keeperOf, pruneDeleted } from "../lib/dupes";
+import {
+  defaultPick,
+  dupNotice,
+  groupPick,
+  KEEPER_RULES,
+  type KeeperRule,
+  keeperOf,
+  NO_META,
+  pruneDeleted,
+  showsNoDuplicates,
+} from "../lib/dupes";
 import { parseExcludedNames } from "../lib/exclusions";
 import { baseName, formatAge, formatBytes, formatCount } from "../lib/format";
 import type { OrbitItem } from "../lib/orbit";
@@ -40,15 +50,14 @@ export function DupesPanel({
   const [root, setRoot] = useState(defaultRoot);
   const [minSize, setMinSize] = useState(MIN_SIZES[1].value);
   const [groups, setGroups] = useState<DupGroup[] | null>(null);
-  const [dupMeta, setDupMeta] = useState<{ cancelled: boolean; truncated: boolean }>({
-    cancelled: false,
-    truncated: false,
-  });
+  const [dupMeta, setDupMeta] = useState<{ cancelled: boolean; truncated: boolean }>(NO_META);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [tick, setTick] = useState<DupTick | null>(null);
   const [error, setError] = useState("");
   const [shown, setShown] = useState(PAGE);
   const [rule, setRule] = useState<KeeperRule>("oldest");
+  // A search reads the rule when its results land, not when it started: the select can change meanwhile.
+  const ruleRef = useRef<KeeperRule>(rule);
   const [ignoreText, setIgnoreText] = useState(() => {
     try {
       return localStorage.getItem(IGNORE_STORE) ?? "";
@@ -80,8 +89,11 @@ export function DupesPanel({
     epoch.current += 1;
     // A search still running is no longer wanted: stop it and clear its progress, or the button sticks.
     if (tick) cancel();
+    // Clear the gate too, or a late tick from the cancelled search brings the button back.
+    searching.current = 0;
     setTick(null);
     setGroups(null);
+    setDupMeta(NO_META);
     setPicked(new Set());
     setError("");
   };
@@ -99,6 +111,7 @@ export function DupesPanel({
     const mine = epoch.current;
     setError("");
     setGroups(null);
+    setDupMeta(NO_META);
     setShown(PAGE);
     setTick({ stage: 0, done: 0, total: 0 });
     const run = ++runs.current;
@@ -108,7 +121,7 @@ export function DupesPanel({
       if (mine !== epoch.current) return;
       setGroups(found.groups);
       setDupMeta({ cancelled: found.cancelled, truncated: found.truncated });
-      setPicked(defaultPick(found.groups, rule));
+      setPicked(defaultPick(found.groups, ruleRef.current));
     } catch (e) {
       if (mine === epoch.current) setError(String(e));
     } finally {
@@ -238,6 +251,7 @@ export function DupesPanel({
           value={rule}
           onChange={(e) => {
             const next = e.target.value as KeeperRule;
+            ruleRef.current = next;
             setRule(next);
             if (groups) setPicked(defaultPick(groups, next));
           }}
@@ -321,7 +335,7 @@ export function DupesPanel({
         </p>
       )}
 
-      {groups?.length === 0 && (
+      {groups && showsNoDuplicates(groups, dupMeta) && (
         <div
           role="status"
           className="flex flex-col items-center justify-center gap-3 rounded-3xl border border-slate-800/80 bg-slate-900/60 p-12 text-center shadow-lg backdrop-blur-md"

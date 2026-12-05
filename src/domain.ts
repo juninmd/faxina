@@ -653,3 +653,11 @@ export function createReport(
     destination,
   };
 }
+
+/**
+ * Whether a cleanup actually removed something. A run where every item failed or was in use must
+ * not count as a cleanup, or it would push the routine reminder back a full interval.
+ */
+export function recordsCleanup(report: Report): boolean {
+  return report.files > 0 || report.removed > 0;
+}

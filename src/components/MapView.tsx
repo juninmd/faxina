@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { useScan } from "../hooks/useScan";
 import type { ViewNode } from "../lib/api";
 import { formatBytes, formatCount } from "../lib/format";
 import { KIND_ORDER, KINDS } from "../lib/kinds";
 import type { Mark, Marks } from "../lib/marks";
+import { reresolveSelection } from "../lib/treemapNav";
 import { Sidebar } from "./Sidebar";
 import { Sunburst } from "./Sunburst";
 import { Treemap } from "./Treemap";
@@ -43,8 +44,14 @@ export function MapView({ scan, marked, onToggleMark }: Props) {
   const [mode, setMode] = useState<"treemap" | "rings">("treemap");
   const [selected, setSelected] = useState<ViewNode | null>(null);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: selection resets whenever the focused folder changes
-  useEffect(() => setSelected(null), [view?.path]);
+  // Another folder starts with no selection; a refresh of the same folder (after a deletion) keeps it only
+  // while its path still exists.
+  const shownPath = useRef(view?.path);
+  useEffect(() => {
+    const samePath = shownPath.current === view?.path;
+    shownPath.current = view?.path;
+    setSelected((prev) => (view && samePath ? reresolveSelection(view, prev) : null));
+  }, [view]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { Worktree, WorktreeAllowance } from "./api";
-import { byOptIn, canPick, optInFor } from "./worktrees";
+import { byOptIn, canPick, isCurrentTick, optInFor } from "./worktrees";
 
 const item = (path: string, allowance: WorktreeAllowance): Worktree => ({
   path,
@@ -53,5 +53,17 @@ describe("byOptIn", () => {
     expect(levels.get("definitive")).toEqual(["/b"]);
     expect(levels.get("local")).toEqual(["/a"]);
     expect(levels.get("synced")).toEqual(["/c"]);
+  });
+});
+
+describe("isCurrentTick", () => {
+  const tick = (search: number) => ({ search, phase: "walk" as const, done: 1, total: 0, found: 0, current: "/x" });
+
+  test("a tick of the latest search is shown", () => {
+    expect(isCurrentTick(tick(3), 3)).toBe(true);
+  });
+
+  test("a tick still arriving from an earlier search is ignored", () => {
+    expect(isCurrentTick(tick(2), 3)).toBe(false);
   });
 });

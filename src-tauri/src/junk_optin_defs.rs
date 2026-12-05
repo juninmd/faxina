@@ -225,6 +225,10 @@ fn platform() -> Vec<JunkDef> {
             "Cada imagem tem GBs e precisa ser baixada de novo pelo SDK Manager para criar emuladores.",
         ),
         opt_in(
+            caches("lmstudio-legacy", "Modelos do LM Studio (pasta antiga)", IA, Base::Home, &[".cache/lm-studio/models"]),
+            MODELS,
+        ),
+        opt_in(
             caches("steam-partial", "Steam (downloads em andamento)", JOGOS, Base::Local, &["Steam/steamapps/downloading", "Steam/steamapps/temp"]),
             "Cancela atualizações e instalações pendentes; o Steam recomeça o download do zero.",
         ),
