@@ -250,9 +250,10 @@ impl Projects {
                         | ".ssh"
                         | ".aws"
                         | ".azure"
-                ) || (cfg!(unix)
-                    && depth == 0
-                    && matches!(name.as_str(), "proc" | "sys" | "dev" | "run"))
+                ) || installed_packages(&path, &name)
+                    || (cfg!(unix)
+                        && depth == 0
+                        && matches!(name.as_str(), "proc" | "sys" | "dev" | "run"))
                     || ctx.mounts.iter().any(|m| m == &path)
                     || ctx.protection.is_system(&path)
                     || ctx.excluded.contains(&path)
@@ -271,6 +272,20 @@ impl Projects {
             });
         self.merge(nested);
     }
+}
+
+/// Editor extensions (`~/.vscode/extensions`, `~/.cursor/extensions`), global package installs
+/// (bun, Yarn, pnpm) and macOS app bundles ship a package.json and node_modules that no install
+/// in a project folder brings back: removing them breaks the program, so they are not projects.
+fn installed_packages(path: &Path, name: &str) -> bool {
+    let parent = path
+        .parent()
+        .and_then(Path::file_name)
+        .map(|n| n.to_string_lossy().to_lowercase())
+        .unwrap_or_default();
+    (name == "extensions" && parent.starts_with('.'))
+        || (name == "global" && matches!(parent.as_str(), "install" | "yarn" | "pnpm"))
+        || (name.ends_with(".app") && path.join("Contents").is_dir())
 }
 
 #[cfg(test)]
@@ -302,6 +317,31 @@ mod tests {
         assert!(Projects::from_roots(&[volume.path().into()])
             .node
             .is_empty());
+    }
+
+    #[test]
+    fn installed_extensions_global_packages_and_app_bundles_are_not_projects() {
+        let volume = tempfile::tempdir().unwrap();
+        for installed in [
+            "u/.vscode/extensions/ms.ext-1.0",
+            "u/.cursor/extensions/a.b-2",
+            "u/.bun/install/global",
+            "u/.config/yarn/global",
+            "u/.local/share/pnpm/global/5",
+            "u/Downloads/Code.app/Contents/Resources/app",
+        ] {
+            let dir = volume.path().join(installed);
+            fs::create_dir_all(dir.join("node_modules")).unwrap();
+            fs::write(dir.join("package.json"), "{}").unwrap();
+        }
+        // A project folder that only happens to share a name is still found.
+        let project = volume.path().join("u/code/extensions");
+        fs::create_dir_all(&project).unwrap();
+        fs::write(project.join("package.json"), "{}").unwrap();
+        assert_eq!(
+            Projects::from_roots(&[volume.path().into()]).node,
+            [project]
+        );
     }
 
     #[test]
