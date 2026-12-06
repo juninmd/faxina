@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.38.2](https://github.com/juninmd/faxina/compare/v1.38.1...v1.38.2) (2026-12-06)
+
+
+### Bug Fixes
+
+* **ui:** smoke-test fixes for styles, notices, Órbita drawer and canvases ([#196](https://github.com/juninmd/faxina/issues/196)) ([7de5ce3](https://github.com/juninmd/faxina/commit/7de5ce3101337942b097a9e21d6d11e27a988415))
+
 ## [1.38.1](https://github.com/juninmd/faxina/compare/v1.38.0...v1.38.1) (2026-12-06)
 
 
