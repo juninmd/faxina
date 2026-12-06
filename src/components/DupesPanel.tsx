@@ -16,6 +16,7 @@ import {
 import { parseExcludedNames } from "../lib/exclusions";
 import { baseName, formatAge, formatBytes, formatCount } from "../lib/format";
 import type { OrbitItem } from "../lib/orbit";
+import { withoutGone } from "../lib/pending";
 import OrbitButton from "./OrbitButton";
 import type { Swallow } from "./types";
 
@@ -194,7 +195,7 @@ export function DupesPanel({
       },
       () => {
         setGroups((gs) => pruneDeleted(gs ?? [], deleted));
-        setPicked(new Set());
+        setPicked((p) => withoutGone(p, deleted));
       },
     );
   };
