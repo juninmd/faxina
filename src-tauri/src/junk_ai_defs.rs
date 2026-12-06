@@ -272,14 +272,8 @@ fn platform() -> Vec<JunkDef> {
 
 #[cfg(target_os = "macos")]
 fn platform() -> Vec<JunkDef> {
+    // `~/Library/Caches` ("caches") already wipes uv's folder, so listing it again would count it twice.
     let mut v = home_cache();
-    v.push(caches(
-        "uv-macos",
-        "uv (cache de pacotes Python, macOS)",
-        DESENVOLVIMENTO,
-        Base::Cache,
-        &["uv"],
-    ));
     v.push(JunkDef {
         min_age: DAY,
         ..caches(

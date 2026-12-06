@@ -132,8 +132,7 @@ fn windows() -> Vec<JunkDef> {
             DESENVOLVIMENTO,
             Base::Local,
             vec![
-                whole("uv/cache"),
-                // Cache/virtualenvs holds the projects' environments, so only the download caches go.
+                // uv's cache is listed by "uv-local"; Cache/virtualenvs holds the projects' environments, so only the download caches go.
                 whole("pypoetry/Cache/cache"),
                 whole("pypoetry/Cache/artifacts"),
                 whole("pipenv/Cache"),
