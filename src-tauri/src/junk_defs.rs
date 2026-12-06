@@ -185,6 +185,9 @@ macro_rules! chromium_caches {
 }
 
 #[cfg(windows)]
+pub(crate) use chromium_caches;
+
+#[cfg(windows)]
 chromium_caches!(CHROME_CACHES, "Google/Chrome*");
 #[cfg(windows)]
 chromium_caches!(EDGE_CACHES, "Microsoft/Edge*");
@@ -275,6 +278,9 @@ fn common() -> Vec<JunkDef> {
     v.extend(crate::junk_native_defs::definitions());
     v.extend(crate::junk_apps_defs::definitions());
     v.extend(crate::junk_desktop_defs::definitions());
+    v.extend(crate::junk_desktop_extra_defs::definitions());
+    v.extend(crate::junk_browsers_defs::definitions());
+    v.extend(crate::junk_electron_defs::definitions());
     v.extend(crate::junk_leftovers_defs::definitions());
     v.extend(crate::junk_optin_defs::definitions());
     v.push(caches(
