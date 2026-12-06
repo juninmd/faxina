@@ -4,6 +4,7 @@ import { activeKind, kindCounts, SORT_OPTIONS, type SortKey, sortFiles } from ".
 import { baseName, formatAge, formatBytes, formatCount } from "../lib/format";
 import { KIND_ORDER, KINDS, kindColor } from "../lib/kinds";
 import type { OrbitItem } from "../lib/orbit";
+import { onlyListed, withoutGone } from "../lib/pending";
 import OrbitButton from "./OrbitButton";
 import type { Swallow } from "./types";
 
@@ -46,7 +47,13 @@ export function BigFiles({
       const found = await api.largestFiles(1000);
       if (mine !== loads.current) return;
       setFiles(found);
-      setPicked(new Set());
+      // Reloads after a removal too: a file that could not be removed stays picked.
+      setPicked((p) =>
+        onlyListed(
+          p,
+          found.map((f) => f.path),
+        ),
+      );
     } catch (e) {
       if (mine === loads.current) setError(String(e));
     } finally {
@@ -98,7 +105,7 @@ export function BigFiles({
         const r = await api.deletePaths(paths, false);
         const gone = new Set(r.deleted);
         setFiles((f) => (f ?? []).filter((x) => !gone.has(x.path)));
-        setPicked(new Set());
+        setPicked((p) => withoutGone(p, gone));
         onDeleted(r);
         return { freed: r.freed, failed: r.failed.length, reason: r.failed[0]?.error };
       },
