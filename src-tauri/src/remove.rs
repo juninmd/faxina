@@ -91,11 +91,40 @@ fn gone(p: &Path) -> bool {
 /// time instead of paying one shell operation per entry.
 pub(crate) fn trash_paths(paths: &[PathBuf]) -> Vec<Result<(), String>> {
     let refs: Vec<&Path> = paths.iter().map(|p| p.as_path()).collect();
-    trash_batch(
+    trash_spilling(
         &refs,
-        |b| trash::delete_all(b).map_err(|e| e.to_string()),
-        |p| trash::delete(p).map_err(|e| trash_reason(p, &e)),
+        &|b| trash::delete_all(b).map_err(|e| e.to_string()),
+        &|p| trash::delete(p).map_err(|e| trash_reason(p, &e)),
     )
+}
+
+type Batch<'a> = &'a dyn Fn(&[&Path]) -> Result<(), String>;
+type Single<'a> = &'a dyn Fn(&Path) -> Result<(), String>;
+
+/// The trash moves a folder as one unit, so one file in use inside it kept every sibling back.
+/// A refused folder is opened and its entries trashed instead; only what is locked stays.
+fn trash_spilling(paths: &[&Path], batch: Batch, single: Single) -> Vec<Result<(), String>> {
+    trash_batch(paths, batch, |p| {
+        single(p).or_else(|err| {
+            let meta = fs::symlink_metadata(p).map_err(|_| err.clone())?;
+            if !meta.is_dir() || is_link(&meta) {
+                return Err(err);
+            }
+            let children: Vec<PathBuf> = fs::read_dir(p)
+                .map_err(|_| err.clone())?
+                .flatten()
+                .map(|e| e.path())
+                .collect();
+            let refs: Vec<&Path> = children.iter().map(|c| c.as_path()).collect();
+            let left = trash_spilling(&refs, batch, single);
+            // Every entry went: whatever blocked the folder was inside it, so the empty shell can go too.
+            if left.iter().all(|r| r.is_ok()) {
+                single(p)
+            } else {
+                Err(err)
+            }
+        })
+    })
 }
 
 /// Windows paths the Recycle Bin can still hold (MAX_PATH minus the terminator).
@@ -257,6 +286,79 @@ pub(crate) mod tests {
         fs::write(&kept, b"x").unwrap();
         let out = trash_batch(&[kept.as_path()], |_| Ok(()), |_| Err("skipped".into()));
         assert_eq!(out, [Err("skipped".into())]);
+    }
+
+    #[test]
+    fn a_locked_file_keeps_only_itself_out_of_the_trash() {
+        let tmp = tempfile::tempdir().unwrap();
+        let cache = tmp.path().join("cache");
+        let locked = cache.join("sub").join("locked.tmp");
+        fs::create_dir_all(locked.parent().unwrap()).unwrap();
+        fs::write(&locked, b"x").unwrap();
+        for i in 0..20 {
+            fs::write(cache.join(format!("ok{i}.tmp")), b"x").unwrap();
+            fs::write(cache.join("sub").join(format!("ok{i}.tmp")), b"x").unwrap();
+        }
+        // Like the shell: a folder holding the locked file is refused whole, anything else moves.
+        let blocked = |p: &Path| locked.starts_with(p);
+        let take = |p: &Path| -> Result<(), String> {
+            if blocked(p) {
+                return Err("in use".into());
+            }
+            remove_permanent(p).map_err(|e| e.to_string())
+        };
+        let batch = |b: &[&Path]| -> Result<(), String> {
+            let mut out = Ok(());
+            for p in b {
+                if take(p).is_err() {
+                    out = Err("Some operations were aborted".into());
+                }
+            }
+            out
+        };
+        let out = trash_spilling(&[cache.as_path()], &batch, &take);
+        assert_eq!(
+            out,
+            [Err("in use".into())],
+            "the folder is still reported as kept"
+        );
+        let left: Vec<PathBuf> = walk(&cache);
+        assert_eq!(
+            left,
+            [locked],
+            "every sibling of the locked file must still go"
+        );
+    }
+
+    #[test]
+    fn a_refused_folder_with_nothing_locked_inside_is_trashed_once_empty() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("dir");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("a.tmp"), b"x").unwrap();
+        let refused = RefCell::new(false);
+        let take = |p: &Path| -> Result<(), String> {
+            // The folder is refused the first time only (the shell gave up while it was full).
+            if p == dir && !refused.replace(true) {
+                return Err("aborted".into());
+            }
+            remove_permanent(p).map_err(|e| e.to_string())
+        };
+        let out = trash_spilling(&[dir.as_path()], &|_| Err("aborted".into()), &take);
+        assert_eq!(out, [Ok(())]);
+        assert!(!dir.exists());
+    }
+
+    fn walk(dir: &Path) -> Vec<PathBuf> {
+        let mut files = Vec::new();
+        for e in fs::read_dir(dir).unwrap().flatten() {
+            if e.file_type().unwrap().is_dir() {
+                files.extend(walk(&e.path()));
+            } else {
+                files.push(e.path());
+            }
+        }
+        files
     }
 
     #[test]

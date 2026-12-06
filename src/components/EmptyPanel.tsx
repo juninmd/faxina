@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, type EmptyItem } from "../lib/api";
 import { formatCount } from "../lib/format";
 import type { OrbitItem } from "../lib/orbit";
+import { withoutGone } from "../lib/pending";
 import OrbitButton from "./OrbitButton";
 import type { Swallow } from "./types";
 
@@ -117,7 +118,7 @@ export function EmptyPanel({
       },
       () => {
         setItems((is) => (is ?? []).filter((i) => !deleted.has(i.path)));
-        setPicked(new Set());
+        setPicked((p) => withoutGone(p, deleted));
       },
     );
   };
