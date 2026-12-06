@@ -56,11 +56,16 @@ export default function Orbit({
   const docked = useDocked();
   const fab = useRef<HTMLButtonElement>(null);
   const close = useRef<HTMLButtonElement>(null);
+  const tray = useRef<HTMLElement>(null);
   const wasOpen = useRef(false);
   // The drawer takes focus when it slides in and hands it back to its button when it leaves.
   useEffect(() => {
     if (open) close.current?.focus();
-    else if (wasOpen.current) fab.current?.focus();
+    else if (wasOpen.current) {
+      // Only when focus was in the drawer (or fell to the page with it), never away from a dialog.
+      const at = document.activeElement;
+      if (!at || at === document.body || tray.current?.contains(at)) fab.current?.focus();
+    }
     wasOpen.current = open;
   }, [open]);
   const panelItems = queuedOutsideMarks(
@@ -106,7 +111,7 @@ export default function Orbit({
         <button type="button" className="orbit-scrim" aria-label="Fechar Órbita" onClick={() => setOpen(false)} />
       )}
       {/* A drawer slid out of view keeps its controls out of the Tab order too. */}
-      <aside aria-label="Órbita" className={`orbit-tray ${open ? "is-open" : ""}`} inert={!docked && !open}>
+      <aside ref={tray} aria-label="Órbita" className={`orbit-tray ${open ? "is-open" : ""}`} inert={!docked && !open}>
         <div className="relative h-48 shrink-0 overflow-hidden border-b border-slate-800" data-orbit-target="">
           <HoleCanvas mass={Math.min(1, total / (60 * GB))} pulse={pulse} eating={eating} motion={motion} />
           <div className="absolute top-3 left-4">

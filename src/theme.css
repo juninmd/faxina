@@ -13,6 +13,11 @@
   --blue: #3b82f6;
   --purple: #a855f7;
 }
+/* A disabled button stays unlayered: it must beat a `cursor-pointer` utility on the same button. */
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
 /* Element defaults sit in the base layer so Tailwind utilities on an element still win. */
 @layer base {
   * {
@@ -36,10 +41,6 @@
   }
   button {
     cursor: pointer;
-  }
-  button:disabled {
-    cursor: not-allowed;
-    opacity: 0.45;
   }
   button,
   select,
