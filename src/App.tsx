@@ -57,6 +57,9 @@ import { platformName } from "./lib/platform";
 import { PAGE_COMMANDS, SPACES, type Space, spaceOf } from "./lib/spaces";
 import { byOptIn } from "./lib/worktrees";
 
+/** How long a notice stays up before it leaves on its own. */
+const NOTICE_MS = 6000;
+
 export default function App() {
   const [page, setPageState] = useState<Page>("overview");
   const [palette, setPalette] = useState(false);
@@ -111,6 +114,12 @@ export default function App() {
   };
 
   useEffect(() => trackPointer(), []);
+  // A notice that stayed up covered the review's action bar until it was dismissed by hand.
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => setNotice(""), NOTICE_MS);
+    return () => clearTimeout(t);
+  }, [notice]);
   // A quiet look for a new version marks Ajustes; the Atualizações tab does the real install.
   useEffect(() => {
     const t = setTimeout(() => {
