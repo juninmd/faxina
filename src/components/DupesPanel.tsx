@@ -17,7 +17,9 @@ import { parseExcludedNames } from "../lib/exclusions";
 import { baseName, formatAge, formatBytes, formatCount } from "../lib/format";
 import type { OrbitItem } from "../lib/orbit";
 import { withoutGone } from "../lib/pending";
+import EmptyState from "./EmptyState";
 import FolderPicker from "./FolderPicker";
+import Icon from "./Icon";
 import OrbitButton from "./OrbitButton";
 import type { Swallow } from "./types";
 
@@ -288,7 +290,7 @@ export function DupesPanel({
             onClick={remove}
             className=" inline-flex cursor-pointer items-center gap-2 rounded-xl bg-gradient-to-r from-rose-500 to-rose-600 px-5 py-2 text-xs font-bold text-white shadow-lg shadow-rose-500/25 transition-all hover:brightness-110 active:scale-[0.98]"
           >
-            <span aria-hidden="true">🕳️</span>
+            <Icon name="trash" size={14} />
             <span>
               Mandar {formatCount(picked.size)} para a Lixeira ({formatBytes(wasted)})
             </span>
@@ -326,17 +328,21 @@ export function DupesPanel({
         </p>
       )}
 
-      {groups && showsNoDuplicates(groups, dupMeta) && (
-        <div
-          role="status"
-          className="flex flex-col items-center justify-center gap-3 rounded-3xl border border-slate-800/80 bg-slate-900/60 p-12 text-center shadow-lg backdrop-blur-md"
+      {!groups && !error && (
+        <EmptyState
+          icon={tick ? "refresh" : "copy"}
+          title={tick ? "Comparando arquivos…" : "Encontre cópias que só ocupam espaço."}
         >
-          <span className="text-4xl" aria-hidden="true">
-            🎉
-          </span>
-          <h2 className="text-sm font-semibold text-white">Nenhuma duplicata encontrada.</h2>
-          <p className="text-xs text-slate-400">Todos os arquivos verificados nesta pasta têm conteúdo único.</p>
-        </div>
+          {tick
+            ? "Primeiro por tamanho, depois pelo conteúdo. Você pode cancelar a qualquer momento."
+            : "Escolha a pasta e o tamanho mínimo, depois clique em Procurar. Nada é marcado sem você ver: a regra acima só sugere qual cópia fica."}
+        </EmptyState>
+      )}
+
+      {groups && showsNoDuplicates(groups, dupMeta) && (
+        <EmptyState icon="check" tone="emerald" title="Nenhuma duplicata encontrada.">
+          Todos os arquivos verificados nesta pasta têm conteúdo único.
+        </EmptyState>
       )}
 
       {!!groups?.length && (

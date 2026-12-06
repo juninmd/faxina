@@ -154,7 +154,7 @@ export default function ReportPanel({
             className="mt-2 inline-flex cursor-pointer items-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 px-6 py-3 text-sm font-bold text-slate-950 shadow-lg shadow-amber-500/20 hover:brightness-110"
             onClick={() => navigate("overview")}
           >
-            <span>Ir para diagnóstico</span>
+            <span>Analisar o computador</span>
             <Icon name="arrow" size={16} />
           </button>
         </section>

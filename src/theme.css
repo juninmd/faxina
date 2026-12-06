@@ -1202,34 +1202,6 @@ input[type="time"] {
   font-size: 0.72rem;
   margin-top: 5px;
 }
-input[role="switch"] {
-  appearance: none;
-  width: 36px;
-  height: 21px;
-  background: #39475c;
-  border: 1px solid #697b96;
-  border-radius: 20px;
-  position: relative;
-}
-input[role="switch"]::before {
-  content: "";
-  display: block;
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 13px;
-  height: 13px;
-  background: #edf0f6;
-  border-radius: 50%;
-}
-input[role="switch"]:checked {
-  background: var(--yellow);
-  border-color: var(--yellow);
-}
-input[role="switch"]:checked::before {
-  left: 18px;
-  background: #28200f;
-}
 .form-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;

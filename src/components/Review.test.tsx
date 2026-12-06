@@ -39,7 +39,7 @@ describe("Review", () => {
       rule("temp", { name: "Temporários", group: "Sistema" }),
       rule("chrome", { name: "Cache do Chrome", group: "Navegadores", path: "C:\\Chrome\\Cache" }),
     ]);
-    expect(html).toContain("Buscar por nome, app, categoria ou pasta");
+    expect(html).toContain('aria-label="Buscar cache por nome, aplicativo, categoria ou pasta"');
     expect(html).toContain("Todas as categorias");
     expect(html).toContain("Opt-in");
     expect(html).toContain("Tamanho · maior primeiro");

@@ -175,8 +175,8 @@ export default function DiskMap({
         </div>
       ) : (
         <div className="flex flex-col items-center justify-center gap-6 rounded-3xl border border-slate-800/80 bg-slate-900/60 p-12 text-center shadow-lg backdrop-blur-md">
-          <span className="flex h-20 w-20 items-center justify-center rounded-3xl border border-slate-700 bg-slate-800/80 text-4xl shadow-md">
-            💽
+          <span className="flex h-20 w-20 items-center justify-center rounded-3xl border border-slate-700 bg-slate-800/80 text-amber-400 shadow-md">
+            <Icon name="grid" size={36} />
           </span>
           <div className="max-w-md">
             <h2 className="text-xl font-bold text-white">Selecione uma unidade ou pasta para mapear</h2>

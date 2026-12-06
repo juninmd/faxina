@@ -42,9 +42,15 @@ export default function Rail({
         </button>
       ))}
       <div className="flex-1" />
-      <button type="button" className="rail-item" onClick={onPalette} title="Buscar ou executar (Ctrl K)">
+      <button
+        type="button"
+        className="rail-item"
+        onClick={onPalette}
+        title="Buscar ou executar (Ctrl K)"
+        aria-keyshortcuts="Control+K"
+      >
         <Icon name="search" size={20} />
-        <span>Ctrl K</span>
+        <span>Comandos</span>
       </button>
       <button
         type="button"
@@ -54,7 +60,8 @@ export default function Rail({
         aria-label={`Animações: ${motionLabel}`}
       >
         <Icon name="spark" size={20} />
-        <span>{motionLabel}</span>
+        <span>Animação</span>
+        <span className="rail-sub">{motionLabel}</span>
       </button>
     </nav>
   );

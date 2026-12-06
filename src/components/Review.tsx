@@ -195,7 +195,7 @@ export default function Review({
                     </span>
                     <input
                       aria-label="Buscar cache por nome, aplicativo, categoria ou pasta"
-                      placeholder="Buscar por nome, app, categoria ou pasta…"
+                      placeholder="Nome, app ou pasta…"
                       value={query}
                       onChange={(e) => setQuery(e.target.value)}
                       className="w-full rounded-xl border border-slate-700/80 bg-slate-900/80 py-2 pr-9 pl-9 text-xs text-slate-200 outline-none transition-colors focus:border-amber-500"
@@ -528,7 +528,7 @@ export default function Review({
             </aside>
           </div>
 
-          <div className="sticky bottom-4 z-20 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-700/80 bg-slate-950/95 p-4 shadow-2xl backdrop-blur-xl">
+          <div className="orbit-clear sticky bottom-4 z-20 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-700/80 bg-slate-950/95 p-4 shadow-2xl backdrop-blur-xl">
             <div className="flex items-center gap-4">
               <span className="font-mono text-2xl font-extrabold text-amber-400">{gb(totalSize(picked))}</span>
               <span className="text-xs text-slate-400 font-medium">
@@ -537,7 +537,7 @@ export default function Review({
             </div>
             <div className="flex items-center gap-2 rounded-full border border-slate-800 bg-slate-900 px-3 py-1 text-xs text-slate-300">
               <Icon name="trash" size={14} />
-              <span>Destino: Lixeira / Exclusão</span>
+              <span>Lixeira por padrão · você confirma a seguir</span>
             </div>
             <button
               type="button"
