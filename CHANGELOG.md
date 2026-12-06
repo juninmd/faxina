@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.37.25](https://github.com/juninmd/faxina/compare/v1.37.24...v1.37.25) (2026-12-06)
+
+
+### Bug Fixes
+
+* **junk:** stop listing one folder under two definitions ([#148](https://github.com/juninmd/faxina/issues/148)) ([47501d2](https://github.com/juninmd/faxina/commit/47501d2ab76abb151f9d6135a54e8a71b9f25e69))
+* **marks:** nest marks under drive and filesystem roots ([#139](https://github.com/juninmd/faxina/issues/139)) ([34eba34](https://github.com/juninmd/faxina/commit/34eba34ea68322589632e80e9bd0e2031f03365d))
+* **orbit:** count a path marked on the map and queued once in the tray ([#140](https://github.com/juninmd/faxina/issues/140)) ([4acd49e](https://github.com/juninmd/faxina/commit/4acd49ec82dd208f9b1f5f20465b5dd3f3d0bdcb))
+* **scan:** stop reporting a user-cancelled scan as an error ([#159](https://github.com/juninmd/faxina/issues/159)) ([d9fa0a8](https://github.com/juninmd/faxina/commit/d9fa0a82c80d4bdcdbfb1b7cfb74b3acaf685a75))
+* **test:** repair lib test compile after signature change ([#191](https://github.com/juninmd/faxina/issues/191)) ([a4ed224](https://github.com/juninmd/faxina/commit/a4ed224ba6151706fc39a3396cdaab5b3609c74c))
+* **worktrees:** apply the scan cap after the removable-first sort ([#144](https://github.com/juninmd/faxina/issues/144)) ([44f3054](https://github.com/juninmd/faxina/commit/44f30547d65fc1ca0bcba0933779f6f0995b69f1))
+* **worktrees:** keep trailing spaces in checkout paths ([#153](https://github.com/juninmd/faxina/issues/153)) ([6d3370b](https://github.com/juninmd/faxina/commit/6d3370b19837b7b710fe8eb90373372f17465273))
+
 ## [1.37.24](https://github.com/juninmd/faxina/compare/v1.37.23...v1.37.24) (2026-12-06)
 
 
