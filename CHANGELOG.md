@@ -1,5 +1,12 @@
 # Changelog
 
+# [1.38.0](https://github.com/juninmd/faxina/compare/v1.37.25...v1.38.0) (2026-12-06)
+
+
+### Features
+
+* **clean:** name the program that keeps a file from being removed ([#194](https://github.com/juninmd/faxina/issues/194)) ([c6f5177](https://github.com/juninmd/faxina/commit/c6f517755e381b82f53e70e43678728f915755eb))
+
 ## [1.37.25](https://github.com/juninmd/faxina/compare/v1.37.24...v1.37.25) (2026-12-06)
 
 
