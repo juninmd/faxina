@@ -4,6 +4,7 @@ import { api, type DeleteReport, type ExportFormat, type SearchHit } from "../li
 import { baseName, formatAge, formatBytes, formatCount } from "../lib/format";
 import { KIND_ORDER, KINDS, kindColor } from "../lib/kinds";
 import type { OrbitItem } from "../lib/orbit";
+import { withoutGone } from "../lib/pending";
 import {
   AGE_STEPS,
   EMPTY_FORM,
@@ -130,7 +131,7 @@ export function Search({
         const r = await api.deletePaths(paths, false);
         const gone = new Set(r.deleted);
         setHits((h) => (h ?? []).filter((x) => !gone.has(x.path)));
-        setPicked(new Set());
+        setPicked((p) => withoutGone(p, gone));
         onDeleted(r);
         return { freed: r.freed, failed: r.failed.length, reason: r.failed[0]?.error };
       },
