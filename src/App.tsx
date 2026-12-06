@@ -228,8 +228,13 @@ export default function App() {
 
   // Deletions made outside the map still land in the history and refresh the map's totals.
   const recordDeleted = (r: DeleteReport) => {
-    record(createReport([], "trash", r.freed, r.failed.length, r.deleted.length));
-    setNotice(`${formatBytes(r.freed)} enviados à Lixeira.`);
+    const failed = r.failed.length;
+    record(createReport([], "trash", r.freed, 0, r.deleted.length, 0, { failed, reason: r.failed[0]?.error }));
+    setNotice(
+      failed
+        ? `${formatBytes(r.freed)} enviados à Lixeira, ${failed} item(ns) mantidos: ${r.failed[0].error}.`
+        : `${formatBytes(r.freed)} enviados à Lixeira.`,
+    );
     scan.refresh();
     refreshDisks();
   };
@@ -330,7 +335,6 @@ export default function App() {
           freed += r.freed;
           if (trashOnly) alwaysTrashed += r.freed;
           failed += r.failed.length;
-          skipped += r.failed.length;
           removed += countFiles(done, filesOf);
           reason ??= r.failed[0]?.error;
         };
@@ -377,7 +381,12 @@ export default function App() {
             reason ??= r.reason ?? undefined;
           });
         }
-        const report = createReport(batch, destination, freed, skipped, removed, alwaysTrashed);
+        const picks = [...marked.values(), ...queued.values()].reduce((sum, m) => sum + m.size, 0);
+        const report = createReport(batch, destination, freed, skipped, removed, alwaysTrashed, {
+          selected: picks,
+          failed,
+          reason,
+        });
         record(report);
         // The report page shows the latest recorded cleanup; with nothing removed it would show an older one.
         if (ids.length && recordsCleanup(report)) setPage("report");

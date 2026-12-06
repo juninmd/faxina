@@ -18,6 +18,7 @@ export default function ReportPanel({
   const [copied, setCopied] = useState<"ok" | "error" | null>(null);
   const timer = useRef<number | undefined>(undefined);
   const summary = report ? shareSummary(report, formatBytes) : undefined;
+  const failed = report?.failed ?? 0;
   useEffect(() => () => window.clearTimeout(timer.current), []);
   const share = async () => {
     if (!summary) return;
@@ -49,18 +50,29 @@ export default function ReportPanel({
       {report ? (
         <>
           <section className="flex flex-col items-start gap-6 rounded-3xl border border-slate-800/80 bg-gradient-to-br from-slate-900/90 via-[#0e1626] to-slate-950 p-6 shadow-xl backdrop-blur-xl sm:flex-row sm:items-center sm:p-8">
-            <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-emerald-500/30 bg-emerald-500/15 text-emerald-400 shadow-md">
-              <Icon name="check" size={32} />
+            <span
+              className={`flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border shadow-md ${
+                failed
+                  ? "border-amber-500/30 bg-amber-500/15 text-amber-400"
+                  : "border-emerald-500/30 bg-emerald-500/15 text-emerald-400"
+              }`}
+            >
+              <Icon name={failed ? "shield" : "check"} size={32} />
             </span>
             <div className="flex flex-col">
-              <span className="text-[10px] font-bold tracking-widest text-emerald-400 uppercase">
-                Limpeza concluída
+              <span
+                className={`text-[10px] font-bold tracking-widest uppercase ${failed ? "text-amber-400" : "text-emerald-400"}`}
+              >
+                {failed ? "Limpeza parcial" : "Limpeza concluída"}
               </span>
               <h2 className="mt-1 text-2xl font-bold tracking-tight text-white">
-                {report.destination === "trash"
-                  ? "Tudo no lugar. Inclusive na Lixeira."
-                  : "Limpeza permanente concluída."}
+                {failed
+                  ? `${failed} item(ns) não puderam ser removidos.`
+                  : report.destination === "trash"
+                    ? "Tudo no lugar. Inclusive na Lixeira."
+                    : "Limpeza permanente concluída."}
               </h2>
+              {failed && report.reason ? <p className="mt-1 text-sm text-amber-300">{report.reason}</p> : null}
               <p className="mt-1 text-sm text-slate-400">
                 {count(report.files)} arquivos processados.{" "}
                 {report.skipped ? `${report.skipped} item(ns) mantido(s) por segurança.` : "Nenhum item foi mantido."}
