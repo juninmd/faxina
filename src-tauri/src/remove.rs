@@ -229,12 +229,15 @@ pub fn remove_tree(dir: &Path) -> io::Result<()> {
 
 fn remove_entry(e: &fs::DirEntry) -> io::Result<()> {
     let path = e.path();
-    if e.file_type()?.is_dir() {
+    let kind = e.file_type()?;
+    if kind.is_dir() {
         // std never follows links or junctions below this point.
         fs::remove_dir_all(path)
-    } else {
+    } else if kind.is_symlink() {
         // A directory link needs remove_dir; neither call ever recurses.
-        fs::remove_file(&path).or_else(|e| fs::remove_dir(&path).map_err(|_| explain(&path, e)))
+        fs::remove_file(&path).or_else(|_| fs::remove_dir(&path))
+    } else {
+        fs::remove_file(&path).map_err(|e| explain(&path, e))
     }
 }
 
