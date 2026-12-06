@@ -643,13 +643,31 @@ export default function App() {
             )}
 
             {page === "dupes" && (
-              <DupesPanel key={epoch} swallow={swallow} defaultRoot={scan.root || home} onOrbit={addToOrbit} />
+              <DupesPanel
+                key={epoch}
+                swallow={swallow}
+                defaultRoot={scan.root || home}
+                onOrbit={addToOrbit}
+                onDeleted={recordDeleted}
+              />
             )}
             {page === "empty" && (
-              <EmptyPanel key={epoch} swallow={swallow} defaultRoot={scan.root || home} onOrbit={addToOrbit} />
+              <EmptyPanel
+                key={epoch}
+                swallow={swallow}
+                defaultRoot={scan.root || home}
+                onOrbit={addToOrbit}
+                onDeleted={recordDeleted}
+              />
             )}
             {page === "worktrees" && (
-              <WorktreesPanel key={epoch} swallow={swallow} defaultRoot={scan.root || home} onOrbit={addToOrbit} />
+              <WorktreesPanel
+                key={epoch}
+                swallow={swallow}
+                defaultRoot={scan.root || home}
+                onOrbit={addToOrbit}
+                onDeleted={recordDeleted}
+              />
             )}
 
             {page === "coverage" && (

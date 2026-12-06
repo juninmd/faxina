@@ -1,7 +1,7 @@
 import { listen } from "@tauri-apps/api/event";
 import { confirm } from "@tauri-apps/plugin-dialog";
 import { useEffect, useRef, useState } from "react";
-import { api, type DupGroup } from "../lib/api";
+import { api, type DeleteReport, type DupGroup } from "../lib/api";
 import {
   defaultPick,
   dupNotice,
@@ -44,10 +44,13 @@ export function DupesPanel({
   swallow,
   defaultRoot,
   onOrbit,
+  onDeleted,
 }: {
   swallow: Swallow;
   defaultRoot: string;
   onOrbit?: (items: OrbitItem[]) => void;
+  /** Records the removal in the history and refreshes the map and the disk cards. */
+  onDeleted?: (r: DeleteReport) => void;
 }) {
   const [root, setRoot] = useState(defaultRoot);
   const [minSize, setMinSize] = useState(MIN_SIZES[1].value);
@@ -192,6 +195,7 @@ export function DupesPanel({
       async () => {
         const r = await api.deletePaths(paths, false);
         deleted = r.deleted;
+        onDeleted?.(r);
         return { freed: r.freed, failed: r.failed.length, reason: r.failed[0]?.error };
       },
       () => {

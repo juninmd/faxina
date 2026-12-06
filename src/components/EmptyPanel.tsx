@@ -1,6 +1,6 @@
 import { confirm } from "@tauri-apps/plugin-dialog";
 import { useEffect, useRef, useState } from "react";
-import { api, type EmptyItem } from "../lib/api";
+import { api, type DeleteReport, type EmptyItem } from "../lib/api";
 import { countOf, formatCount } from "../lib/format";
 import type { OrbitItem } from "../lib/orbit";
 import { withoutGone } from "../lib/pending";
@@ -15,10 +15,13 @@ export function EmptyPanel({
   swallow,
   defaultRoot,
   onOrbit,
+  onDeleted,
 }: {
   swallow: Swallow;
   defaultRoot: string;
   onOrbit?: (items: OrbitItem[]) => void;
+  /** Records the removal in the history and refreshes the map and the disk cards. */
+  onDeleted?: (r: DeleteReport) => void;
 }) {
   const [root, setRoot] = useState(defaultRoot);
   const [items, setItems] = useState<EmptyItem[] | null>(null);
@@ -97,8 +100,8 @@ export function EmptyPanel({
       chosen.map((i) => i.path),
       async () => {
         // Each call is recorded as it returns: a failing second call must not hide what the first removed.
-        let failed = 0;
-        let reason: string | undefined;
+        const failures: DeleteReport["failed"] = [];
+        let freed = 0;
         const calls = [
           folders.length ? () => api.deletePaths(folders, false) : null,
           links.length ? () => api.deleteBrokenLinks(links) : null,
@@ -108,14 +111,14 @@ export function EmptyPanel({
           try {
             const r = await call();
             for (const d of r.deleted) deleted.add(d);
-            failed += r.failed.length;
-            reason ??= r.failed[0]?.error;
+            freed += r.freed;
+            failures.push(...r.failed);
           } catch (e) {
-            failed += 1;
-            reason ??= String(e);
+            failures.push({ path: "", error: String(e) });
           }
         }
-        return { freed: 0, failed, reason };
+        onDeleted?.({ freed, deleted: [...deleted], failed: failures });
+        return { freed: 0, failed: failures.length, reason: failures[0]?.error };
       },
       () => {
         setItems((is) => (is ?? []).filter((i) => !deleted.has(i.path)));
