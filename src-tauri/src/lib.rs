@@ -21,6 +21,7 @@ mod junk_optin_defs;
 mod junk_projects;
 mod junk_tools_defs;
 mod listing;
+mod lockers;
 mod model;
 mod query;
 mod remove;

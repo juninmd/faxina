@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 use rayon::prelude::*;
 
+use crate::lockers;
 use crate::scan::is_link;
 
 pub struct Removal {
@@ -117,11 +118,11 @@ fn trash_spilling(paths: &[&Path], batch: Batch, single: Single) -> Vec<Result<(
                 .collect();
             let refs: Vec<&Path> = children.iter().map(|c| c.as_path()).collect();
             let left = trash_spilling(&refs, batch, single);
-            // Every entry went: whatever blocked the folder was inside it, so the empty shell can go too.
-            if left.iter().all(|r| r.is_ok()) {
-                single(p)
-            } else {
-                Err(err)
+            // The entry that stayed explains the folder better (it names the file and who holds it).
+            match left.into_iter().find_map(Result::err) {
+                Some(inner) => Err(inner),
+                // Every entry went: whatever blocked the folder was inside it, so the empty shell can go too.
+                None => single(p),
             }
         })
     })
@@ -141,14 +142,39 @@ fn trash_reason(path: &Path, err: &trash::Error) -> String {
             "{err} (se este disco não tem Lixeira, marque \"Excluir permanentemente\")"
         );
     }
+    let held = held_by(path);
     let cause = if path.as_os_str().len() > RECYCLE_MAX_PATH {
-        "o caminho é longo demais para a Lixeira"
+        "o caminho é longo demais para a Lixeira".to_string()
+    } else if let Some(who) = held {
+        format!("{} está aberto em {who}", path.display())
     } else if in_use(path) {
-        "o arquivo está aberto em outro programa"
+        "o arquivo está aberto em outro programa".to_string()
     } else {
         "a Lixeira recusou o item (em uso, grande demais para a Lixeira ou disco sem Lixeira)"
+            .to_string()
     };
     format!("{cause}; feche os programas e tente de novo, ou marque \"Excluir permanentemente\"")
+}
+
+/// The programs holding a file open, ready for a reason; folders cannot be asked.
+fn held_by(path: &Path) -> Option<String> {
+    if path.is_file() {
+        lockers::describe(&lockers::holders(path))
+    } else {
+        None
+    }
+}
+
+/// A failed file removal, naming who holds the file when it is in use.
+fn explain(path: &Path, err: io::Error) -> io::Error {
+    // Sharing violation, or access denied (a running program's own executable).
+    if !matches!(err.raw_os_error(), Some(32 | 5)) {
+        return err;
+    }
+    match held_by(path) {
+        Some(who) => io::Error::new(err.kind(), format!("{err}; aberto em {who}")),
+        None => err,
+    }
 }
 
 /// A file another process holds without share-delete (Windows sharing violation).
@@ -176,7 +202,7 @@ pub(crate) fn remove_permanent(path: &Path) -> io::Result<()> {
     } else if meta.is_dir() {
         fs::remove_dir(path)
     } else {
-        fs::remove_file(path)
+        fs::remove_file(path).map_err(|e| explain(path, e))
     }
 }
 
@@ -208,7 +234,7 @@ fn remove_entry(e: &fs::DirEntry) -> io::Result<()> {
         fs::remove_dir_all(path)
     } else {
         // A directory link needs remove_dir; neither call ever recurses.
-        fs::remove_file(&path).or_else(|_| fs::remove_dir(&path))
+        fs::remove_file(&path).or_else(|e| fs::remove_dir(&path).map_err(|_| explain(&path, e)))
     }
 }
 
@@ -347,6 +373,25 @@ pub(crate) mod tests {
         let out = trash_spilling(&[dir.as_path()], &|_| Err("aborted".into()), &take);
         assert_eq!(out, [Ok(())]);
         assert!(!dir.exists());
+    }
+
+    #[test]
+    fn a_refused_folder_reports_the_entry_that_stayed() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("dir");
+        let locked = dir.join("held.log");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(&locked, b"x").unwrap();
+        let take = |p: &Path| -> Result<(), String> {
+            match p {
+                p if p == locked => Err("held.log está aberto em Editor".into()),
+                p if p == dir => Err("a Lixeira recusou o item".into()),
+                p => remove_permanent(p).map_err(|e| e.to_string()),
+            }
+        };
+        let out = trash_spilling(&[dir.as_path()], &|_| Err("aborted".into()), &take);
+        // The folder's own refusal says nothing about which file or program to close.
+        assert_eq!(out, [Err("held.log está aberto em Editor".into())]);
     }
 
     fn walk(dir: &Path) -> Vec<PathBuf> {
