@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type DiskInfo, type Suggestion, type ViewNode } from "../lib/api";
 import { parentOf } from "../lib/format";
 import { readAfterChange } from "../lib/refresh";
+import { isScanCancelled } from "../lib/scanCancel";
 
 export interface ScanTick {
   files: number;
@@ -53,7 +54,7 @@ export function useScan() {
         setSuggestions(sug);
         setDisk(info);
       } catch (e) {
-        if (mine === latest.current) setError(String(e));
+        if (mine === latest.current && !isScanCancelled(e)) setError(String(e));
       } finally {
         if (mineScan === latestScan.current) setProgress(null);
       }
