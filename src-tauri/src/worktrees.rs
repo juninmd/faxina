@@ -320,7 +320,12 @@ fn main_git_dir(dir: &Path) -> Option<PathBuf> {
 fn linked_worktree_admin(worktree: &Path) -> Option<PathBuf> {
     let git_file = worktree.join(".git");
     let text = read_small_file(&git_file)?;
-    let raw = resolve_local(worktree, text.trim().strip_prefix("gitdir:")?.trim())?;
+    // Only the line terminator is git's; a trailing space belongs to the checkout path.
+    let value = text
+        .trim_end_matches(['\r', '\n'])
+        .strip_prefix("gitdir:")?
+        .trim_start_matches(' ');
+    let raw = resolve_local(worktree, value)?;
     let meta = fs::symlink_metadata(&raw).ok()?;
     if !meta.is_dir() || is_link(&meta) {
         return None;
@@ -334,7 +339,8 @@ fn linked_worktree_admin(worktree: &Path) -> Option<PathBuf> {
     }
     // `git worktree add` writes the checkout path back into the admin dir. Requiring the two to
     // agree keeps a crafted `.git` file from naming metadata we would then remove.
-    let back = resolve_local(&admin, read_small_file(&admin.join("gitdir"))?.trim())?;
+    let back_raw = read_small_file(&admin.join("gitdir"))?;
+    let back = resolve_local(&admin, back_raw.trim_end_matches(['\r', '\n']))?;
     same_path(&back, &git_file).then_some(admin)
 }
 
@@ -395,7 +401,7 @@ pub(crate) fn same_path(a: &Path, b: &Path) -> bool {
 /// The repository's common dir, as git itself reports it.
 fn common_dir(worktree: &Path) -> Option<PathBuf> {
     let raw = git(worktree, &["rev-parse", "--git-common-dir"]).ok()?;
-    let path = resolve_local(worktree, raw.trim())?;
+    let path = resolve_local(worktree, raw.trim_end_matches(['\r', '\n']))?;
     fs::canonicalize(path).ok()
 }
 
@@ -617,7 +623,7 @@ fn read_state(path: &Path, admin: Option<&Path>) -> State {
         Err(reason) => return refused(reason),
     };
     let mut state = State::default();
-    if !same_path(Path::new(top.trim()), path) {
+    if !same_path(Path::new(top.trim_end_matches(['\r', '\n'])), path) {
         return refused("o .git aponta para outro checkout".into());
     }
     let Some(common) = common_dir(path) else {
@@ -1492,6 +1498,47 @@ mod tests {
         let outcome = remove(&repo, OptIn::Local).unwrap();
         assert!(outcome.freed > 0);
         assert!(!repo.exists(), "the repository must leave the disk");
+    }
+
+    /// A trailing space is part of a Unix path, not padding around git's output.
+    #[cfg(unix)]
+    #[test]
+    fn a_trailing_space_in_a_checkout_path_is_part_of_the_path() {
+        if !available() {
+            return;
+        }
+        for suffix in ["", " "] {
+            let volume = tempfile::tempdir().unwrap();
+            let repo = volume.path().join(format!("repo{suffix}"));
+            fs::create_dir_all(&repo).unwrap();
+            let origin = volume.path().join("origin.git");
+            git_ok(volume.path(), &["init", "--bare", origin.to_str().unwrap()]);
+            git_ok(volume.path(), &["init", repo.to_str().unwrap()]);
+            fs::write(repo.join("README.md"), "main\n").unwrap();
+            git_ok(&repo, &["add", "."]);
+            git_ok(&repo, &["commit", "-m", "initial"]);
+            git_ok(
+                &repo,
+                &["remote", "add", "origin", origin.to_str().unwrap()],
+            );
+            git_ok(&repo, &["push", "-u", "origin", "main"]);
+
+            let wt = volume.path().join(format!("wt{suffix}"));
+            worktree(&repo, &wt, "feature/x");
+            git_ok(&wt, &["push", "-u", "origin", "feature/x"]);
+
+            // The main checkout holds linked worktrees, so it is `Definitive`; the linked one is synced.
+            let found = find(volume.path(), &|_| {});
+            let repo_item = by_name(&found, &format!("repo{suffix}"));
+            let wt_item = by_name(&found, &format!("wt{suffix}"));
+            assert_eq!(
+                (repo_item.allowance, wt_item.allowance),
+                (Allowance::Definitive, Allowance::Synced),
+                "suffix {suffix:?}: repo {:?}, wt {:?}",
+                repo_item.reason,
+                wt_item.reason
+            );
+        }
     }
 
     #[test]
