@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, type Worktree, type WorktreeTick } from "../lib/api";
 import { formatAge, formatBytes, formatCount } from "../lib/format";
 import type { OrbitItem } from "../lib/orbit";
+import { withoutGone } from "../lib/pending";
 import { byOptIn, canPick, isCurrentTick, optInFor } from "../lib/worktrees";
 import OrbitButton from "./OrbitButton";
 import type { Swallow } from "./types";
@@ -171,18 +172,23 @@ export function WorktreesPanel({
         const failed: { error: string }[] = [];
         const warnings: string[] = [];
         for (const [optIn, paths] of levels) {
-          const report = await api.deleteWorktrees(paths, optIn);
-          removed = [...removed, ...report.removed];
-          freed += report.freed;
-          failed.push(...report.failed);
-          warnings.push(...report.warnings);
+          // One level failing must not stop the next one or hide what the earlier ones removed.
+          try {
+            const report = await api.deleteWorktrees(paths, optIn);
+            removed = [...removed, ...report.removed];
+            freed += report.freed;
+            failed.push(...report.failed);
+            warnings.push(...report.warnings);
+          } catch (e) {
+            failed.push(...paths.map(() => ({ error: String(e) })));
+          }
         }
         setNotice(warnings.join(" "));
         return { freed, failed: failed.length, reason: failed[0]?.error };
       },
       () => {
         setItems((list) => (list ?? []).filter((w) => !removed.includes(w.path)));
-        setPicked(new Set());
+        setPicked((p) => withoutGone(p, removed));
       },
     );
   };
