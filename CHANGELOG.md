@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.38.1](https://github.com/juninmd/faxina/compare/v1.38.0...v1.38.1) (2026-12-06)
+
+
+### Bug Fixes
+
+* **clean:** keep a link's own removal error and test the shown name ([#195](https://github.com/juninmd/faxina/issues/195)) ([a2d0d70](https://github.com/juninmd/faxina/commit/a2d0d7075d49f205ac494fa3e620db910ad96fd7))
+
 # [1.38.0](https://github.com/juninmd/faxina/compare/v1.37.25...v1.38.0) (2026-12-06)
 
 
