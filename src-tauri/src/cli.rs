@@ -121,7 +121,17 @@ fn folder(args: &mut Args) -> Result<PathBuf, String> {
     {
         return Err(format!("opção desconhecida: {flag}"));
     }
-    let [path] = <[String; 1]>::try_from(rest).map_err(|_| "informe exatamente uma pasta")?;
+    let path = match <[String; 1]>::try_from(rest) {
+        Ok([path]) => path,
+        Err(rest) if rest.is_empty() => return Err("informe a pasta".into()),
+        // A second word is usually a name pattern typed without its flag.
+        Err(rest) => {
+            return Err(format!(
+                "informe uma pasta só; sobrou: {} (para filtrar por nome, use --text)",
+                rest[1..].join(" ")
+            ))
+        }
+    };
     let p = PathBuf::from(path);
     if p.is_dir() {
         Ok(p)
@@ -241,6 +251,17 @@ mod tests {
         let v: serde_json::Value = serde_json::from_str(&out).unwrap();
         assert_eq!(v["count"], 1);
         assert_eq!(v["items"][0]["name"], "alpha.log");
+    }
+
+    #[test]
+    fn an_extra_argument_is_named_and_points_to_the_text_filter() {
+        let dir = tempfile::tempdir().unwrap();
+        let err = cli(&["search", dir.path().to_str().unwrap(), "*.log"]).unwrap_err();
+        assert!(
+            err.contains("*.log") && err.contains("--text"),
+            "got: {err}"
+        );
+        assert_eq!(cli(&["scan"]).unwrap_err(), "informe a pasta");
     }
 
     #[test]
