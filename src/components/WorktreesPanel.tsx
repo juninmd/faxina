@@ -1,11 +1,12 @@
 import { listen } from "@tauri-apps/api/event";
-import { confirm, open } from "@tauri-apps/plugin-dialog";
+import { confirm } from "@tauri-apps/plugin-dialog";
 import { useEffect, useRef, useState } from "react";
 import { api, type Worktree, type WorktreeTick } from "../lib/api";
 import { formatAge, formatBytes, formatCount } from "../lib/format";
 import type { OrbitItem } from "../lib/orbit";
 import { withoutGone } from "../lib/pending";
 import { byOptIn, canPick, isCurrentTick, optInFor } from "../lib/worktrees";
+import FolderPicker from "./FolderPicker";
 import OrbitButton from "./OrbitButton";
 import type { Swallow } from "./types";
 
@@ -207,25 +208,14 @@ export function WorktreesPanel({
       </div>
 
       <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-800/80 bg-slate-900/60 p-4 shadow-md backdrop-blur-md">
-        <button
-          type="button"
-          onClick={async () => {
-            try {
-              const dir = await open({ directory: true, defaultPath: root });
-              if (typeof dir === "string") {
-                setRoot(dir);
-                reset();
-              }
-            } catch (e) {
-              setError(String(e));
-            }
+        <FolderPicker
+          root={root}
+          onPick={(dir) => {
+            setRoot(dir);
+            reset();
           }}
-          className="flex max-w-md cursor-pointer items-center gap-2 truncate rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 text-xs font-semibold text-slate-200 transition-colors hover:bg-slate-750"
-          title={root}
-        >
-          <span aria-hidden="true">📁</span>
-          <span className="truncate">{root || "Escolher pasta"}</span>
-        </button>
+          onError={setError}
+        />
 
         <button
           type="button"
