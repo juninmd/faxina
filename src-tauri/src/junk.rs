@@ -1181,8 +1181,8 @@ mod tests {
             .success();
         assert!(ok, "mklink /J needs no admin rights");
         assert_eq!(dir_size(&cache).0, 10);
-        // The junction itself is unlinked (one entry, no bytes); its target is never counted.
-        assert_eq!(measure(&cache, &whole(""), Duration::ZERO), (10, 2));
+        // The clean skips links, so the junction is neither counted nor followed.
+        assert_eq!(measure(&cache, &whole(""), Duration::ZERO), (10, 1));
     }
 
     #[cfg(unix)]
