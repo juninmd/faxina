@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { shouldAnimate } from "../lib/motion";
+import { watchOnScreen } from "../lib/onScreen";
 
 export interface Ring {
   label: string;
@@ -30,6 +31,7 @@ export default function Planet({ rings, label }: { rings: Ring[]; label: string 
     }));
     const t0 = performance.now();
     let raf = 0;
+    let onScreen = true;
     const frame = (t: number) => {
       const dpr = window.devicePixelRatio || 1;
       const S = el.clientWidth;
@@ -64,7 +66,7 @@ export default function Planet({ rings, label }: { rings: Ring[]; label: string 
         ctx.stroke();
         ctx.shadowBlur = 0;
       });
-      if (animate && !document.hidden) raf = requestAnimationFrame(frame);
+      if (animate && onScreen && !document.hidden) raf = requestAnimationFrame(frame);
     };
     const wake = () => {
       cancelAnimationFrame(raf);
@@ -73,7 +75,12 @@ export default function Planet({ rings, label }: { rings: Ring[]; label: string 
     wake();
     document.addEventListener("visibilitychange", wake);
     window.addEventListener("resize", wake);
+    const unwatch = watchOnScreen(el, (visible) => {
+      onScreen = visible;
+      if (visible) wake();
+    });
     return () => {
+      unwatch();
       cancelAnimationFrame(raf);
       document.removeEventListener("visibilitychange", wake);
       window.removeEventListener("resize", wake);

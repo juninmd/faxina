@@ -13,54 +13,58 @@
   --blue: #3b82f6;
   --purple: #a855f7;
 }
-* {
-  box-sizing: border-box;
-}
-body {
-  overflow: auto;
-  user-select: auto;
-  font-family: var(--font-sans);
-}
-button,
-input,
-select {
-  font: inherit;
-}
-button,
-a,
-input,
-select {
-  -webkit-tap-highlight-color: transparent;
-}
-button {
-  cursor: pointer;
-}
+/* A disabled button stays unlayered: it must beat a `cursor-pointer` utility on the same button. */
 button:disabled {
   cursor: not-allowed;
   opacity: 0.45;
 }
-button,
-select,
-input {
-  transition:
-    background-color 150ms,
-    border-color 150ms;
-}
-button {
-  color: inherit;
-}
-button svg,
-a svg {
-  flex-shrink: 0;
-}
-p {
-  line-height: 1.65;
-}
-h1,
-h2,
-h3,
-p {
-  margin: 0;
+/* Element defaults sit in the base layer so Tailwind utilities on an element still win. */
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+  body {
+    overflow: auto;
+    user-select: auto;
+    font-family: var(--font-sans);
+  }
+  button,
+  input,
+  select {
+    font: inherit;
+  }
+  button,
+  a,
+  input,
+  select {
+    -webkit-tap-highlight-color: transparent;
+  }
+  button {
+    cursor: pointer;
+  }
+  button,
+  select,
+  input {
+    transition:
+      background-color 150ms,
+      border-color 150ms;
+  }
+  button {
+    color: inherit;
+  }
+  button svg,
+  a svg {
+    flex-shrink: 0;
+  }
+  p {
+    line-height: 1.65;
+  }
+  h1,
+  h2,
+  h3,
+  p {
+    margin: 0;
+  }
 }
 h1 {
   font-size: clamp(2.1rem, 3.3vw, 3.25rem);

@@ -5,6 +5,7 @@ import { baseName, formatAge, formatBytes, formatCount } from "../lib/format";
 import { KIND_ORDER, KINDS, kindColor } from "../lib/kinds";
 import type { OrbitItem } from "../lib/orbit";
 import { onlyListed, withoutGone } from "../lib/pending";
+import Icon from "./Icon";
 import OrbitButton from "./OrbitButton";
 import type { Swallow } from "./types";
 
@@ -195,7 +196,7 @@ export function BigFiles({
             disabled={busy}
             className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-xs font-semibold text-slate-200 transition-colors hover:bg-slate-750 disabled:opacity-50"
           >
-            <span aria-hidden="true">🔄</span>
+            <Icon name="refresh" size={15} />
             <span>{busy ? "Atualizando…" : "Atualizar lista"}</span>
           </button>
           {!!listed.length && (
