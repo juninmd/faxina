@@ -166,6 +166,10 @@ mod tests {
             .share_mode(1)
             .open(&file)
             .unwrap();
-        assert!(!holders(&file).is_empty(), "the test process holds it");
+        // describe drops blank names: a holder Windows could not name would not help the user.
+        assert!(
+            describe(&holders(&file)).is_some(),
+            "the test process holds it"
+        );
     }
 }
