@@ -1,7 +1,7 @@
 import { confirm } from "@tauri-apps/plugin-dialog";
 import { useEffect, useRef, useState } from "react";
 import { api, type EmptyItem } from "../lib/api";
-import { formatCount } from "../lib/format";
+import { countOf, formatCount } from "../lib/format";
 import type { OrbitItem } from "../lib/orbit";
 import { withoutGone } from "../lib/pending";
 import FolderPicker from "./FolderPicker";
@@ -207,7 +207,7 @@ export function EmptyPanel({
 
       {!!items?.length && (
         <p className="text-xs text-slate-400 font-medium" role="status">
-          {formatCount(items.length)} itens encontrados
+          {countOf(items.length, "item encontrado", "itens encontrados")}
         </p>
       )}
 

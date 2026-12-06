@@ -2,7 +2,7 @@ import { listen } from "@tauri-apps/api/event";
 import { confirm } from "@tauri-apps/plugin-dialog";
 import { useEffect, useRef, useState } from "react";
 import { api, type Worktree, type WorktreeTick } from "../lib/api";
-import { formatAge, formatBytes, formatCount } from "../lib/format";
+import { countOf, formatAge, formatBytes, formatCount } from "../lib/format";
 import type { OrbitItem } from "../lib/orbit";
 import { withoutGone } from "../lib/pending";
 import { byOptIn, canPick, isCurrentTick, optInFor } from "../lib/worktrees";
@@ -317,8 +317,8 @@ export function WorktreesPanel({
 
       {!!items?.length && (
         <p className="text-xs font-medium text-slate-400" role="status">
-          {formatCount(items.length)} itens · {formatBytes(found)} no total · {formatCount(synced)} sincronizados ·{" "}
-          {formatCount(local)} com trabalho local
+          {countOf(items.length, "item", "itens")} · {formatBytes(found)} no total ·{" "}
+          {countOf(synced, "sincronizado", "sincronizados")} · {formatCount(local)} com trabalho local
         </p>
       )}
 

@@ -14,7 +14,7 @@ import {
   showsNoDuplicates,
 } from "../lib/dupes";
 import { parseExcludedNames } from "../lib/exclusions";
-import { baseName, formatAge, formatBytes, formatCount } from "../lib/format";
+import { baseName, countOf, formatAge, formatBytes, formatCount } from "../lib/format";
 import type { OrbitItem } from "../lib/orbit";
 import { withoutGone } from "../lib/pending";
 import FolderPicker from "./FolderPicker";
@@ -341,7 +341,8 @@ export function DupesPanel({
 
       {!!groups?.length && (
         <p className="text-xs text-slate-400 font-medium" role="status">
-          {formatCount(groups.length)} grupos · a seleção vale para todos, inclusive os que ainda não apareceram abaixo.
+          {countOf(groups.length, "grupo", "grupos")} · a seleção vale para todos, inclusive os que ainda não apareceram
+          abaixo.
         </p>
       )}
 

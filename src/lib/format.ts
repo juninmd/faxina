@@ -28,6 +28,11 @@ export function formatCount(n: number): string {
   return n.toLocaleString("pt-BR");
 }
 
+/** "1 grupo", "3 grupos": the count with the noun agreeing in number. */
+export function countOf(n: number, one: string, many: string): string {
+  return `${formatCount(n)} ${n === 1 ? one : many}`;
+}
+
 export function formatAge(epochSecs: number, now = Date.now()): string {
   if (!epochSecs) return "—";
   const secs = Math.max(0, now / 1000 - epochSecs);
