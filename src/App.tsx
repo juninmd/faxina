@@ -52,6 +52,7 @@ import { kindColor } from "./lib/kinds";
 import { type Mark, toggleMarkMap } from "./lib/marks";
 import { getMotionPref, MOTION_LABELS, type MotionPref, setMotionPref, shouldAnimate } from "./lib/motion";
 import { countFiles, type OrbitItem, planOrbit, queuedOutsideMarks } from "./lib/orbit";
+import { pendingSelection } from "./lib/pending";
 import { platformName } from "./lib/platform";
 import { PAGE_COMMANDS, SPACES, type Space, spaceOf } from "./lib/spaces";
 import { byOptIn } from "./lib/worktrees";
@@ -154,8 +155,13 @@ export default function App() {
       setRules(merged);
       setScanned(true);
       const rec = recommended(merged, settingsRef.current).map((r) => r.id);
-      setSelected(rec);
-      setLeftOut({});
+      // The re-scan after a cleanup keeps what is still pending (a locked file held it back).
+      if (opts?.quiet) {
+        setSelected((prev) => pendingSelection(prev, merged));
+      } else {
+        setSelected(rec);
+        setLeftOut({});
+      }
       const firstActive = merged.find((r) => r.size > 0 && !r.blocked) || merged[0];
       setDetail(firstActive);
       if (opts?.quiet !== true) {

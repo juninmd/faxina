@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.37.24](https://github.com/juninmd/faxina/compare/v1.37.23...v1.37.24) (2026-12-06)
+
+
+### Bug Fixes
+
+* **app:** keep cleanup result notice after the post-cleanup rescan ([#152](https://github.com/juninmd/faxina/issues/152)) ([060fbd6](https://github.com/juninmd/faxina/commit/060fbd6705c1e3d9b85e37df4e68292283afb7d6))
+* **clean:** keep cleaning and keep the pending list when one file is locked ([#193](https://github.com/juninmd/faxina/issues/193)) ([46a231c](https://github.com/juninmd/faxina/commit/46a231cc1007b6682277b358dbf92d964e710f72)), closes [#146](https://github.com/juninmd/faxina/issues/146) [#146](https://github.com/juninmd/faxina/issues/146)
+* **dupes:** forget copies inside a deleted folder ([#147](https://github.com/juninmd/faxina/issues/147)) ([a647462](https://github.com/juninmd/faxina/commit/a647462da5955e00f338bf9da0c9985a2662c508))
+* **dupes:** never offer a hard link whose twin the walk cannot see ([#151](https://github.com/juninmd/faxina/issues/151)) ([652729f](https://github.com/juninmd/faxina/commit/652729f779248cdf73939f8f95662331a8ab8be4))
+* **history:** skip cleanups that removed nothing ([#149](https://github.com/juninmd/faxina/issues/149)) ([21dfbc7](https://github.com/juninmd/faxina/commit/21dfbc7470b92eaf94f595b58bb7363252e7f9e0))
+* **junk:** cap dir_size recursion at the scan depth limit ([#168](https://github.com/juninmd/faxina/issues/168)) ([cfa6cae](https://github.com/juninmd/faxina/commit/cfa6caeb4eff407f2ab7e0c28e29b05b40a9daa5))
+* **junk:** size the review with the same min_age plan as the clean ([#146](https://github.com/juninmd/faxina/issues/146)) ([08d216f](https://github.com/juninmd/faxina/commit/08d216f08e5dc95a1119c551bc964bc3aabdd87b))
+* **junk:** stop offering gemini cli saved chats for cleaning ([#170](https://github.com/juninmd/faxina/issues/170)) ([9647060](https://github.com/juninmd/faxina/commit/96470604c343baf7bb92ce482cb75270412f5e4e))
+* **query:** match a pattern star before a literal star in the name ([#150](https://github.com/juninmd/faxina/issues/150)) ([97ae27e](https://github.com/juninmd/faxina/commit/97ae27e45c456538398d2cd1c9171c591bfb0b7b))
+
 ## [1.37.23](https://github.com/juninmd/faxina/compare/v1.37.22...v1.37.23) (2026-12-05)
 
 

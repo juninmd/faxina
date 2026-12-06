@@ -683,19 +683,27 @@ fn remove_entries(items: &[(PathBuf, u64, u64)], disposal: Disposal) -> CleanRep
     items
         .iter()
         .zip(results)
-        .map(|((_, size, files), result)| match result {
+        .map(|((p, size, files), result)| match result {
             Ok(()) => CleanReport {
                 freed: *size,
                 removed: *files,
                 ..CleanReport::default()
             },
-            Err(reason) => failed(&reason),
+            Err(reason) => {
+                // The trash empties a refused folder entry by entry, so part of it may be gone.
+                let (freed, removed) = credit_after_failure(p, *size, *files);
+                CleanReport {
+                    freed,
+                    removed,
+                    ..failed(&reason)
+                }
+            }
         })
         .fold(CleanReport::default(), merge)
 }
 
-/// What a failed permanent delete really removed: remove_tree deletes every removable child before
-/// it reports the error, so a folder can be partly gone. A file that failed removed nothing.
+/// What a failed delete really removed: remove_tree and the trash both take every removable child
+/// before they report the error, so a folder can be partly gone. A file that failed removed nothing.
 fn credit_after_failure(path: &Path, size: u64, files: u64) -> (u64, u64) {
     match fs::symlink_metadata(path) {
         Ok(meta) if meta.is_dir() && !is_link(&meta) => {
@@ -1173,8 +1181,8 @@ mod tests {
             .success();
         assert!(ok, "mklink /J needs no admin rights");
         assert_eq!(dir_size(&cache).0, 10);
-        // The junction itself is unlinked (one entry, no bytes); its target is never counted.
-        assert_eq!(measure(&cache, &whole(""), Duration::ZERO), (10, 2));
+        // The clean skips links, so the junction is neither counted nor followed.
+        assert_eq!(measure(&cache, &whole(""), Duration::ZERO), (10, 1));
     }
 
     #[cfg(unix)]
