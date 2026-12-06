@@ -22,6 +22,7 @@ CI gates (`.github/workflows/ci.yml`): commitlint (PRs), reusable `validate` (fr
 ## Layout
 
 - `src-tauri/src/listing.rs`: directory listing with file ids (Windows: one `FileIdBothDirectoryInfo` call per 64 KB of entries, NTFS only), so hard links count once.
+- `lockers.rs`: asks Windows' Restart Manager which programs hold a file open, so a refused removal (trash or permanent) names the one to close; a trash refusal of a folder reports the entry inside that stayed.
 - `scan.rs`: parallel walk. `category.rs`: name and extension rules. `view.rs`: pruning, suggestions, biggest files, in-memory removal. `guard.rs`: deletion checks.
 - `junk.rs`: cleaning. `preview` is the dry run behind the dialog's "Simular" (same plan as `clean`, removes nothing). `junk_defs.rs`: known caches (globs, file patterns, exclusions). `junk_groups.rs`: the review categories and their display order; a definition names exactly one and `JunkScan.groups` carries the order to the frontend. Tests: `every_definition_names_a_known_group`, `every_group_has_at_least_one_definition`.
 - `junk_desktop_defs.rs`: cache, log and crash folders of Windows desktop apps, hand-picked from the Winapp2.ini that FluentCleaner ships (CC BY-SA 4.0, attributed in the module and README). Never copy entries wholesale.
