@@ -1,8 +1,8 @@
 import { listen } from "@tauri-apps/api/event";
 import { confirm } from "@tauri-apps/plugin-dialog";
 import { useEffect, useRef, useState } from "react";
-import { api, type Worktree, type WorktreeTick } from "../lib/api";
-import { formatAge, formatBytes, formatCount } from "../lib/format";
+import { api, type DeleteReport, type Worktree, type WorktreeTick } from "../lib/api";
+import { countOf, formatAge, formatBytes, formatCount } from "../lib/format";
 import type { OrbitItem } from "../lib/orbit";
 import { withoutGone } from "../lib/pending";
 import { byOptIn, canPick, isCurrentTick, optInFor } from "../lib/worktrees";
@@ -26,10 +26,13 @@ export function WorktreesPanel({
   swallow,
   defaultRoot,
   onOrbit,
+  onDeleted,
 }: {
   swallow: Swallow;
   defaultRoot: string;
   onOrbit?: (items: OrbitItem[]) => void;
+  /** Records the removal in the history and refreshes the map and the disk cards. */
+  onDeleted?: (r: DeleteReport) => void;
 }) {
   const [root, setRoot] = useState(defaultRoot);
   const [items, setItems] = useState<Worktree[] | null>(null);
@@ -171,7 +174,7 @@ export function WorktreesPanel({
       chosen.map((w) => w.path),
       async () => {
         let freed = 0;
-        const failed: { error: string }[] = [];
+        const failed: DeleteReport["failed"] = [];
         const warnings: string[] = [];
         for (const [optIn, paths] of levels) {
           // One level failing must not stop the next one or hide what the earlier ones removed.
@@ -182,9 +185,10 @@ export function WorktreesPanel({
             failed.push(...report.failed);
             warnings.push(...report.warnings);
           } catch (e) {
-            failed.push(...paths.map(() => ({ error: String(e) })));
+            failed.push(...paths.map((path) => ({ path, error: String(e) })));
           }
         }
+        onDeleted?.({ freed, deleted: removed, failed });
         setNotice(warnings.join(" "));
         return { freed, failed: failed.length, reason: failed[0]?.error };
       },
@@ -320,8 +324,8 @@ export function WorktreesPanel({
 
       {!!items?.length && (
         <p className="text-xs font-medium text-slate-400" role="status">
-          {formatCount(items.length)} itens · {formatBytes(found)} no total · {formatCount(synced)} sincronizados ·{" "}
-          {formatCount(local)} com trabalho local
+          {countOf(items.length, "item", "itens")} · {formatBytes(found)} no total ·{" "}
+          {countOf(synced, "sincronizado", "sincronizados")} · {formatCount(local)} com trabalho local
         </p>
       )}
 

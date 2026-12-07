@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { baseName, formatAge, formatBytes, formatCount, parentOf } from "./format";
+import { baseName, countOf, formatAge, formatBytes, formatCount, parentOf } from "./format";
 
 describe("formatBytes", () => {
   test("uses pt-BR decimals and binary units", () => {
@@ -37,6 +37,14 @@ describe("formatCount", () => {
   test("999.950 is shown as 1 mi, not 1.000 mil", () => {
     expect(formatCount(999_950)).toBe("1 mi");
     expect(formatCount(999_949)).toBe("999,9 mil");
+  });
+});
+
+describe("countOf", () => {
+  test("one takes the singular, zero and many the plural", () => {
+    expect(countOf(1, "grupo", "grupos")).toBe("1 grupo");
+    expect(countOf(0, "grupo", "grupos")).toBe("0 grupos");
+    expect(countOf(1500, "item", "itens")).toBe("1,5 mil itens");
   });
 });
 

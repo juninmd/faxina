@@ -428,6 +428,10 @@ export type Report = {
   skipped: number;
   files: number;
   destination: "trash" | "permanent";
+  /** Items that could not be removed (locked, in use, refused); absent in reports saved before. */
+  failed?: number;
+  /** Why the first of them stayed, as the backend said it. */
+  reason?: string;
 };
 
 /** Plain text a person can paste to share what a cleanup did; undefined when nothing was freed or moved. */
@@ -500,9 +504,10 @@ export function readHistory(): Report[] {
           typeof r.date === "string" &&
           !Number.isNaN(Date.parse(r.date)) &&
           ["trash", "permanent"].includes(r.destination) &&
-          [r.selected, r.removed, r.trashed, r.permanent, r.observed, r.skipped, r.files].every(
+          [r.selected, r.removed, r.trashed, r.permanent, r.observed, r.skipped, r.files, r.failed ?? 0].every(
             (n) => typeof n === "number" && Number.isFinite(n) && n >= 0,
-          ),
+          ) &&
+          (r.reason === undefined || typeof r.reason === "string"),
       )
       .slice(0, 12);
   } catch {
@@ -632,9 +637,11 @@ export function createReport(
   actualFiles?: number,
   /** Bytes that went to the trash whatever the destination (dangling links, worktrees). */
   alwaysTrashed = 0,
+  /** Map marks and other picked paths besides the cache rules, and what failed to go. */
+  extra: { selected?: number; failed?: number; reason?: string } = {},
 ): Report {
   const done = rules.filter((r) => !r.busy && !r.blocked);
-  const selected = totalSize(rules);
+  const selected = totalSize(rules) + (extra.selected ?? 0);
   const removed = actualFreed !== undefined ? actualFreed : totalSize(done);
   const skipped = actualSkipped !== undefined ? actualSkipped : rules.filter((r) => r.busy).length;
   const files = actualFiles !== undefined ? actualFiles : done.reduce((sum, r) => sum + r.files, 0);
@@ -651,6 +658,7 @@ export function createReport(
     skipped,
     files,
     destination,
+    ...(extra.failed ? { failed: extra.failed, reason: extra.reason } : {}),
   };
 }
 
