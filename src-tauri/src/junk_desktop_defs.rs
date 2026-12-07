@@ -15,7 +15,7 @@ use crate::junk_groups::*;
 
 /// `(id, label, group, folders)`; every folder is wiped whole.
 #[cfg(windows)]
-type Row = (
+pub(crate) type Row = (
     &'static str,
     &'static str,
     &'static str,
@@ -174,7 +174,7 @@ const LOCAL: &[Row] = &[
 
 /// One `caches(..)` definition per row, all under `base`.
 #[cfg(windows)]
-fn table(base: Base, rows: &[Row]) -> Vec<JunkDef> {
+pub(crate) fn table(base: Base, rows: &[Row]) -> Vec<JunkDef> {
     rows.iter()
         .map(|&(id, label, group, paths)| caches(id, label, group, base, paths))
         .collect()

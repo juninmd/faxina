@@ -41,6 +41,8 @@ macro_rules! electron {
     };
 }
 
+pub(crate) use electron;
+
 pub fn definitions() -> Vec<JunkDef> {
     let mut v = vec![
         electron!(
