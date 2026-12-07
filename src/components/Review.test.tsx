@@ -39,7 +39,7 @@ describe("Review", () => {
       rule("temp", { name: "Temporários", group: "Sistema" }),
       rule("chrome", { name: "Cache do Chrome", group: "Navegadores", path: "C:\\Chrome\\Cache" }),
     ]);
-    expect(html).toContain("Buscar por nome, app, categoria ou pasta");
+    expect(html).toContain('aria-label="Buscar cache por nome, aplicativo, categoria ou pasta"');
     expect(html).toContain("Todas as categorias");
     expect(html).toContain("Opt-in");
     expect(html).toContain("Tamanho · maior primeiro");
@@ -60,6 +60,41 @@ describe("Review", () => {
     ]);
     expect(html).toContain("Inteligência artificial");
     expect(html).not.toContain(">Selecionar<");
+  });
+
+  test("a category header does not read Limpar when every location of its selected cache was left out", () => {
+    const one = "C:\\Chrome\\Cache\\one";
+    const two = "C:\\Chrome\\Cache\\two";
+    const html = renderToStaticMarkup(
+      <Review
+        rules={[
+          rule("chrome", {
+            name: "Cache do Chrome",
+            group: "Navegadores",
+            path: one,
+            paths: [one, two],
+            locations: [
+              { path: one, size: 1024, files: 1 },
+              { path: two, size: 1024, files: 1 },
+            ],
+          }),
+        ]}
+        groups={["Navegadores"]}
+        scanned
+        selected={["chrome"]}
+        skipped={{ chrome: [one, two] }}
+        excluded={[]}
+        detail={rule("chrome", { path: one })}
+        onSelect={() => undefined}
+        onSelectMany={() => undefined}
+        onDetail={() => undefined}
+        onExclude={() => undefined}
+        onConfirm={() => undefined}
+        onScan={() => undefined}
+      />,
+    );
+    expect(html).not.toContain(">Limpar<");
+    expect(html).toContain(">Selecionar<");
   });
 
   test("keeps the opt-in warning and the protected state visible", () => {

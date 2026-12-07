@@ -1,14 +1,20 @@
 import { listen } from "@tauri-apps/api/event";
-import { confirm, open } from "@tauri-apps/plugin-dialog";
+import { confirm } from "@tauri-apps/plugin-dialog";
 import { useEffect, useRef, useState } from "react";
-import { api, type Worktree, type WorktreeTick } from "../lib/api";
-import { formatAge, formatBytes, formatCount } from "../lib/format";
+import { api, type DeleteReport, type Worktree, type WorktreeTick } from "../lib/api";
+import { countOf, formatAge, formatBytes, formatCount } from "../lib/format";
 import type { OrbitItem } from "../lib/orbit";
-import { byOptIn, canPick, optInFor } from "../lib/worktrees";
+import { withoutGone } from "../lib/pending";
+import { byOptIn, canPick, isCurrentTick, optInFor } from "../lib/worktrees";
+import FolderPicker from "./FolderPicker";
+import Icon from "./Icon";
 import OrbitButton from "./OrbitButton";
 import type { Swallow } from "./types";
 
 const PAGE = 50;
+
+// Module-level so ids stay unique when the panel remounts while an older search still runs.
+let searchIds = 0;
 
 /**
  * Linked git worktrees under a folder. The backend marks each checkout with how far an explicit
@@ -20,10 +26,13 @@ export function WorktreesPanel({
   swallow,
   defaultRoot,
   onOrbit,
+  onDeleted,
 }: {
   swallow: Swallow;
   defaultRoot: string;
   onOrbit?: (items: OrbitItem[]) => void;
+  /** Records the removal in the history and refreshes the map and the disk cards. */
+  onDeleted?: (r: DeleteReport) => void;
 }) {
   const [root, setRoot] = useState(defaultRoot);
   const [items, setItems] = useState<Worktree[] | null>(null);
@@ -42,7 +51,9 @@ export function WorktreesPanel({
   useEffect(() => setRoot((r) => r || defaultRoot), [defaultRoot]);
 
   useEffect(() => {
-    const un = listen<WorktreeTick>("worktrees-progress", (e) => setTick(e.payload));
+    const un = listen<WorktreeTick>("worktrees-progress", (e) => {
+      if (isCurrentTick(e.payload, epoch.current)) setTick(e.payload);
+    });
     return () => {
       un.then((f) => f());
     };
@@ -68,8 +79,8 @@ export function WorktreesPanel({
   };
 
   const search = async () => {
-    epoch.current += 1;
-    const mine = epoch.current;
+    const mine = ++searchIds;
+    epoch.current = mine;
     setError("");
     setNotice("");
     setItems(null);
@@ -78,7 +89,7 @@ export function WorktreesPanel({
     setTick(null);
     setBusy(true);
     try {
-      const list = await api.findWorktrees(root);
+      const list = await api.findWorktrees(root, mine);
       if (mine !== epoch.current) return;
       setItems(list);
       setPicked(new Set(list.filter((w) => w.allowance === "synced").map((w) => w.path)));
@@ -118,6 +129,7 @@ export function WorktreesPanel({
         path: w.path,
         name: `${w.path.split(/[\\/]/).filter(Boolean).pop() ?? w.path}${w.branch ? ` · ${w.branch}` : ""}`,
         size: w.size,
+        files: w.files,
         color: "#5fd3b5",
         route: "worktree",
         source: "Repositórios",
@@ -162,21 +174,27 @@ export function WorktreesPanel({
       chosen.map((w) => w.path),
       async () => {
         let freed = 0;
-        const failed: { error: string }[] = [];
+        const failed: DeleteReport["failed"] = [];
         const warnings: string[] = [];
         for (const [optIn, paths] of levels) {
-          const report = await api.deleteWorktrees(paths, optIn);
-          removed = [...removed, ...report.removed];
-          freed += report.freed;
-          failed.push(...report.failed);
-          warnings.push(...report.warnings);
+          // One level failing must not stop the next one or hide what the earlier ones removed.
+          try {
+            const report = await api.deleteWorktrees(paths, optIn);
+            removed = [...removed, ...report.removed];
+            freed += report.freed;
+            failed.push(...report.failed);
+            warnings.push(...report.warnings);
+          } catch (e) {
+            failed.push(...paths.map((path) => ({ path, error: String(e) })));
+          }
         }
+        onDeleted?.({ freed, deleted: removed, failed });
         setNotice(warnings.join(" "));
         return { freed, failed: failed.length, reason: failed[0]?.error };
       },
       () => {
         setItems((list) => (list ?? []).filter((w) => !removed.includes(w.path)));
-        setPicked(new Set());
+        setPicked((p) => withoutGone(p, removed));
       },
     );
   };
@@ -195,25 +213,14 @@ export function WorktreesPanel({
       </div>
 
       <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-800/80 bg-slate-900/60 p-4 shadow-md backdrop-blur-md">
-        <button
-          type="button"
-          onClick={async () => {
-            try {
-              const dir = await open({ directory: true, defaultPath: root });
-              if (typeof dir === "string") {
-                setRoot(dir);
-                reset();
-              }
-            } catch (e) {
-              setError(String(e));
-            }
+        <FolderPicker
+          root={root}
+          onPick={(dir) => {
+            setRoot(dir);
+            reset();
           }}
-          className="flex max-w-md cursor-pointer items-center gap-2 truncate rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 text-xs font-semibold text-slate-200 transition-colors hover:bg-slate-750"
-          title={root}
-        >
-          <span aria-hidden="true">📁</span>
-          <span className="truncate">{root || "Escolher pasta"}</span>
-        </button>
+          onError={setError}
+        />
 
         <button
           type="button"
@@ -269,7 +276,9 @@ export function WorktreesPanel({
       </div>
 
       <p className="flex items-start gap-2 rounded-xl border border-slate-800/70 bg-slate-950/40 p-3 text-xs leading-relaxed text-slate-400">
-        <span aria-hidden="true">🔎</span>
+        <span className="mt-0.5 shrink-0 text-slate-500">
+          <Icon name="search" size={14} />
+        </span>
         <span>
           A conferência usa o <code className="font-mono text-slate-300">git</code> instalado no PATH e os refs remotos
           do último fetch — nada é enviado à rede. Pastas ignoradas (build, dependências, <code>.env</code>) vão junto
@@ -315,8 +324,8 @@ export function WorktreesPanel({
 
       {!!items?.length && (
         <p className="text-xs font-medium text-slate-400" role="status">
-          {formatCount(items.length)} itens · {formatBytes(found)} no total · {formatCount(synced)} sincronizados ·{" "}
-          {formatCount(local)} com trabalho local
+          {countOf(items.length, "item", "itens")} · {formatBytes(found)} no total ·{" "}
+          {countOf(synced, "sincronizado", "sincronizados")} · {formatCount(local)} com trabalho local
         </p>
       )}
 

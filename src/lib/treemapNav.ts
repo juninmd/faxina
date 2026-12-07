@@ -1,3 +1,5 @@
+import type { ViewNode } from "./api";
+
 export interface Point {
   x: number;
   y: number;
@@ -44,4 +46,16 @@ export function ringPoint(angle: number, radius: number): Point {
  */
 export function ringBand(depth: number, ring: number): [number, number] {
   return [depth * ring, (depth + 1) * ring];
+ * The node in `view` that the selection still points at, or null once it is gone.
+ * A refresh rebuilds every node, so the selection is matched by path and the fresh node is returned.
+ */
+export function reresolveSelection(view: ViewNode, selected: ViewNode | null): ViewNode | null {
+  if (!selected) return null;
+  const stack = [...view.children];
+  while (stack.length) {
+    const n = stack.pop() as ViewNode;
+    if (n.path === selected.path) return n;
+    stack.push(...n.children);
+  }
+  return null;
 }

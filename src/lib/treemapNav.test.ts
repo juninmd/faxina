@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { hierarchy, partition } from "d3-hierarchy";
 import { nextTile, ringBand, ringPoint } from "./treemapNav";
+import type { ViewNode } from "./api";
+import { nextTile, reresolveSelection, ringPoint } from "./treemapNav";
 
 // Two columns: top-left, top-right, bottom-left.
 const grid = [
@@ -69,5 +71,47 @@ describe("ringBand", () => {
     const depth1 = arcs.find((d) => d.depth === 1);
     expect(depth1?.y0).toBe(3); // the old radius source: 3 rings out, past the centre disc
     expect(ringBand(depth1?.depth ?? 0, 1)).toEqual([1, 2]); // one ring, right beside it
+function node(path: string, children: ViewNode[] = [], size = 1): ViewNode {
+  return {
+    name: path.split("/").pop() ?? path,
+    path,
+    size,
+    files: 1,
+    modified: 0,
+    kind: "other",
+    isDir: children.length > 0,
+    grouped: false,
+    reclaimable: false,
+    children,
+  };
+}
+
+describe("reresolveSelection", () => {
+  test("keeps the selection on the fresh node when the path still exists after a refresh", () => {
+    const stale = node("/r/a", [], 10);
+    const view = node("/r", [node("/r/a", [], 4)]);
+    const picked = reresolveSelection(view, stale);
+    expect(picked).toBe(view.children[0] ?? null);
+    expect(picked?.size).toBe(4);
+  });
+
+  test("finds a selected descendant deeper than the top level", () => {
+    const deep = node("/r/a/b");
+    const view = node("/r", [node("/r/a", [deep])]);
+    expect(reresolveSelection(view, node("/r/a/b"))).toBe(deep);
+  });
+
+  test("drops the selection once its path is gone, so a deleted item cannot be marked again", () => {
+    const view = node("/r", [node("/r/keep")]);
+    expect(reresolveSelection(view, node("/r/deleted"))).toBeNull();
+  });
+
+  test("the focused folder itself is not a selectable child", () => {
+    const view = node("/r", [node("/r/a")]);
+    expect(reresolveSelection(view, node("/r"))).toBeNull();
+  });
+
+  test("no selection stays no selection", () => {
+    expect(reresolveSelection(node("/r", [node("/r/a")]), null)).toBeNull();
   });
 });

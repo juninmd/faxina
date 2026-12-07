@@ -35,11 +35,33 @@ pub struct Hit {
     pub is_dir: bool,
 }
 
+/// Lowercases one char only when that yields exactly one char. `?` counts chars, so a char that
+/// expands (U+0130 'İ' -> "i" + combining dot) must keep its width on both sides of the match.
+/// Then `ς` -> `σ`: `str::to_lowercase` makes a word-final `Σ` into `ς`, which would never match
+/// a name folded per char.
+fn fold_char(c: char) -> char {
+    let mut lower = c.to_lowercase();
+    let l = match (lower.next(), lower.next()) {
+        (Some(l), None) => l,
+        _ => c,
+    };
+    if l == 'ς' {
+        'σ'
+    } else {
+        l
+    }
+}
+
+/// The one case fold for queries and names.
+fn fold_chars(s: &str) -> impl Iterator<Item = char> + '_ {
+    s.chars().map(fold_char)
+}
+
 /// `*` matches any run (including none), `?` exactly one character. Case-insensitive.
 #[cfg(test)]
 pub fn glob_match(pattern: &str, name: &str) -> bool {
-    let p: Vec<char> = pattern.to_lowercase().chars().collect();
-    let n: Vec<char> = name.to_lowercase().chars().collect();
+    let p: Vec<char> = fold_chars(pattern).collect();
+    let n: Vec<char> = fold_chars(name).collect();
     glob_match_chars(&p, &n)
 }
 
@@ -47,12 +69,13 @@ fn glob_match_chars(p: &[char], n: &[char]) -> bool {
     let (mut pi, mut ni) = (0, 0);
     let mut star: Option<(usize, usize)> = None;
     while ni < n.len() {
-        if pi < p.len() && (p[pi] == '?' || p[pi] == n[ni]) {
-            pi += 1;
-            ni += 1;
-        } else if pi < p.len() && p[pi] == '*' {
+        // `*` first: a name may contain a literal `*`, which must not consume the wildcard.
+        if pi < p.len() && p[pi] == '*' {
             star = Some((pi, ni));
             pi += 1;
+        } else if pi < p.len() && (p[pi] == '?' || p[pi] == n[ni]) {
+            pi += 1;
+            ni += 1;
         } else if let Some((sp, sn)) = star {
             pi = sp + 1;
             ni = sn + 1;
@@ -75,7 +98,9 @@ fn contains_ignore_case(haystack: &str, needle_lower: &str) -> bool {
             .windows(needle.len())
             .any(|w| w.eq_ignore_ascii_case(needle))
     } else {
-        haystack.to_lowercase().contains(needle_lower)
+        fold_chars(haystack)
+            .collect::<String>()
+            .contains(needle_lower)
     }
 }
 
@@ -101,7 +126,7 @@ impl Matcher<'_> {
         }
         if let Some(pattern) = &self.glob {
             scratch.clear();
-            scratch.extend(node.name.chars().flat_map(char::to_lowercase));
+            scratch.extend(fold_chars(&node.name));
             glob_match_chars(pattern, scratch)
         } else {
             contains_ignore_case(&node.name, &self.text)
@@ -119,7 +144,7 @@ pub fn search(
     keep: impl Fn(&Path) -> bool,
 ) -> Vec<Hit> {
     let limit = if q.limit == 0 { 200 } else { q.limit }.min(MAX_LIMIT);
-    let text = q.text.trim().to_lowercase();
+    let text: String = fold_chars(q.text.trim()).collect();
     let glob = text.contains(['*', '?']).then(|| text.chars().collect());
     let m = Matcher {
         q,
@@ -240,6 +265,16 @@ mod tests {
     }
 
     #[test]
+    fn a_star_in_the_name_does_not_cancel_the_wildcard() {
+        // Linux and macOS allow `*` in file names; the pattern's `*` must still be a wildcard.
+        assert!(glob_match("*ab", "*abab"));
+        assert!(glob_match("*", "*"));
+        assert!(glob_match("*x*", "*x"));
+        assert!(glob_match("a*", "a*"));
+        assert!(!glob_match("*b", "a*"));
+    }
+
+    #[test]
     fn text_is_a_case_insensitive_substring_without_wildcards() {
         let q = Query {
             text: "MOVIE".into(),
@@ -351,6 +386,39 @@ mod tests {
         );
         assert_eq!(glob.len(), 1);
         assert_eq!(glob[0].name, "Relatório_FINAL.PDF");
+        // U+0130 lowercases to two chars; `?` must still take exactly one.
+        t.children.push(file("İ.pdf", 300, 100, Kind::Documents));
+        let one_char = search(
+            &t,
+            Path::new("/r"),
+            &Query {
+                text: "?.pdf".into(),
+                ..Default::default()
+            },
+            1000,
+            |_| true,
+        );
+        assert_eq!(one_char.len(), 1);
+        assert_eq!(one_char[0].name, "İ.pdf");
+
+        // Word-final Σ lowercases to ς in whole-string folding; names fold per char to σ.
+        t.children
+            .push(file("ΟΔΟΣΑ.pdf", 300, 100, Kind::Documents));
+        t.children
+            .push(file("αρχείος.pdf", 200, 100, Kind::Documents));
+        let names = |text: &str| -> Vec<String> {
+            let q = Query {
+                text: text.into(),
+                ..Default::default()
+            };
+            search(&t, Path::new("/r"), &q, 1000, |_| true)
+                .into_iter()
+                .map(|h| h.name)
+                .collect()
+        };
+        assert_eq!(names("ΟΔΟΣ"), ["ΟΔΟΣΑ.pdf"]);
+        assert_eq!(names("αρχείοσ"), ["αρχείος.pdf"]);
+        assert_eq!(names("αρχείοσ*"), ["αρχείος.pdf"]);
     }
 
     #[test]

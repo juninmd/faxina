@@ -13,54 +13,58 @@
   --blue: #3b82f6;
   --purple: #a855f7;
 }
-* {
-  box-sizing: border-box;
-}
-body {
-  overflow: auto;
-  user-select: auto;
-  font-family: var(--font-sans);
-}
-button,
-input,
-select {
-  font: inherit;
-}
-button,
-a,
-input,
-select {
-  -webkit-tap-highlight-color: transparent;
-}
-button {
-  cursor: pointer;
-}
+/* A disabled button stays unlayered: it must beat a `cursor-pointer` utility on the same button. */
 button:disabled {
   cursor: not-allowed;
   opacity: 0.45;
 }
-button,
-select,
-input {
-  transition:
-    background-color 150ms,
-    border-color 150ms;
-}
-button {
-  color: inherit;
-}
-button svg,
-a svg {
-  flex-shrink: 0;
-}
-p {
-  line-height: 1.65;
-}
-h1,
-h2,
-h3,
-p {
-  margin: 0;
+/* Element defaults sit in the base layer so Tailwind utilities on an element still win. */
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+  body {
+    overflow: auto;
+    user-select: auto;
+    font-family: var(--font-sans);
+  }
+  button,
+  input,
+  select {
+    font: inherit;
+  }
+  button,
+  a,
+  input,
+  select {
+    -webkit-tap-highlight-color: transparent;
+  }
+  button {
+    cursor: pointer;
+  }
+  button,
+  select,
+  input {
+    transition:
+      background-color 150ms,
+      border-color 150ms;
+  }
+  button {
+    color: inherit;
+  }
+  button svg,
+  a svg {
+    flex-shrink: 0;
+  }
+  p {
+    line-height: 1.65;
+  }
+  h1,
+  h2,
+  h3,
+  p {
+    margin: 0;
+  }
 }
 h1 {
   font-size: clamp(2.1rem, 3.3vw, 3.25rem);
@@ -1197,34 +1201,6 @@ input[type="time"] {
   color: var(--muted);
   font-size: 0.72rem;
   margin-top: 5px;
-}
-input[role="switch"] {
-  appearance: none;
-  width: 36px;
-  height: 21px;
-  background: #39475c;
-  border: 1px solid #697b96;
-  border-radius: 20px;
-  position: relative;
-}
-input[role="switch"]::before {
-  content: "";
-  display: block;
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 13px;
-  height: 13px;
-  background: #edf0f6;
-  border-radius: 50%;
-}
-input[role="switch"]:checked {
-  background: var(--yellow);
-  border-color: var(--yellow);
-}
-input[role="switch"]:checked::before {
-  left: 18px;
-  background: #28200f;
 }
 .form-grid {
   display: grid;

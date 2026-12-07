@@ -4,6 +4,8 @@ import { activeKind, kindCounts, SORT_OPTIONS, type SortKey, sortFiles } from ".
 import { baseName, formatAge, formatBytes, formatCount } from "../lib/format";
 import { KIND_ORDER, KINDS, kindColor } from "../lib/kinds";
 import type { OrbitItem } from "../lib/orbit";
+import { onlyListed, withoutGone } from "../lib/pending";
+import Icon from "./Icon";
 import OrbitButton from "./OrbitButton";
 import type { Swallow } from "./types";
 
@@ -46,7 +48,13 @@ export function BigFiles({
       const found = await api.largestFiles(1000);
       if (mine !== loads.current) return;
       setFiles(found);
-      setPicked(new Set());
+      // Reloads after a removal too: a file that could not be removed stays picked.
+      setPicked((p) =>
+        onlyListed(
+          p,
+          found.map((f) => f.path),
+        ),
+      );
     } catch (e) {
       if (mine === loads.current) setError(String(e));
     } finally {
@@ -98,7 +106,7 @@ export function BigFiles({
         const r = await api.deletePaths(paths, false);
         const gone = new Set(r.deleted);
         setFiles((f) => (f ?? []).filter((x) => !gone.has(x.path)));
-        setPicked(new Set());
+        setPicked((p) => withoutGone(p, gone));
         onDeleted(r);
         return { freed: r.freed, failed: r.failed.length, reason: r.failed[0]?.error };
       },
@@ -188,7 +196,7 @@ export function BigFiles({
             disabled={busy}
             className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-xs font-semibold text-slate-200 transition-colors hover:bg-slate-750 disabled:opacity-50"
           >
-            <span aria-hidden="true">🔄</span>
+            <Icon name="refresh" size={15} />
             <span>{busy ? "Atualizando…" : "Atualizar lista"}</span>
           </button>
           {!!listed.length && (

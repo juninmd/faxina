@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 use rayon::prelude::*;
 
+use crate::lockers;
 use crate::scan::is_link;
 
 pub struct Removal {
@@ -91,11 +92,40 @@ fn gone(p: &Path) -> bool {
 /// time instead of paying one shell operation per entry.
 pub(crate) fn trash_paths(paths: &[PathBuf]) -> Vec<Result<(), String>> {
     let refs: Vec<&Path> = paths.iter().map(|p| p.as_path()).collect();
-    trash_batch(
+    trash_spilling(
         &refs,
-        |b| trash::delete_all(b).map_err(|e| e.to_string()),
-        |p| trash::delete(p).map_err(|e| trash_reason(p, &e)),
+        &|b| trash::delete_all(b).map_err(|e| e.to_string()),
+        &|p| trash::delete(p).map_err(|e| trash_reason(p, &e)),
     )
+}
+
+type Batch<'a> = &'a dyn Fn(&[&Path]) -> Result<(), String>;
+type Single<'a> = &'a dyn Fn(&Path) -> Result<(), String>;
+
+/// The trash moves a folder as one unit, so one file in use inside it kept every sibling back.
+/// A refused folder is opened and its entries trashed instead; only what is locked stays.
+fn trash_spilling(paths: &[&Path], batch: Batch, single: Single) -> Vec<Result<(), String>> {
+    trash_batch(paths, batch, |p| {
+        single(p).or_else(|err| {
+            let meta = fs::symlink_metadata(p).map_err(|_| err.clone())?;
+            if !meta.is_dir() || is_link(&meta) {
+                return Err(err);
+            }
+            let children: Vec<PathBuf> = fs::read_dir(p)
+                .map_err(|_| err.clone())?
+                .flatten()
+                .map(|e| e.path())
+                .collect();
+            let refs: Vec<&Path> = children.iter().map(|c| c.as_path()).collect();
+            let left = trash_spilling(&refs, batch, single);
+            // The entry that stayed explains the folder better (it names the file and who holds it).
+            match left.into_iter().find_map(Result::err) {
+                Some(inner) => Err(inner),
+                // Every entry went: whatever blocked the folder was inside it, so the empty shell can go too.
+                None => single(p),
+            }
+        })
+    })
 }
 
 /// Windows paths the Recycle Bin can still hold (MAX_PATH minus the terminator).
@@ -112,14 +142,39 @@ fn trash_reason(path: &Path, err: &trash::Error) -> String {
             "{err} (se este disco não tem Lixeira, marque \"Excluir permanentemente\")"
         );
     }
+    let held = held_by(path);
     let cause = if path.as_os_str().len() > RECYCLE_MAX_PATH {
-        "o caminho é longo demais para a Lixeira"
+        "o caminho é longo demais para a Lixeira".to_string()
+    } else if let Some(who) = held {
+        format!("{} está aberto em {who}", path.display())
     } else if in_use(path) {
-        "o arquivo está aberto em outro programa"
+        "o arquivo está aberto em outro programa".to_string()
     } else {
         "a Lixeira recusou o item (em uso, grande demais para a Lixeira ou disco sem Lixeira)"
+            .to_string()
     };
     format!("{cause}; feche os programas e tente de novo, ou marque \"Excluir permanentemente\"")
+}
+
+/// The programs holding a file open, ready for a reason; folders cannot be asked.
+fn held_by(path: &Path) -> Option<String> {
+    if path.is_file() {
+        lockers::describe(&lockers::holders(path))
+    } else {
+        None
+    }
+}
+
+/// A failed file removal, naming who holds the file when it is in use.
+fn explain(path: &Path, err: io::Error) -> io::Error {
+    // Sharing violation, or access denied (a running program's own executable).
+    if !matches!(err.raw_os_error(), Some(32 | 5)) {
+        return err;
+    }
+    match held_by(path) {
+        Some(who) => io::Error::new(err.kind(), format!("{err}; aberto em {who}")),
+        None => err,
+    }
 }
 
 /// A file another process holds without share-delete (Windows sharing violation).
@@ -147,7 +202,7 @@ pub(crate) fn remove_permanent(path: &Path) -> io::Result<()> {
     } else if meta.is_dir() {
         fs::remove_dir(path)
     } else {
-        fs::remove_file(path)
+        fs::remove_file(path).map_err(|e| explain(path, e))
     }
 }
 
@@ -174,17 +229,20 @@ pub fn remove_tree(dir: &Path) -> io::Result<()> {
 
 fn remove_entry(e: &fs::DirEntry) -> io::Result<()> {
     let path = e.path();
-    if e.file_type()?.is_dir() {
+    let kind = e.file_type()?;
+    if kind.is_dir() {
         // std never follows links or junctions below this point.
         fs::remove_dir_all(path)
-    } else {
+    } else if kind.is_symlink() {
         // A directory link needs remove_dir; neither call ever recurses.
         fs::remove_file(&path).or_else(|_| fs::remove_dir(&path))
+    } else {
+        fs::remove_file(&path).map_err(|e| explain(&path, e))
     }
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use std::cell::RefCell;
 
@@ -260,6 +318,98 @@ mod tests {
     }
 
     #[test]
+    fn a_locked_file_keeps_only_itself_out_of_the_trash() {
+        let tmp = tempfile::tempdir().unwrap();
+        let cache = tmp.path().join("cache");
+        let locked = cache.join("sub").join("locked.tmp");
+        fs::create_dir_all(locked.parent().unwrap()).unwrap();
+        fs::write(&locked, b"x").unwrap();
+        for i in 0..20 {
+            fs::write(cache.join(format!("ok{i}.tmp")), b"x").unwrap();
+            fs::write(cache.join("sub").join(format!("ok{i}.tmp")), b"x").unwrap();
+        }
+        // Like the shell: a folder holding the locked file is refused whole, anything else moves.
+        let blocked = |p: &Path| locked.starts_with(p);
+        let take = |p: &Path| -> Result<(), String> {
+            if blocked(p) {
+                return Err("in use".into());
+            }
+            remove_permanent(p).map_err(|e| e.to_string())
+        };
+        let batch = |b: &[&Path]| -> Result<(), String> {
+            let mut out = Ok(());
+            for p in b {
+                if take(p).is_err() {
+                    out = Err("Some operations were aborted".into());
+                }
+            }
+            out
+        };
+        let out = trash_spilling(&[cache.as_path()], &batch, &take);
+        assert_eq!(
+            out,
+            [Err("in use".into())],
+            "the folder is still reported as kept"
+        );
+        let left: Vec<PathBuf> = walk(&cache);
+        assert_eq!(
+            left,
+            [locked],
+            "every sibling of the locked file must still go"
+        );
+    }
+
+    #[test]
+    fn a_refused_folder_with_nothing_locked_inside_is_trashed_once_empty() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("dir");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("a.tmp"), b"x").unwrap();
+        let refused = RefCell::new(false);
+        let take = |p: &Path| -> Result<(), String> {
+            // The folder is refused the first time only (the shell gave up while it was full).
+            if p == dir && !refused.replace(true) {
+                return Err("aborted".into());
+            }
+            remove_permanent(p).map_err(|e| e.to_string())
+        };
+        let out = trash_spilling(&[dir.as_path()], &|_| Err("aborted".into()), &take);
+        assert_eq!(out, [Ok(())]);
+        assert!(!dir.exists());
+    }
+
+    #[test]
+    fn a_refused_folder_reports_the_entry_that_stayed() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("dir");
+        let locked = dir.join("held.log");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(&locked, b"x").unwrap();
+        let take = |p: &Path| -> Result<(), String> {
+            match p {
+                p if p == locked => Err("held.log está aberto em Editor".into()),
+                p if p == dir => Err("a Lixeira recusou o item".into()),
+                p => remove_permanent(p).map_err(|e| e.to_string()),
+            }
+        };
+        let out = trash_spilling(&[dir.as_path()], &|_| Err("aborted".into()), &take);
+        // The folder's own refusal says nothing about which file or program to close.
+        assert_eq!(out, [Err("held.log está aberto em Editor".into())]);
+    }
+
+    fn walk(dir: &Path) -> Vec<PathBuf> {
+        let mut files = Vec::new();
+        for e in fs::read_dir(dir).unwrap().flatten() {
+            if e.file_type().unwrap().is_dir() {
+                files.extend(walk(&e.path()));
+            } else {
+                files.push(e.path());
+            }
+        }
+        files
+    }
+
+    #[test]
     fn an_aborted_trash_gets_a_portuguese_reason() {
         let aborted = trash::Error::Unknown {
             description: "Some operations were aborted".into(),
@@ -313,15 +463,27 @@ mod tests {
 
     /// Keeps `dir/inner.txt` undeletable while alive: an open handle without share-delete on
     /// Windows, a read-only folder on Unix.
-    struct Lock {
+    pub(crate) struct Lock {
         #[cfg(windows)]
         _file: fs::File,
         #[cfg(unix)]
         dir: PathBuf,
     }
 
+    /// Root ignores the read-only folder a Unix lock relies on, so a lock proves nothing there.
+    pub(crate) fn lock_blocks_removal() -> bool {
+        let tmp = tempfile::tempdir().unwrap();
+        let probe = tmp.path().join("probe");
+        fs::create_dir_all(&probe).unwrap();
+        fs::write(probe.join("inner.txt"), b"x").unwrap();
+        let lock = Lock::new(&probe);
+        let blocked = fs::remove_dir_all(&probe).is_err();
+        drop(lock);
+        blocked
+    }
+
     impl Lock {
-        fn new(dir: &Path) -> Self {
+        pub(crate) fn new(dir: &Path) -> Self {
             #[cfg(windows)]
             {
                 use std::os::windows::fs::OpenOptionsExt;

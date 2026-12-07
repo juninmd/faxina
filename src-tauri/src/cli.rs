@@ -27,6 +27,17 @@ FILTROS (search)
   --limit <n>          máximo de resultados (padrão 200)
 ";
 
+/// Arguments must be UTF-8: `std::env::args()` would panic on the first byte that is not.
+pub fn utf8_args(args: &[std::ffi::OsString]) -> Result<Vec<String>, String> {
+    args.iter()
+        .map(|a| {
+            a.clone()
+                .into_string()
+                .map_err(|bad| format!("argumento não está em UTF-8: {}", bad.to_string_lossy()))
+        })
+        .collect()
+}
+
 fn now() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -110,7 +121,17 @@ fn folder(args: &mut Args) -> Result<PathBuf, String> {
     {
         return Err(format!("opção desconhecida: {flag}"));
     }
-    let [path] = <[String; 1]>::try_from(rest).map_err(|_| "informe exatamente uma pasta")?;
+    let path = match <[String; 1]>::try_from(rest) {
+        Ok([path]) => path,
+        Err(rest) if rest.is_empty() => return Err("informe a pasta".into()),
+        // A second word is usually a name pattern typed without its flag.
+        Err(rest) => {
+            return Err(format!(
+                "informe uma pasta só; sobrou: {} (para filtrar por nome, use --text)",
+                rest[1..].join(" ")
+            ))
+        }
+    };
     let p = PathBuf::from(path);
     if p.is_dir() {
         Ok(p)
@@ -230,6 +251,38 @@ mod tests {
         let v: serde_json::Value = serde_json::from_str(&out).unwrap();
         assert_eq!(v["count"], 1);
         assert_eq!(v["items"][0]["name"], "alpha.log");
+    }
+
+    #[test]
+    fn an_extra_argument_is_named_and_points_to_the_text_filter() {
+        let dir = tempfile::tempdir().unwrap();
+        let err = cli(&["search", dir.path().to_str().unwrap(), "*.log"]).unwrap_err();
+        assert!(
+            err.contains("*.log") && err.contains("--text"),
+            "got: {err}"
+        );
+        assert_eq!(cli(&["scan"]).unwrap_err(), "informe a pasta");
+    }
+
+    #[test]
+    fn valid_utf8_args_pass_through() {
+        let argv = vec![std::ffi::OsString::from("search"), "/tmp".into()];
+        assert_eq!(
+            utf8_args(&argv),
+            Ok(vec!["search".to_string(), "/tmp".to_string()])
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn non_utf8_arg_is_an_error_not_a_panic() {
+        use std::os::unix::ffi::OsStringExt;
+        let argv = vec![
+            std::ffi::OsString::from("search"),
+            std::ffi::OsString::from_vec(vec![b'/', 0xff]),
+        ];
+        let err = utf8_args(&argv).unwrap_err();
+        assert!(err.contains("UTF-8"), "got: {err}");
     }
 
     #[test]

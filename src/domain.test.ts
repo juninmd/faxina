@@ -14,6 +14,7 @@ import {
   readSettings,
   readTotals,
   recommended,
+  recordsCleanup,
   saveHistory,
   saveSettings,
   saveTotals,
@@ -285,6 +286,13 @@ describe("domain logic", () => {
     ];
     expect(saveHistory(h)).toBe(true);
     expect(readHistory()).toEqual(h);
+
+    // A partial cleanup keeps its failures across restarts; a bad failure count drops the entry.
+    const partial = [{ ...h[0], failed: 2, reason: "Em uso por Word" }];
+    expect(saveHistory(partial)).toBe(true);
+    expect(readHistory()).toEqual(partial);
+    expect(saveHistory([{ ...h[0], failed: -1 }])).toBe(true);
+    expect(readHistory()).toEqual([]);
   });
 
   const reportAt = (iso: string): Report => ({
@@ -323,6 +331,22 @@ describe("domain logic", () => {
 
     expect(isCleanupDue(settings, history, new Date(newest.getTime() + 29 * DAY))).toBe(false);
     expect(isCleanupDue(settings, history, new Date(newest.getTime() + 31 * DAY))).toBe(true);
+  });
+
+  test("a partial cleanup keeps its failures and counts every picked byte", () => {
+    // Two caches failed (program open) next to 3 GB of map marks: the result must not read "all done".
+    const rep = createReport([], "trash", 1000, 3, 900, 0, { selected: 3000, failed: 2, reason: "Feche o Chrome" });
+    expect(rep.selected).toBe(3000);
+    expect([rep.failed, rep.reason, rep.skipped]).toEqual([2, "Feche o Chrome", 3]);
+    expect("failed" in createReport([], "trash", 1000, 0, 9)).toBe(false);
+  });
+
+  test("a swallow that removed nothing is not recorded, so the reminder keeps its date", () => {
+    // Everything failed or was in use: no items and no bytes went away.
+    expect(recordsCleanup(createReport([], "trash", 0, 4, 0))).toBe(false);
+    // Removed items that freed no bytes (empty folders) still count as a cleanup.
+    expect(recordsCleanup(createReport([], "trash", 0, 0, 3))).toBe(true);
+    expect(recordsCleanup(createReport([], "permanent", 2048, 0, 1))).toBe(true);
   });
 });
 

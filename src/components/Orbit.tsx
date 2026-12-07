@@ -3,13 +3,27 @@ import type { Rule } from "../domain";
 import { formatBytes } from "../lib/format";
 import { kindColor } from "../lib/kinds";
 import type { Mark } from "../lib/marks";
-import { groupBySource, type OrbitItem } from "../lib/orbit";
+import type { MotionPref } from "../lib/motion";
+import { groupBySource, type OrbitItem, queuedOutsideMarks } from "../lib/orbit";
 import CountUp from "./CountUp";
 import HoleCanvas from "./HoleCanvas";
 import Icon from "./Icon";
 
 const GB = 1024 ** 3;
 const JUNK_COLOR = "#ffae4a";
+/** Mirrors the breakpoint in orbit.css where the tray stops being a sliding drawer. */
+const DOCKED = "(min-width: 1280px)";
+
+function useDocked() {
+  const [docked, setDocked] = useState(() => window.matchMedia(DOCKED).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(DOCKED);
+    const on = () => setDocked(mq.matches);
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+  return docked;
+}
 
 /**
  * The Órbita: one tray for everything waiting to leave the disk, from any space. Map marks and
@@ -20,6 +34,7 @@ export default function Orbit({
   queued,
   junk,
   eating,
+  motion,
   onUnmark,
   onUnqueue,
   onUnpick,
@@ -30,6 +45,7 @@ export default function Orbit({
   queued: OrbitItem[];
   junk: Rule[];
   eating: boolean;
+  motion: MotionPref;
   onUnmark: (path: string) => void;
   onUnqueue: (path: string) => void;
   onUnpick: (id: string) => void;
@@ -37,10 +53,29 @@ export default function Orbit({
   onSwallow: () => void;
 }) {
   const [open, setOpen] = useState(false);
-  const count = marks.length + queued.length + junk.length;
+  const docked = useDocked();
+  const fab = useRef<HTMLButtonElement>(null);
+  const close = useRef<HTMLButtonElement>(null);
+  const tray = useRef<HTMLElement>(null);
+  const wasOpen = useRef(false);
+  // The drawer takes focus when it slides in and hands it back to its button when it leaves.
+  useEffect(() => {
+    if (open) close.current?.focus();
+    else if (wasOpen.current) {
+      // Only when focus was in the drawer (or fell to the page with it), never away from a dialog.
+      const at = document.activeElement;
+      if (!at || at === document.body || tray.current?.contains(at)) fab.current?.focus();
+    }
+    wasOpen.current = open;
+  }, [open]);
+  const panelItems = queuedOutsideMarks(
+    queued,
+    marks.map((m) => m.path),
+  );
+  const count = marks.length + panelItems.length + junk.length;
   const total =
     marks.reduce((s, m) => s + m.size, 0) +
-    queued.reduce((s, q) => s + q.size, 0) +
+    panelItems.reduce((s, q) => s + q.size, 0) +
     junk.reduce((s, r) => s + r.size, 0);
   const [pulse, setPulse] = useState(0);
   const last = useRef(count);
@@ -62,6 +97,7 @@ export default function Orbit({
     <>
       <button
         type="button"
+        ref={fab}
         className="orbit-fab"
         onClick={() => setOpen(true)}
         data-orbit-target={open ? undefined : ""}
@@ -74,9 +110,10 @@ export default function Orbit({
       {open && (
         <button type="button" className="orbit-scrim" aria-label="Fechar Órbita" onClick={() => setOpen(false)} />
       )}
-      <aside aria-label="Órbita" className={`orbit-tray ${open ? "is-open" : ""}`}>
+      {/* A drawer slid out of view keeps its controls out of the Tab order too. */}
+      <aside ref={tray} aria-label="Órbita" className={`orbit-tray ${open ? "is-open" : ""}`} inert={!docked && !open}>
         <div className="relative h-48 shrink-0 overflow-hidden border-b border-slate-800" data-orbit-target="">
-          <HoleCanvas mass={Math.min(1, total / (60 * GB))} pulse={pulse} eating={eating} />
+          <HoleCanvas mass={Math.min(1, total / (60 * GB))} pulse={pulse} eating={eating} motion={motion} />
           <div className="absolute top-3 left-4">
             <h2 className="text-lg font-semibold text-white">Órbita</h2>
             <p className="text-xs text-slate-400">
@@ -84,6 +121,7 @@ export default function Orbit({
             </p>
           </div>
           <button
+            ref={close}
             type="button"
             className="orbit-close absolute top-3 right-3 rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white"
             aria-label="Fechar Órbita"
@@ -134,7 +172,7 @@ export default function Orbit({
               ))}
             </Group>
           )}
-          {groupBySource(queued).map(([source, items]) => (
+          {groupBySource(panelItems).map(([source, items]) => (
             <Group key={source} title={source} total={items.reduce((s, q) => s + q.size, 0)}>
               {items.map((q) => (
                 <Row

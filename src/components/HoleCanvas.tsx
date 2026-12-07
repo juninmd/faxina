@@ -1,5 +1,7 @@
 import { useEffect, useRef } from "react";
-import { shouldAnimate } from "../lib/motion";
+import { needsResize } from "../lib/canvasSize";
+import { type MotionPref, shouldAnimate } from "../lib/motion";
+import { watchOnScreen } from "../lib/onScreen";
 
 interface Star {
   a: number;
@@ -10,9 +12,21 @@ interface Star {
  * The Órbita's resting black hole. Its core grows with what waits in the tray, it flinches when
  * something new arrives and it pulls the disk inward while a deletion runs.
  */
-export default function HoleCanvas({ mass, pulse, eating }: { mass: number; pulse: number; eating: boolean }) {
+export default function HoleCanvas({
+  mass,
+  pulse,
+  eating,
+  motion,
+}: {
+  mass: number;
+  pulse: number;
+  eating: boolean;
+  motion: MotionPref;
+}) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const state = useRef({ mass, kick: 0, eat: 0, eating });
+  // The preference can change while mounted (Ajustes, Ctrl K), so the frame loop reads it live.
+  const motionRef = useRef(motion);
   // Without animation the canvas draws one frame; a change must ask for the next one.
   const redraw = useRef(() => {});
 
@@ -21,6 +35,11 @@ export default function HoleCanvas({ mass, pulse, eating }: { mass: number; puls
     state.current.eating = eating;
     redraw.current();
   }, [mass, eating]);
+
+  useEffect(() => {
+    motionRef.current = motion;
+    redraw.current();
+  }, [motion]);
 
   useEffect(() => {
     if (pulse > 0) state.current.kick = 1;
@@ -35,15 +54,16 @@ export default function HoleCanvas({ mass, pulse, eating }: { mass: number; puls
       a: Math.random() * Math.PI * 2,
       r: 18 + Math.random() * 120,
     }));
-    const animate = shouldAnimate();
     let raf = 0;
+    let onScreen = true;
 
     const frame = () => {
+      const animate = shouldAnimate(motionRef.current);
       const s = state.current;
       const dpr = window.devicePixelRatio || 1;
       const W = el.clientWidth;
       const H = el.clientHeight;
-      if (el.width !== Math.round(W * dpr)) {
+      if (needsResize(el, W, H, dpr)) {
         el.width = Math.round(W * dpr);
         el.height = Math.round(H * dpr);
       }
@@ -86,7 +106,7 @@ export default function HoleCanvas({ mass, pulse, eating }: { mass: number; puls
       ctx.beginPath();
       ctx.arc(cx, cy, core + 1, 0, Math.PI * 2);
       ctx.stroke();
-      if (animate && !document.hidden) raf = requestAnimationFrame(frame);
+      if (animate && onScreen && !document.hidden) raf = requestAnimationFrame(frame);
     };
     const wake = () => {
       cancelAnimationFrame(raf);
@@ -96,7 +116,14 @@ export default function HoleCanvas({ mass, pulse, eating }: { mass: number; puls
     wake();
     document.addEventListener("visibilitychange", wake);
     window.addEventListener("resize", wake);
+    const unwatch = watchOnScreen(el, (visible) => {
+      onScreen = visible;
+      if (visible) wake();
+    });
     return () => {
+      // A later effect calling the old wake would restart a loop nobody can stop.
+      redraw.current = () => {};
+      unwatch();
       cancelAnimationFrame(raf);
       document.removeEventListener("visibilitychange", wake);
       window.removeEventListener("resize", wake);

@@ -1,11 +1,25 @@
 import { listen } from "@tauri-apps/api/event";
-import { confirm, open } from "@tauri-apps/plugin-dialog";
+import { confirm } from "@tauri-apps/plugin-dialog";
 import { useEffect, useRef, useState } from "react";
-import { api, type DupGroup } from "../lib/api";
-import { defaultPick, dupNotice, groupPick, KEEPER_RULES, type KeeperRule, keeperOf, pruneDeleted } from "../lib/dupes";
+import { api, type DeleteReport, type DupGroup } from "../lib/api";
+import {
+  defaultPick,
+  dupNotice,
+  groupPick,
+  KEEPER_RULES,
+  type KeeperRule,
+  keeperOf,
+  NO_META,
+  pruneDeleted,
+  showsNoDuplicates,
+} from "../lib/dupes";
 import { parseExcludedNames } from "../lib/exclusions";
-import { baseName, formatAge, formatBytes, formatCount } from "../lib/format";
+import { baseName, countOf, formatAge, formatBytes, formatCount } from "../lib/format";
 import type { OrbitItem } from "../lib/orbit";
+import { withoutGone } from "../lib/pending";
+import EmptyState from "./EmptyState";
+import FolderPicker from "./FolderPicker";
+import Icon from "./Icon";
 import OrbitButton from "./OrbitButton";
 import type { Swallow } from "./types";
 
@@ -32,23 +46,25 @@ export function DupesPanel({
   swallow,
   defaultRoot,
   onOrbit,
+  onDeleted,
 }: {
   swallow: Swallow;
   defaultRoot: string;
   onOrbit?: (items: OrbitItem[]) => void;
+  /** Records the removal in the history and refreshes the map and the disk cards. */
+  onDeleted?: (r: DeleteReport) => void;
 }) {
   const [root, setRoot] = useState(defaultRoot);
   const [minSize, setMinSize] = useState(MIN_SIZES[1].value);
   const [groups, setGroups] = useState<DupGroup[] | null>(null);
-  const [dupMeta, setDupMeta] = useState<{ cancelled: boolean; truncated: boolean }>({
-    cancelled: false,
-    truncated: false,
-  });
+  const [dupMeta, setDupMeta] = useState<{ cancelled: boolean; truncated: boolean }>(NO_META);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [tick, setTick] = useState<DupTick | null>(null);
   const [error, setError] = useState("");
   const [shown, setShown] = useState(PAGE);
   const [rule, setRule] = useState<KeeperRule>("oldest");
+  // A search reads the rule when its results land, not when it started: the select can change meanwhile.
+  const ruleRef = useRef<KeeperRule>(rule);
   const [ignoreText, setIgnoreText] = useState(() => {
     try {
       return localStorage.getItem(IGNORE_STORE) ?? "";
@@ -80,8 +96,11 @@ export function DupesPanel({
     epoch.current += 1;
     // A search still running is no longer wanted: stop it and clear its progress, or the button sticks.
     if (tick) cancel();
+    // Clear the gate too, or a late tick from the cancelled search brings the button back.
+    searching.current = 0;
     setTick(null);
     setGroups(null);
+    setDupMeta(NO_META);
     setPicked(new Set());
     setError("");
   };
@@ -99,6 +118,7 @@ export function DupesPanel({
     const mine = epoch.current;
     setError("");
     setGroups(null);
+    setDupMeta(NO_META);
     setShown(PAGE);
     setTick({ stage: 0, done: 0, total: 0 });
     const run = ++runs.current;
@@ -108,7 +128,7 @@ export function DupesPanel({
       if (mine !== epoch.current) return;
       setGroups(found.groups);
       setDupMeta({ cancelled: found.cancelled, truncated: found.truncated });
-      setPicked(defaultPick(found.groups, rule));
+      setPicked(defaultPick(found.groups, ruleRef.current));
     } catch (e) {
       if (mine === epoch.current) setError(String(e));
     } finally {
@@ -177,11 +197,12 @@ export function DupesPanel({
       async () => {
         const r = await api.deletePaths(paths, false);
         deleted = r.deleted;
+        onDeleted?.(r);
         return { freed: r.freed, failed: r.failed.length, reason: r.failed[0]?.error };
       },
       () => {
         setGroups((gs) => pruneDeleted(gs ?? [], deleted));
-        setPicked(new Set());
+        setPicked((p) => withoutGone(p, deleted));
       },
     );
   };
@@ -198,25 +219,14 @@ export function DupesPanel({
       </div>
 
       <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-800/80 bg-slate-900/60 p-4 shadow-md backdrop-blur-md">
-        <button
-          type="button"
-          onClick={async () => {
-            try {
-              const dir = await open({ directory: true, defaultPath: root });
-              if (typeof dir === "string") {
-                setRoot(dir);
-                resetResults();
-              }
-            } catch (e) {
-              setError(String(e));
-            }
+        <FolderPicker
+          root={root}
+          onPick={(dir) => {
+            setRoot(dir);
+            resetResults();
           }}
-          className="flex max-w-md cursor-pointer items-center gap-2 truncate rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 text-xs font-semibold text-slate-200 transition-colors hover:bg-slate-750"
-          title={root}
-        >
-          <span aria-hidden="true">📁</span>
-          <span className="truncate">{root || "Escolher pasta"}</span>
-        </button>
+          onError={setError}
+        />
 
         <select
           value={minSize}
@@ -238,6 +248,7 @@ export function DupesPanel({
           value={rule}
           onChange={(e) => {
             const next = e.target.value as KeeperRule;
+            ruleRef.current = next;
             setRule(next);
             if (groups) setPicked(defaultPick(groups, next));
           }}
@@ -283,7 +294,7 @@ export function DupesPanel({
             onClick={remove}
             className=" inline-flex cursor-pointer items-center gap-2 rounded-xl bg-gradient-to-r from-rose-500 to-rose-600 px-5 py-2 text-xs font-bold text-white shadow-lg shadow-rose-500/25 transition-all hover:brightness-110 active:scale-[0.98]"
           >
-            <span aria-hidden="true">🕳️</span>
+            <Icon name="trash" size={14} />
             <span>
               Mandar {formatCount(picked.size)} para a Lixeira ({formatBytes(wasted)})
             </span>
@@ -321,22 +332,27 @@ export function DupesPanel({
         </p>
       )}
 
-      {groups?.length === 0 && (
-        <div
-          role="status"
-          className="flex flex-col items-center justify-center gap-3 rounded-3xl border border-slate-800/80 bg-slate-900/60 p-12 text-center shadow-lg backdrop-blur-md"
+      {!groups && !error && (
+        <EmptyState
+          icon={tick ? "refresh" : "copy"}
+          title={tick ? "Comparando arquivos…" : "Encontre cópias que só ocupam espaço."}
         >
-          <span className="text-4xl" aria-hidden="true">
-            🎉
-          </span>
-          <h2 className="text-sm font-semibold text-white">Nenhuma duplicata encontrada.</h2>
-          <p className="text-xs text-slate-400">Todos os arquivos verificados nesta pasta têm conteúdo único.</p>
-        </div>
+          {tick
+            ? "Primeiro por tamanho, depois pelo conteúdo. Você pode cancelar a qualquer momento."
+            : "Escolha a pasta e o tamanho mínimo, depois clique em Procurar. Nada é marcado sem você ver: a regra acima só sugere qual cópia fica."}
+        </EmptyState>
+      )}
+
+      {groups && showsNoDuplicates(groups, dupMeta) && (
+        <EmptyState icon="check" tone="emerald" title="Nenhuma duplicata encontrada.">
+          Todos os arquivos verificados nesta pasta têm conteúdo único.
+        </EmptyState>
       )}
 
       {!!groups?.length && (
         <p className="text-xs text-slate-400 font-medium" role="status">
-          {formatCount(groups.length)} grupos · a seleção vale para todos, inclusive os que ainda não apareceram abaixo.
+          {countOf(groups.length, "grupo", "grupos")} · a seleção vale para todos, inclusive os que ainda não apareceram
+          abaixo.
         </p>
       )}
 

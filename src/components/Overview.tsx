@@ -76,10 +76,12 @@ export default function Overview({
   for (const r of rules) if (r.size > 0) groups.set(r.group, (groups.get(r.group) ?? 0) + r.size);
   const top = [...groups].sort((a, b) => b[1] - a[1]).slice(0, 5);
   const biggest = top[0]?.[1] ?? 1;
-  const rings: Ring[] = [
-    { label: `Ocupado · ${usedPct}%`, share: known ? used / (total || 1) : 0, color: "#ff8c3a" },
+  // The value sits apart from the name so a long category name never truncates the size away.
+  const rings: (Ring & { value: string })[] = [
+    { label: "Ocupado", value: `${usedPct}%`, share: known ? used / (total || 1) : 0, color: "#ff8c3a" },
     ...top.map(([label, size], i) => ({
-      label: `${label} · ${gb(size)}`,
+      label,
+      value: gb(size),
       share: (size / biggest) * 0.85,
       color: GROUP_COLORS[(i + 1) % GROUP_COLORS.length],
     })),
@@ -167,7 +169,10 @@ export default function Overview({
             {rings.map((r) => (
               <li key={r.label} className="flex min-w-0 items-center gap-1.5">
                 <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: r.color }} />
-                <span className="truncate">{r.label}</span>
+                <span className="truncate" title={r.label}>
+                  {r.label}
+                </span>
+                <span className="shrink-0">· {r.value}</span>
               </li>
             ))}
           </ul>

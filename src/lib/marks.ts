@@ -5,12 +5,16 @@ export interface Mark {
   name: string;
   size: number;
   kind: Kind;
+  /** Files under the path; undefined when the source does not know it (counted as one). */
+  files?: number;
 }
 
 export type Marks = ReadonlyMap<string, Mark>;
 
-function isChildOf(child: string, parent: string): boolean {
-  return child.startsWith(`${parent}\\`) || child.startsWith(`${parent}/`);
+export function isChildOf(child: string, parent: string): boolean {
+  // A root such as "C:\" or "/" already ends in a separator; strip it so the prefix is not doubled.
+  const base = parent.replace(/[\\/]+$/, "");
+  return child.startsWith(`${base}\\`) || child.startsWith(`${base}/`);
 }
 
 /**
@@ -29,6 +33,6 @@ export function toggleMarkMap(prev: Marks, m: Mark): Map<string, Mark> {
   for (const p of next.keys()) {
     if (isChildOf(p, m.path)) next.delete(p);
   }
-  next.set(m.path, { path: m.path, name: m.name, size: m.size, kind: m.kind });
+  next.set(m.path, { path: m.path, name: m.name, size: m.size, kind: m.kind, files: m.files });
   return next;
 }

@@ -4,6 +4,7 @@
 //! Detection trusts the layout, not the name alone: a Cargo cache carries `CACHEDIR.TAG` and
 //! `.rustc_info.json`, and a project's own `target/` is left to the project discovery.
 
+use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -130,6 +131,14 @@ fn has_rust_marker(dir: &Path, depth: usize) -> bool {
     })
 }
 
+/// Drops the package stores that a fixed definition already lists, so one folder is counted once.
+pub(crate) fn without_listed(found: Vec<PathBuf>, listed: &HashSet<PathBuf>) -> Vec<PathBuf> {
+    found
+        .into_iter()
+        .filter(|store| !listed.contains(store))
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -195,5 +204,16 @@ mod tests {
         cargo_cache(&store);
         cargo_cache(&store.join("nested"));
         assert_eq!(discover(&[volume.path().to_path_buf()]).build, vec![store]);
+    }
+
+    #[test]
+    fn a_store_already_listed_by_a_fixed_definition_is_not_listed_twice() {
+        let home = PathBuf::from("/home/user/.pnpm-store");
+        let data = PathBuf::from("/data/.pnpm-store");
+        let listed: HashSet<PathBuf> = [home.clone()].into_iter().collect();
+        assert_eq!(
+            without_listed(vec![home, data.clone()], &listed),
+            vec![data]
+        );
     }
 }

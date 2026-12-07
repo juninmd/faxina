@@ -213,7 +213,6 @@ pub fn find(root: &Path, progress: &(dyn Fn(Tick) + Sync)) -> Vec<Worktree> {
     paths.retain(|(p, _)| fs::canonicalize(p).ok() != root_canon);
     paths.sort_unstable();
     paths.dedup();
-    paths.truncate(MAX_ITEMS);
     let total = paths.len() as u64;
     let done = AtomicU64::new(0);
     let check = |(p, _): &(PathBuf, Kind)| {
@@ -241,6 +240,8 @@ pub fn find(root: &Path, progress: &(dyn Fn(Tick) + Sync)) -> Vec<Worktree> {
             .then_with(|| b.size.cmp(&a.size))
             .then_with(|| a.path.cmp(&b.path))
     });
+    // The cap keeps the removable-first head of the list, so it must come after the sort.
+    trees.truncate(MAX_ITEMS);
     trees
 }
 
@@ -319,7 +320,12 @@ fn main_git_dir(dir: &Path) -> Option<PathBuf> {
 fn linked_worktree_admin(worktree: &Path) -> Option<PathBuf> {
     let git_file = worktree.join(".git");
     let text = read_small_file(&git_file)?;
-    let raw = resolve_local(worktree, text.trim().strip_prefix("gitdir:")?.trim())?;
+    // Only the line terminator is git's; a trailing space belongs to the checkout path.
+    let value = text
+        .trim_end_matches(['\r', '\n'])
+        .strip_prefix("gitdir:")?
+        .trim_start_matches(' ');
+    let raw = resolve_local(worktree, value)?;
     let meta = fs::symlink_metadata(&raw).ok()?;
     if !meta.is_dir() || is_link(&meta) {
         return None;
@@ -333,7 +339,8 @@ fn linked_worktree_admin(worktree: &Path) -> Option<PathBuf> {
     }
     // `git worktree add` writes the checkout path back into the admin dir. Requiring the two to
     // agree keeps a crafted `.git` file from naming metadata we would then remove.
-    let back = resolve_local(&admin, read_small_file(&admin.join("gitdir"))?.trim())?;
+    let back_raw = read_small_file(&admin.join("gitdir"))?;
+    let back = resolve_local(&admin, back_raw.trim_end_matches(['\r', '\n']))?;
     same_path(&back, &git_file).then_some(admin)
 }
 
@@ -394,7 +401,7 @@ pub(crate) fn same_path(a: &Path, b: &Path) -> bool {
 /// The repository's common dir, as git itself reports it.
 fn common_dir(worktree: &Path) -> Option<PathBuf> {
     let raw = git(worktree, &["rev-parse", "--git-common-dir"]).ok()?;
-    let path = resolve_local(worktree, raw.trim())?;
+    let path = resolve_local(worktree, raw.trim_end_matches(['\r', '\n']))?;
     fs::canonicalize(path).ok()
 }
 
@@ -616,7 +623,7 @@ fn read_state(path: &Path, admin: Option<&Path>) -> State {
         Err(reason) => return refused(reason),
     };
     let mut state = State::default();
-    if !same_path(Path::new(top.trim()), path) {
+    if !same_path(Path::new(top.trim_end_matches(['\r', '\n'])), path) {
         return refused("o .git aponta para outro checkout".into());
     }
     let Some(common) = common_dir(path) else {
@@ -748,8 +755,15 @@ fn read_state(path: &Path, admin: Option<&Path>) -> State {
     }
     // A main checkout owns every branch and tag, so all of them must be on the remote; a linked
     // worktree only answers for its own HEAD (the branches stay in the main repository).
-    let scope = if admin.is_none() { "--all" } else { "HEAD" };
-    match git(path, &["rev-list", "--count", scope, "--not", "--remotes"]) {
+    // The stash is held back on its own; its stash and index commits are not local work.
+    let mut args = vec!["rev-list", "--count"];
+    if admin.is_none() {
+        args.extend(["--exclude=refs/stash", "--all"]);
+    } else {
+        args.push("HEAD");
+    }
+    args.extend(["--not", "--remotes"]);
+    match git(path, &args) {
         Ok(ahead) => match ahead.trim().parse::<u64>() {
             Ok(count) => {
                 state.ahead = count;
@@ -784,13 +798,13 @@ fn declares_filter(config: &str) -> bool {
         if !matches!(scope, "local" | "worktree") {
             return false;
         }
-        let key = rest
-            .split('=')
-            .next()
-            .unwrap_or_default()
-            .to_ascii_lowercase();
-        key.starts_with("filter.")
-            && (key.ends_with(".clean") || key.ends_with(".process") || key.ends_with(".smudge"))
+        // The subsection name may itself contain `=` or `.`, so match the whole entry: a
+        // false positive only refuses a checkout, a miss would run the command.
+        let entry = rest.to_ascii_lowercase();
+        entry.starts_with("filter.")
+            && [".clean", ".smudge", ".process"]
+                .iter()
+                .any(|suffix| entry.contains(suffix))
     })
 }
 
@@ -1244,6 +1258,17 @@ mod tests {
     }
 
     #[test]
+    fn declared_filter_detection_survives_an_equals_sign_in_the_subsection() {
+        // `git config --list` prints the subsection verbatim, so `[filter "a=b"]` appears as
+        // `filter.a=b.clean=...`; cutting the key at the first `=` would hide the command.
+        assert!(declares_filter("local\tfilter.a=b.clean=echo x\n"));
+        assert!(declares_filter("worktree\tfilter.x.smudge=y\n"));
+        assert!(declares_filter("local\tfilter.a=b.process=z\n"));
+        assert!(!declares_filter("global\tfilter.a=b.clean=x\n"));
+        assert!(!declares_filter("local\tcore.editor=x\n"));
+    }
+
+    #[test]
     fn repository_declared_filters_are_refused_without_running_them() {
         if !available() {
             return;
@@ -1473,5 +1498,91 @@ mod tests {
         let outcome = remove(&repo, OptIn::Local).unwrap();
         assert!(outcome.freed > 0);
         assert!(!repo.exists(), "the repository must leave the disk");
+    }
+
+    /// A trailing space is part of a Unix path, not padding around git's output.
+    #[cfg(unix)]
+    #[test]
+    fn a_trailing_space_in_a_checkout_path_is_part_of_the_path() {
+        if !available() {
+            return;
+        }
+        for suffix in ["", " "] {
+            let volume = tempfile::tempdir().unwrap();
+            let repo = volume.path().join(format!("repo{suffix}"));
+            fs::create_dir_all(&repo).unwrap();
+            let origin = volume.path().join("origin.git");
+            git_ok(volume.path(), &["init", "--bare", origin.to_str().unwrap()]);
+            git_ok(volume.path(), &["init", repo.to_str().unwrap()]);
+            fs::write(repo.join("README.md"), "main\n").unwrap();
+            git_ok(&repo, &["add", "."]);
+            git_ok(&repo, &["commit", "-m", "initial"]);
+            git_ok(
+                &repo,
+                &["remote", "add", "origin", origin.to_str().unwrap()],
+            );
+            git_ok(&repo, &["push", "-u", "origin", "main"]);
+
+            let wt = volume.path().join(format!("wt{suffix}"));
+            worktree(&repo, &wt, "feature/x");
+            git_ok(&wt, &["push", "-u", "origin", "feature/x"]);
+
+            // The main checkout holds linked worktrees, so it is `Definitive`; the linked one is synced.
+            let found = find(volume.path(), &|_| {});
+            let repo_item = by_name(&found, &format!("repo{suffix}"));
+            let wt_item = by_name(&found, &format!("wt{suffix}"));
+            assert_eq!(
+                (repo_item.allowance, wt_item.allowance),
+                (Allowance::Definitive, Allowance::Synced),
+                "suffix {suffix:?}: repo {:?}, wt {:?}",
+                repo_item.reason,
+                wt_item.reason
+            );
+        }
+    }
+
+    #[test]
+    fn a_stash_in_a_main_checkout_is_not_counted_as_local_commits() {
+        if !available() {
+            return;
+        }
+        let volume = tempfile::tempdir().unwrap();
+        let work = volume.path().join("work");
+        fs::create_dir_all(&work).unwrap();
+        let repo = repo_with_remote(&work);
+
+        // A stash adds a stash commit and an index commit under refs/stash; neither is a local
+        // commit, so they must not be reported as unpushed work (the stash hold covers them).
+        fs::write(repo.join("README.md"), "changed\n").unwrap();
+        git_ok(&repo, &["stash", "push", "-m", "wip"]);
+        let found = find(&work, &|_| {});
+        let listed = by_name(&found, "repo");
+        assert_eq!(listed.ahead, 0, "{listed:?}");
+        assert!(!listed
+            .reason
+            .as_deref()
+            .unwrap_or_default()
+            .contains("fora do remoto"));
+    }
+
+    #[test]
+    fn the_cap_applies_after_the_removable_first_sort() {
+        if !available() {
+            return;
+        }
+        let volume = tempfile::tempdir().unwrap();
+        // An empty `.git` directory is refused by git, and these names sort before the repository.
+        for i in 0..=MAX_ITEMS {
+            fs::create_dir_all(volume.path().join(format!("a{i:03}")).join(".git")).unwrap();
+        }
+        let base = volume.path().join("zz");
+        fs::create_dir(&base).unwrap();
+        repo_with_remote(&base);
+
+        let found = find(volume.path(), &|_| {});
+        assert_eq!(found.len(), MAX_ITEMS);
+        let listed = by_name(&found, "repo");
+        assert_eq!(listed.allowance, Allowance::Synced);
+        assert_eq!(found[0].allowance, Allowance::Synced);
     }
 }

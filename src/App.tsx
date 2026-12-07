@@ -34,6 +34,7 @@ import {
   readSettings,
   readTotals,
   recommended,
+  recordsCleanup,
   saveHistory,
   saveSettings,
   saveTotals,
@@ -50,10 +51,14 @@ import { GROUP_ORDER } from "./lib/grouping";
 import { kindColor } from "./lib/kinds";
 import { type Mark, toggleMarkMap } from "./lib/marks";
 import { getMotionPref, MOTION_LABELS, type MotionPref, setMotionPref, shouldAnimate } from "./lib/motion";
-import { type OrbitItem, planOrbit } from "./lib/orbit";
+import { countFiles, type OrbitItem, planOrbit, queuedOutsideMarks } from "./lib/orbit";
+import { pendingSelection } from "./lib/pending";
 import { platformName } from "./lib/platform";
 import { PAGE_COMMANDS, SPACES, type Space, spaceOf } from "./lib/spaces";
 import { byOptIn } from "./lib/worktrees";
+
+/** How long a notice stays up before it leaves on its own. */
+const NOTICE_MS = 6000;
 
 export default function App() {
   const [page, setPageState] = useState<Page>("overview");
@@ -109,6 +114,12 @@ export default function App() {
   };
 
   useEffect(() => trackPointer(), []);
+  // A notice that stayed up covered the review's action bar until it was dismissed by hand.
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => setNotice(""), NOTICE_MS);
+    return () => clearTimeout(t);
+  }, [notice]);
   // A quiet look for a new version marks Ajustes; the Atualizações tab does the real install.
   useEffect(() => {
     const t = setTimeout(() => {
@@ -139,7 +150,8 @@ export default function App() {
   // Each analysis takes a ticket; cancelling takes a new one, so the abandoned result is dropped.
   const junkTicket = useRef(0);
   const junkScanId = useRef<number | null>(null);
-  const loadJunk = useCallback(async () => {
+  // `quiet` keeps the notice of a just-finished cleanup on screen; it is only passed by that path.
+  const loadJunk = useCallback(async (opts?: { quiet?: boolean }) => {
     const mine = ++junkTicket.current;
     setJunkLoading(true);
     setScanError(false);
@@ -152,13 +164,20 @@ export default function App() {
       setRules(merged);
       setScanned(true);
       const rec = recommended(merged, settingsRef.current).map((r) => r.id);
-      setSelected(rec);
-      setLeftOut({});
+      // The re-scan after a cleanup keeps what is still pending (a locked file held it back).
+      if (opts?.quiet) {
+        setSelected((prev) => pendingSelection(prev, merged));
+      } else {
+        setSelected(rec);
+        setLeftOut({});
+      }
       const firstActive = merged.find((r) => r.size > 0 && !r.blocked) || merged[0];
       setDetail(firstActive);
-      setNotice(
-        rec.length ? "Análise concluída. Revise os itens para liberar espaço." : "Análise concluída: tudo limpo!",
-      );
+      if (opts?.quiet !== true) {
+        setNotice(
+          rec.length ? "Análise concluída. Revise os itens para liberar espaço." : "Análise concluída: tudo limpo!",
+        );
+      }
     } catch {
       if (mine === junkTicket.current) setScanError(true);
     } finally {
@@ -200,6 +219,7 @@ export default function App() {
   }, []);
 
   const record = (rep: Report) => {
+    if (!recordsCleanup(rep)) return;
     setHistory((h) => [rep, ...h].slice(0, 12));
     setTotals((t) => addToTotals(t, rep));
   };
@@ -208,8 +228,13 @@ export default function App() {
 
   // Deletions made outside the map still land in the history and refresh the map's totals.
   const recordDeleted = (r: DeleteReport) => {
-    record(createReport([], "trash", r.freed, r.failed.length, r.deleted.length));
-    setNotice(`${formatBytes(r.freed)} enviados à Lixeira.`);
+    const failed = r.failed.length;
+    record(createReport([], "trash", r.freed, 0, r.deleted.length, 0, { failed, reason: r.failed[0]?.error }));
+    setNotice(
+      failed
+        ? `${formatBytes(r.freed)} enviados à Lixeira, ${failed} item(ns) mantidos: ${r.failed[0].error}.`
+        : `${formatBytes(r.freed)} enviados à Lixeira.`,
+    );
     scan.refresh();
     refreshDisks();
   };
@@ -298,6 +323,9 @@ export default function App() {
         let failed = 0;
         let skipped = 0;
         let removed = 0;
+        const filesOf = new Map<string, number | undefined>();
+        for (const m of marked.values()) filesOf.set(m.path, m.files);
+        for (const q of queued.values()) filesOf.set(q.path, q.files);
         let reason: string | undefined;
         // Links and worktrees always go to the trash, whatever the dialog says.
         let alwaysTrashed = 0;
@@ -307,8 +335,7 @@ export default function App() {
           freed += r.freed;
           if (trashOnly) alwaysTrashed += r.freed;
           failed += r.failed.length;
-          skipped += r.failed.length;
-          removed += done.length;
+          removed += countFiles(done, filesOf);
           reason ??= r.failed[0]?.error;
         };
         // A failing step must not hide what the earlier ones already removed.
@@ -354,8 +381,15 @@ export default function App() {
             reason ??= r.reason ?? undefined;
           });
         }
-        record(createReport(batch, destination, freed, skipped, removed, alwaysTrashed));
-        if (ids.length) setPage("report");
+        const picks = [...marked.values(), ...queued.values()].reduce((sum, m) => sum + m.size, 0);
+        const report = createReport(batch, destination, freed, skipped, removed, alwaysTrashed, {
+          selected: picks,
+          failed,
+          reason,
+        });
+        record(report);
+        // The report page shows the latest recorded cleanup; with nothing removed it would show an older one.
+        if (ids.length && recordsCleanup(report)) setPage("report");
         const where =
           permanent && alwaysTrashed
             ? `${formatBytes(freed - alwaysTrashed)} excluídos definitivamente e ${formatBytes(alwaysTrashed)} enviados à Lixeira`
@@ -372,7 +406,7 @@ export default function App() {
         setEpoch((n) => n + 1);
         // Caches can sit inside the mapped folder too, so the sidebar's disk card is re-read either way.
         await Promise.all([scan.refresh(), refreshDisks()]);
-        if (ids.length) await loadJunk();
+        if (ids.length) await loadJunk({ quiet: true });
       },
     );
   };
@@ -448,7 +482,9 @@ export default function App() {
   const orbitMarks = [...marked.values()];
   // A path both marked on the map and queued from a panel is deleted once (`planOrbit`), so it counts once.
   const queuedOnly = [...queued.entries()].filter(([path]) => !marked.has(path)).map(([, q]) => q);
-  const otherSize = orbitMarks.reduce((n, m) => n + m.size, 0) + queuedOnly.reduce((n, q) => n + q.size, 0);
+  const otherSize =
+    orbitMarks.reduce((n, m) => n + m.size, 0) +
+    queuedOutsideMarks(queuedOnly, marked.keys()).reduce((n, q) => n + q.size, 0);
   const space = spaceOf(page);
 
   return (
@@ -478,9 +514,9 @@ export default function App() {
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <SpaceTabs space={space} page={page} onPage={setPage} />
-            <button type="button" className="kbtn" onClick={() => setPalette(true)}>
+            <button type="button" className="kbtn" onClick={() => setPalette(true)} aria-keyshortcuts="Control+K">
               <Icon name="search" size={15} />
-              <span>Buscar</span>
+              <span>Comandos</span>
               <kbd className="kbd">Ctrl K</kbd>
             </button>
           </div>
@@ -515,7 +551,7 @@ export default function App() {
                 <button
                   type="button"
                   className="cursor-pointer rounded-xl border border-rose-500/40 bg-rose-500/20 px-4 py-2 text-xs font-semibold text-rose-100 hover:bg-rose-500/30"
-                  onClick={loadJunk}
+                  onClick={() => loadJunk()}
                 >
                   Tentar de novo
                 </button>
@@ -607,13 +643,31 @@ export default function App() {
             )}
 
             {page === "dupes" && (
-              <DupesPanel key={epoch} swallow={swallow} defaultRoot={scan.root || home} onOrbit={addToOrbit} />
+              <DupesPanel
+                key={epoch}
+                swallow={swallow}
+                defaultRoot={scan.root || home}
+                onOrbit={addToOrbit}
+                onDeleted={recordDeleted}
+              />
             )}
             {page === "empty" && (
-              <EmptyPanel key={epoch} swallow={swallow} defaultRoot={scan.root || home} onOrbit={addToOrbit} />
+              <EmptyPanel
+                key={epoch}
+                swallow={swallow}
+                defaultRoot={scan.root || home}
+                onOrbit={addToOrbit}
+                onDeleted={recordDeleted}
+              />
             )}
             {page === "worktrees" && (
-              <WorktreesPanel key={epoch} swallow={swallow} defaultRoot={scan.root || home} onOrbit={addToOrbit} />
+              <WorktreesPanel
+                key={epoch}
+                swallow={swallow}
+                defaultRoot={scan.root || home}
+                onOrbit={addToOrbit}
+                onDeleted={recordDeleted}
+              />
             )}
 
             {page === "coverage" && (
@@ -639,6 +693,7 @@ export default function App() {
         marks={orbitMarks}
         junk={scanned ? picked : []}
         eating={hole !== null}
+        motion={motion}
         onUnmark={unmark}
         onUnpick={(id) => setSelected((s) => s.filter((x) => x !== id))}
         queued={[...queued.values()]}
