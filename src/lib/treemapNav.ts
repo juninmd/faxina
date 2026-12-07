@@ -41,6 +41,11 @@ export function ringPoint(angle: number, radius: number): Point {
 }
 
 /**
+ * Inner and outer radius of a ring, counted from the centre disc. Depth, not d3 partition y:
+ * partition scales y by the tree height, so a shallow folder would shift its rings.
+ */
+export function ringBand(depth: number, ring: number): [number, number] {
+  return [depth * ring, (depth + 1) * ring];
  * The node in `view` that the selection still points at, or null once it is gone.
  * A refresh rebuilds every node, so the selection is matched by path and the fresh node is returned.
  */

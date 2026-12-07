@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { hierarchy, partition } from "d3-hierarchy";
+import { nextTile, ringBand, ringPoint } from "./treemapNav";
 import type { ViewNode } from "./api";
 import { nextTile, reresolveSelection, ringPoint } from "./treemapNav";
 
@@ -52,6 +54,23 @@ describe("ringPoint", () => {
   });
 });
 
+describe("ringBand", () => {
+  test("each depth owns one ring, counted from the centre disc", () => {
+    expect(ringBand(1, 10)).toEqual([10, 20]);
+    expect(ringBand(3, 10)).toEqual([30, 40]);
+  });
+
+  test("ignores d3 partition y, which is scaled by tree height", () => {
+    // A folder holding only files: height 1, so d3 divides the 6 rings by 2.
+    type Node = { size: number; children?: Node[] };
+    const root: Node = { size: 3, children: [{ size: 1 }, { size: 2 }] };
+    const h = hierarchy<Node>(root, (d) => d.children).sum((d) => (d.children ? 0 : d.size));
+    const arcs = partition<Node>()
+      .size([Math.PI * 2, 6])(h)
+      .descendants();
+    const depth1 = arcs.find((d) => d.depth === 1);
+    expect(depth1?.y0).toBe(3); // the old radius source: 3 rings out, past the centre disc
+    expect(ringBand(depth1?.depth ?? 0, 1)).toEqual([1, 2]); // one ring, right beside it
 function node(path: string, children: ViewNode[] = [], size = 1): ViewNode {
   return {
     name: path.split("/").pop() ?? path,

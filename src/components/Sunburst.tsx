@@ -5,7 +5,7 @@ import type { ViewNode } from "../lib/api";
 import { formatBytes, splitBytes } from "../lib/format";
 import { kindColor } from "../lib/kinds";
 import type { Marks } from "../lib/marks";
-import { nextTile, type Point, ringPoint } from "../lib/treemapNav";
+import { nextTile, type Point, ringBand, ringPoint } from "../lib/treemapNav";
 
 interface Props {
   root: ViewNode;
@@ -53,7 +53,7 @@ export function Sunburst({ root, selected, marked, onSelect, onOpen, onUp, onTog
       .filter((d) => d.depth === 1)
       .map((d) => {
         const a = (d.x0 + d.x1) / 2;
-        return ringPoint(a, ((d.y0 + d.y1) / 2) * ring);
+        return ringPoint(a, (d.depth + 0.5) * ring);
       });
     const next = nextTile(points, tiles.indexOf(e.currentTarget), e.key);
     if (next === null) return;
@@ -76,6 +76,7 @@ export function Sunburst({ root, selected, marked, onSelect, onOpen, onUp, onTog
       >
         {arcs.map((d) => {
           const n = d.data;
+          const [r0, r1] = ringBand(d.depth, ring);
           const isMarked = marked.has(n.path);
           const lift = selected === n.path || hover?.path === n.path;
           return (
@@ -84,7 +85,7 @@ export function Sunburst({ root, selected, marked, onSelect, onOpen, onUp, onTog
               key={n.path}
               data-path={n.path}
               data-color={kindColor(n.kind)}
-              d={arc(d.x0, d.x1, d.y0 * ring + 1, d.y1 * ring - 1)}
+              d={arc(d.x0, d.x1, r0 + 1, r1 - 1)}
               fill={`color-mix(in srgb, ${kindColor(n.kind)} ${lift ? 85 : 62 - d.depth * 6}%, #0e1117)`}
               stroke={isMarked ? "var(--color-danger)" : "#0e1117"}
               strokeWidth={isMarked ? 2.5 : 1}
