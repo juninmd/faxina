@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, type Growth as GrowthData } from "../lib/api";
 import { formatAge, formatBytes } from "../lib/format";
 import Icon from "./Icon";
+import PageHeading from "./PageHeading";
 
 export default function Growth({ root, onAnalyze }: { root: string; onAnalyze: () => void }) {
   const [growth, setGrowth] = useState<GrowthData | null>(null);
@@ -37,20 +38,10 @@ export default function Growth({ root, onAnalyze }: { root: string; onAnalyze: (
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="text-[11px] font-bold tracking-widest text-amber-400 uppercase">Comparação entre análises</p>
-          <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-            O que cresceu desde a última vez.
-          </h1>
-          <p className="mt-1 text-sm text-slate-400">
-            Cada análise do Mapa guarda os tamanhos das pastas grandes, só neste computador.
-          </p>
-        </div>
-        <span className="rounded-full border border-slate-700/80 bg-slate-800/60 px-4 py-2 text-xs font-semibold text-slate-300 shadow-xs backdrop-blur-sm">
-          Somente leitura
-        </span>
-      </div>
+      <PageHeading
+        title="O que cresceu desde a última vez."
+        lead="Cada análise do Mapa guarda o tamanho das pastas grandes, só neste computador."
+      />
 
       {root && !loaded && <p className="text-xs text-slate-400">Carregando a comparação…</p>}
 

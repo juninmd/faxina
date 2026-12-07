@@ -1,5 +1,9 @@
 import { nextCleanup, type Report, type Rule, type Settings } from "../domain";
+import { MOTION_LABELS, type MotionPref } from "../lib/motion";
 import Icon from "./Icon";
+import PageHeading from "./PageHeading";
+
+const MOTION_PREFS: MotionPref[] = ["system", "always", "never"];
 
 const DATE = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "long", hour: "2-digit", minute: "2-digit" });
 
@@ -9,35 +13,32 @@ export default function Routine({
   history,
   update,
   storageError,
+  motion,
+  onMotion,
 }: {
   settings: Settings;
   rules: Rule[];
   history: Report[];
   update: (s: Settings) => void;
   storageError: boolean;
+  motion: MotionPref;
+  onMotion: (p: MotionPref) => void;
 }) {
   const next = nextCleanup(settings, history);
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="text-[11px] font-bold tracking-widest text-amber-400 uppercase">Menos uma coisa para lembrar</p>
-          <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-            Uma rotina do seu jeito.
-          </h1>
-          <p className="mt-1 text-sm text-slate-400">Suas preferências ficam salvas. O controle continua com você.</p>
-        </div>
-        <div
-          className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold shadow-xs backdrop-blur-sm ${
-            storageError
-              ? "border-amber-500/30 bg-amber-500/10 text-amber-300"
-              : "border-emerald-500/20 bg-emerald-500/10 text-emerald-400"
-          }`}
-        >
-          <Icon name={storageError ? "file" : "check"} size={15} />
-          <span>{storageError ? "Não foi possível salvar" : "Preferências locais"}</span>
-        </div>
-      </div>
+      <PageHeading
+        title="Uma rotina do seu jeito."
+        lead="Suas preferências ficam salvas neste computador."
+        action={
+          storageError && (
+            <span className="inline-flex items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/10 px-4 py-2 text-xs font-semibold text-amber-300">
+              <Icon name="file" size={15} />
+              <span>Não foi possível salvar</span>
+            </span>
+          )
+        }
+      />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <section className="flex flex-col gap-5 rounded-2xl border border-slate-800/80 bg-slate-900/60 p-6 shadow-lg backdrop-blur-md lg:col-span-7">
@@ -136,39 +137,28 @@ export default function Routine({
           </div>
         </section>
 
-        <aside className="flex flex-col gap-4 rounded-2xl border border-emerald-500/20 bg-gradient-to-br from-emerald-950/20 via-slate-900/60 to-slate-900/60 p-6 shadow-xl backdrop-blur-md lg:col-span-5">
-          <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-emerald-500/30 bg-emerald-500/15 text-emerald-400 shadow-sm">
-            <Icon name="shield" size={24} />
-          </span>
-          <div className="flex flex-col">
-            <h2 className="text-lg font-bold text-white">Autonomia com limites.</h2>
-            <p className="mt-1 text-sm leading-relaxed text-slate-400">
-              A limpeza respeita rigorosamente suas exclusões e mantém arquivos em uso. Exclusão definitiva sempre exige
-              sua confirmação explícita.
+        <section className="flex flex-col gap-4 rounded-2xl border border-slate-800/80 bg-slate-900/60 p-6 lg:col-span-5 lg:self-start">
+          <div>
+            <h2 className="text-base font-bold text-white">Animações</h2>
+            <p className="mt-1 text-xs text-slate-400">
+              O buraco negro e as transições. "Sistema" segue a preferência de movimento do computador.
             </p>
           </div>
-
-          <ul className="mt-2 flex flex-col gap-2.5 text-xs text-slate-300">
-            <li className="flex items-center gap-2">
-              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400">
-                <Icon name="check" size={12} />
-              </span>
-              <span>Sem encerrar aplicativos à força</span>
-            </li>
-            <li className="flex items-center gap-2">
-              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400">
-                <Icon name="check" size={12} />
-              </span>
-              <span>Sem mexer em dados pessoais ou senhas</span>
-            </li>
-            <li className="flex items-center gap-2">
-              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400">
-                <Icon name="check" size={12} />
-              </span>
-              <span>Com relatório detalhado a cada execução</span>
-            </li>
-          </ul>
-        </aside>
+          <div role="radiogroup" aria-label="Animações" className="seg w-fit">
+            {MOTION_PREFS.map((p) => (
+              <label key={p} className={motion === p ? "seg-item seg-on" : "seg-item"}>
+                <input
+                  type="radio"
+                  name="motion"
+                  className="sr-only"
+                  checked={motion === p}
+                  onChange={() => onMotion(p)}
+                />
+                <span className="capitalize">{MOTION_LABELS[p]}</span>
+              </label>
+            ))}
+          </div>
+        </section>
       </div>
 
       <section className="flex flex-col gap-4 rounded-2xl border border-slate-800/80 bg-slate-900/60 p-6 shadow-lg backdrop-blur-md">

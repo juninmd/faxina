@@ -8,6 +8,7 @@ import EmptyState from "./EmptyState";
 import FolderPicker from "./FolderPicker";
 import Icon from "./Icon";
 import OrbitButton from "./OrbitButton";
+import PageHeading from "./PageHeading";
 import type { Swallow } from "./types";
 
 const LABEL = { folder: "pasta vazia", link: "link quebrado" } as const;
@@ -131,16 +132,10 @@ export function EmptyPanel({
 
   return (
     <div className="flex h-full w-full flex-col gap-6 overflow-y-auto">
-      <div>
-        <p className="text-[11px] font-bold tracking-widest text-amber-400 uppercase">Organização do sistema</p>
-        <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-          Pastas vazias e links quebrados
-        </h1>
-        <p className="mt-1 text-sm text-slate-400">
-          Só aparece a pasta mais externa de cada cadeia vazia. Nada vem marcado: revise antes, algumas pastas vazias
-          são espaços reservados por programas.
-        </p>
-      </div>
+      <PageHeading
+        title="Pastas vazias e links quebrados"
+        lead="Nada vem marcado: algumas pastas vazias são reservadas por programas."
+      />
 
       <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-800/80 bg-slate-900/60 p-4 shadow-md backdrop-blur-md">
         <FolderPicker

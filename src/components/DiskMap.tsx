@@ -6,6 +6,7 @@ import { formatBytes } from "../lib/format";
 import type { Mark } from "../lib/marks";
 import Icon from "./Icon";
 import { MapView } from "./MapView";
+import PageHeading from "./PageHeading";
 import ScanProgress from "./ScanProgress";
 
 export default function DiskMap({
@@ -91,25 +92,20 @@ export default function DiskMap({
       aria-modal={expanded || undefined}
       onKeyDown={expanded ? trapFocus : undefined}
     >
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="text-[11px] font-bold tracking-widest text-amber-400 uppercase">O mapa que você já conhece</p>
-          <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-            O disco inteiro, à vista.
-          </h1>
-          <p className="mt-1 text-sm text-slate-400">
-            Blocos, anéis e cada pasta no seu lugar. Explore antes de decidir.
-          </p>
-        </div>
-        <button
-          type="button"
-          className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-700 bg-slate-800/80 px-4 py-2.5 text-xs font-semibold text-slate-200 transition-colors hover:bg-slate-750"
-          onClick={() => setExpanded((value) => !value)}
-        >
-          <Icon name="grid" size={16} />
-          <span>{expanded ? "Sair da tela cheia" : "Expandir mapa"}</span>
-        </button>
-      </div>
+      <PageHeading
+        title="O disco inteiro, à vista."
+        lead="Cada pasta no seu lugar. Explore antes de decidir."
+        action={
+          <button
+            type="button"
+            className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-700 bg-slate-800/80 px-4 py-2.5 text-xs font-semibold text-slate-200 transition-colors hover:bg-slate-750"
+            onClick={() => setExpanded((value) => !value)}
+          >
+            <Icon name="grid" size={16} />
+            <span>{expanded ? "Sair da tela cheia" : "Expandir mapa"}</span>
+          </button>
+        }
+      />
 
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-800/80 bg-slate-900/60 p-4 shadow-md backdrop-blur-md">
         {disks.length > 0 && (

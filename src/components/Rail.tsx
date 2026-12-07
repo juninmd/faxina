@@ -6,18 +6,12 @@ export default function Rail({
   badges,
   dots = {},
   onSpace,
-  onPalette,
-  motionLabel,
-  onMotion,
 }: {
   space: Space;
   badges: Partial<Record<Space, number>>;
   /** A small dot for news without a count, such as an available update. */
   dots?: Partial<Record<Space, boolean>>;
   onSpace: (s: Space) => void;
-  onPalette: () => void;
-  motionLabel: string;
-  onMotion: () => void;
 }) {
   return (
     <nav aria-label="Espaços" className="rail">
@@ -41,28 +35,6 @@ export default function Rail({
           )}
         </button>
       ))}
-      <div className="flex-1" />
-      <button
-        type="button"
-        className="rail-item"
-        onClick={onPalette}
-        title="Buscar ou executar (Ctrl K)"
-        aria-keyshortcuts="Control+K"
-      >
-        <Icon name="search" size={20} />
-        <span>Comandos</span>
-      </button>
-      <button
-        type="button"
-        className="rail-item"
-        onClick={onMotion}
-        title="Animações: seguir o sistema, sempre ou nunca"
-        aria-label={`Animações: ${motionLabel}`}
-      >
-        <Icon name="spark" size={20} />
-        <span>Animação</span>
-        <span className="rail-sub">{motionLabel}</span>
-      </button>
     </nav>
   );
 }

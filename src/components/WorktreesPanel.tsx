@@ -9,6 +9,7 @@ import { byOptIn, canPick, isCurrentTick, optInFor } from "../lib/worktrees";
 import FolderPicker from "./FolderPicker";
 import Icon from "./Icon";
 import OrbitButton from "./OrbitButton";
+import PageHeading from "./PageHeading";
 import type { Swallow } from "./types";
 
 const PAGE = 50;
@@ -201,16 +202,10 @@ export function WorktreesPanel({
 
   return (
     <div className="flex h-full w-full flex-col gap-6 overflow-y-auto">
-      <div>
-        <p className="text-[11px] font-bold tracking-widest text-amber-400 uppercase">Higiene do repositório</p>
-        <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">Repositórios e worktrees</h1>
-        <p className="mt-1 text-sm text-slate-400">
-          Clones e worktrees (<code className="font-mono text-slate-300">git worktree add</code>). Entram na seleção os
-          que já têm todas as branches, tags e commits no remoto; o resto aparece com o motivo e continua removível —
-          trabalho local vira uma confirmação explícita, e só o que existe em outro lugar nenhum pede o aviso de perda
-          definitiva.
-        </p>
-      </div>
+      <PageHeading
+        title="Repositórios e worktrees"
+        lead="Entram na seleção os que já estão inteiros no remoto. O resto mostra o motivo e pede sua confirmação."
+      />
 
       <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-800/80 bg-slate-900/60 p-4 shadow-md backdrop-blur-md">
         <FolderPicker

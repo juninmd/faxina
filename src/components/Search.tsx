@@ -16,6 +16,7 @@ import {
   toQuery,
 } from "../lib/search";
 import OrbitButton from "./OrbitButton";
+import PageHeading from "./PageHeading";
 import type { Swallow } from "./types";
 
 const SELECT =
@@ -141,15 +142,15 @@ export function Search({
 
   return (
     <div className="flex h-full w-full flex-col gap-6 overflow-y-auto">
-      <div>
-        <p className="text-[11px] font-bold tracking-widest text-amber-400 uppercase">Busca instantânea</p>
-        <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">Buscar arquivos</h1>
-        <p className="mt-1 text-sm text-slate-400">
-          Procure no mapa{root ? ` (${root})` : ""} por nome, tamanho, tipo ou tempo parado. Use * e ? como curingas,
-          por exemplo <span className="font-mono text-slate-300">*.mkv</span>. Arquivos pequenos ficam agrupados por
-          pasta e não aparecem aqui.
-        </p>
-      </div>
+      <PageHeading
+        title="Buscar arquivos"
+        lead={
+          <>
+            Por nome, tamanho, tipo ou tempo parado. Use * e ? como curingas, como{" "}
+            <span className="font-mono text-slate-300">*.mkv</span>. Arquivos pequenos ficam agrupados por pasta.
+          </>
+        }
+      />
 
       {!root ? (
         <div className="flex flex-col items-center gap-4 rounded-3xl border border-slate-800/80 bg-slate-900/60 p-12 text-center">

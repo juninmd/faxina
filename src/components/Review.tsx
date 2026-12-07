@@ -3,6 +3,7 @@ import { count, gb, type Rule, totalSize, withoutSkipped } from "../domain";
 import { groupRules } from "../lib/grouping";
 import { type ReviewSort, type ReviewStatus, reviewSections } from "../lib/review";
 import Icon from "./Icon";
+import PageHeading from "./PageHeading";
 import RecycleBinCard from "./RecycleBinCard";
 
 export default function Review({
@@ -100,21 +101,10 @@ export default function Review({
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="text-[11px] font-bold tracking-widest text-amber-400 uppercase">Você no controle</p>
-          <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-            Revise antes de limpar.
-          </h1>
-          <p className="mt-1 text-sm text-slate-400">
-            Caches de aplicativos e projetos nas unidades conectadas. Filtre, ordene e revise os locais antes de limpar.
-          </p>
-        </div>
-        <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-4 py-2 text-xs font-semibold text-emerald-400 shadow-xs">
-          <Icon name="shield" size={16} />
-          <span>Arquivos pessoais protegidos</span>
-        </div>
-      </div>
+      <PageHeading
+        title="Revise antes de limpar."
+        lead="Caches de aplicativos e projetos em todas as unidades. Nada sai sem você ver."
+      />
 
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-2 rounded-2xl border border-slate-800/80 bg-slate-900/60 p-1.5 text-xs font-semibold backdrop-blur-md">
