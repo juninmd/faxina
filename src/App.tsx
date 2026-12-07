@@ -505,9 +505,9 @@ export default function App() {
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <SpaceTabs space={space} page={page} onPage={setPage} />
-            <button type="button" className="kbtn" onClick={() => setPalette(true)}>
+            <button type="button" className="kbtn" onClick={() => setPalette(true)} aria-keyshortcuts="Control+K">
               <Icon name="search" size={15} />
-              <span>Buscar</span>
+              <span>Comandos</span>
               <kbd className="kbd">Ctrl K</kbd>
             </button>
           </div>

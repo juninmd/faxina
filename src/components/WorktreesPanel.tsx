@@ -7,6 +7,7 @@ import type { OrbitItem } from "../lib/orbit";
 import { withoutGone } from "../lib/pending";
 import { byOptIn, canPick, isCurrentTick, optInFor } from "../lib/worktrees";
 import FolderPicker from "./FolderPicker";
+import Icon from "./Icon";
 import OrbitButton from "./OrbitButton";
 import type { Swallow } from "./types";
 
@@ -271,7 +272,9 @@ export function WorktreesPanel({
       </div>
 
       <p className="flex items-start gap-2 rounded-xl border border-slate-800/70 bg-slate-950/40 p-3 text-xs leading-relaxed text-slate-400">
-        <span aria-hidden="true">🔎</span>
+        <span className="mt-0.5 shrink-0 text-slate-500">
+          <Icon name="search" size={14} />
+        </span>
         <span>
           A conferência usa o <code className="font-mono text-slate-300">git</code> instalado no PATH e os refs remotos
           do último fetch — nada é enviado à rede. Pastas ignoradas (build, dependências, <code>.env</code>) vão junto
