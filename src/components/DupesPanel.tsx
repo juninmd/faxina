@@ -21,6 +21,7 @@ import EmptyState from "./EmptyState";
 import FolderPicker from "./FolderPicker";
 import Icon from "./Icon";
 import OrbitButton from "./OrbitButton";
+import PageHeading from "./PageHeading";
 import type { Swallow } from "./types";
 
 /** Progress sample from the backend: the stage now running and how far it is. */
@@ -209,14 +210,10 @@ export function DupesPanel({
 
   return (
     <div className="flex h-full w-full flex-col gap-6 overflow-y-auto">
-      <div>
-        <p className="text-[11px] font-bold tracking-widest text-amber-400 uppercase">Varredura de redundância</p>
-        <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">Arquivos duplicados</h1>
-        <p className="mt-1 text-sm text-slate-400">
-          Comparação por conteúdo (BLAKE3), não por nome. Uma cópia de cada grupo é sempre mantida; escolha qual regra
-          decide.
-        </p>
-      </div>
+      <PageHeading
+        title="Arquivos duplicados"
+        lead="Comparados pelo conteúdo, não pelo nome. Uma cópia de cada grupo sempre fica."
+      />
 
       <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-800/80 bg-slate-900/60 p-4 shadow-md backdrop-blur-md">
         <FolderPicker

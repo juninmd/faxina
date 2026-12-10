@@ -3,6 +3,7 @@ import { count, gb, type Page, type Report, shareSummary, type Totals } from "..
 import { formatBytes } from "../lib/format";
 import CountUp from "./CountUp";
 import Icon from "./Icon";
+import PageHeading from "./PageHeading";
 
 export default function ReportPanel({
   report,
@@ -35,17 +36,10 @@ export default function ReportPanel({
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="text-[11px] font-bold tracking-widest text-amber-400 uppercase">Resultado sem letras miúdas</p>
-          <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">Você sabe o que mudou.</h1>
-          <p className="mt-1 text-sm text-slate-400">Arquivos removidos e espaço disponível são medidas diferentes.</p>
-        </div>
-        <div className="inline-flex items-center gap-2 rounded-full border border-slate-700/80 bg-slate-800/60 px-4 py-2 text-xs font-semibold text-slate-300 shadow-xs backdrop-blur-sm">
-          <Icon name="check" size={14} />
-          <span>Resultado verificado</span>
-        </div>
-      </div>
+      <PageHeading
+        title="Você sabe o que mudou."
+        lead="Arquivos removidos e espaço disponível são medidas diferentes."
+      />
 
       {report ? (
         <>

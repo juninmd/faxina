@@ -7,6 +7,7 @@ import type { OrbitItem } from "../lib/orbit";
 import { onlyListed, withoutGone } from "../lib/pending";
 import Icon from "./Icon";
 import OrbitButton from "./OrbitButton";
+import PageHeading from "./PageHeading";
 import type { Swallow } from "./types";
 
 const MIN_SIZES = [100 * 1024 * 1024, 500 * 1024 * 1024, 1024 * 1024 * 1024];
@@ -117,14 +118,10 @@ export function BigFiles({
   return (
     <div className="flex h-full w-full flex-col gap-6 overflow-y-auto">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-[11px] font-bold tracking-widest text-amber-400 uppercase">Varredura de volume</p>
-          <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">Arquivos grandes</h1>
-          <p className="mt-1 text-sm text-slate-400">
-            Os maiores arquivos da área analisada{root ? ` (${root})` : ""}. Filtre por tipo e ordene por tamanho, idade
-            ou nome.
-          </p>
-        </div>
+        <PageHeading
+          title="Arquivos grandes"
+          lead={`Os maiores arquivos${root ? ` de ${root}` : " da área analisada"}, por tamanho, idade ou nome.`}
+        />
         <label className="flex items-center gap-2 text-xs font-semibold text-slate-300">
           <span>Ordem</span>
           <select

@@ -46,6 +46,9 @@ export function ringPoint(angle: number, radius: number): Point {
  */
 export function ringBand(depth: number, ring: number): [number, number] {
   return [depth * ring, (depth + 1) * ring];
+}
+
+/**
  * The node in `view` that the selection still points at, or null once it is gone.
  * A refresh rebuilds every node, so the selection is matched by path and the fresh node is returned.
  */

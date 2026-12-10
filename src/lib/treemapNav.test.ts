@@ -1,8 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { hierarchy, partition } from "d3-hierarchy";
-import { nextTile, ringBand, ringPoint } from "./treemapNav";
 import type { ViewNode } from "./api";
-import { nextTile, reresolveSelection, ringPoint } from "./treemapNav";
+import { nextTile, reresolveSelection, ringBand, ringPoint } from "./treemapNav";
 
 // Two columns: top-left, top-right, bottom-left.
 const grid = [
@@ -71,6 +70,9 @@ describe("ringBand", () => {
     const depth1 = arcs.find((d) => d.depth === 1);
     expect(depth1?.y0).toBe(3); // the old radius source: 3 rings out, past the centre disc
     expect(ringBand(depth1?.depth ?? 0, 1)).toEqual([1, 2]); // one ring, right beside it
+  });
+});
+
 function node(path: string, children: ViewNode[] = [], size = 1): ViewNode {
   return {
     name: path.split("/").pop() ?? path,

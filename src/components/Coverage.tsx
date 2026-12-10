@@ -3,6 +3,7 @@ import type { Rule } from "../domain";
 import { groupRules } from "../lib/grouping";
 import { folderName, type ReviewSort, sortRules } from "../lib/review";
 import Icon from "./Icon";
+import PageHeading from "./PageHeading";
 
 const fold = (s: string) =>
   s
@@ -43,28 +44,10 @@ export default function Coverage({
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="text-[11px] font-bold tracking-widest text-amber-400 uppercase">
-            Cobertura com responsabilidade
-          </p>
-          <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-            Cada aplicativo, uma regra.
-          </h1>
-          <p className="mt-1 text-sm text-slate-400">O que pode sair, o que deve ficar e por quê.</p>
-        </div>
-        <span className="rounded-full border border-slate-700/80 bg-slate-800/60 px-4 py-2 text-xs font-semibold text-slate-300 shadow-xs backdrop-blur-sm">
-          Catálogo de regras
-        </span>
-      </div>
-
-      <div className="flex items-center gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-xs leading-relaxed text-emerald-200">
-        <Icon name="shield" size={18} />
-        <span>
-          Uma regra só entra no Faxina após validação de remoção e preservação. Seus dados pessoais, senhas e trabalho
-          são sempre preservados.
-        </span>
-      </div>
+      <PageHeading
+        title="Cada aplicativo, uma regra."
+        lead="O que pode sair, o que fica e por quê. Senhas, dados pessoais e trabalho nunca entram."
+      />
 
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative flex flex-1 min-w-64 items-center">
@@ -128,15 +111,17 @@ export default function Coverage({
                 <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-slate-700 to-slate-800 font-bold text-sm text-white shadow-xs">
                   {r.app[0]}
                 </span>
-                <span
-                  className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
-                    r.blocked
-                      ? "border border-amber-500/30 bg-amber-500/10 text-amber-400"
-                      : "border border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
-                  }`}
-                >
-                  {r.blocked ? "Bloqueado por segurança" : "Regra ativa"}
-                </span>
+                {(r.blocked || excluded.includes(r.id)) && (
+                  <span
+                    className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                      r.blocked
+                        ? "border-amber-500/30 bg-amber-500/10 text-amber-400"
+                        : "border-slate-700 bg-slate-800 text-slate-300"
+                    }`}
+                  >
+                    {r.blocked ? "Bloqueado por segurança" : "Fora da sua limpeza"}
+                  </span>
+                )}
               </div>
               <h2 className="mt-3 text-base font-bold text-white">{r.app}</h2>
               <p className="text-xs font-medium text-slate-400">
@@ -146,10 +131,6 @@ export default function Coverage({
             </div>
 
             <div className="flex flex-col gap-3 pt-3 border-t border-slate-800/60">
-              <div className="flex items-center gap-2 text-[11px] text-slate-400">
-                <Icon name={r.blocked ? "shield" : "check"} size={14} />
-                <span>{r.blocked ? "Dados offline preservados" : "Escopo e impacto documentados"}</span>
-              </div>
               <button
                 type="button"
                 className="w-full cursor-pointer rounded-xl border border-slate-700 bg-slate-800/80 py-2 text-xs font-semibold text-slate-200 transition-colors hover:bg-slate-750 disabled:cursor-not-allowed disabled:opacity-50"

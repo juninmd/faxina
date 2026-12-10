@@ -53,7 +53,6 @@ import { type Mark, toggleMarkMap } from "./lib/marks";
 import { getMotionPref, MOTION_LABELS, type MotionPref, setMotionPref, shouldAnimate } from "./lib/motion";
 import { countFiles, type OrbitItem, planOrbit, queuedOutsideMarks } from "./lib/orbit";
 import { pendingSelection } from "./lib/pending";
-import { platformName } from "./lib/platform";
 import { PAGE_COMMANDS, SPACES, type Space, spaceOf } from "./lib/spaces";
 import { byOptIn } from "./lib/worktrees";
 
@@ -107,11 +106,11 @@ export default function App() {
   const { hole, swallow, finish } = useHole();
   const main = useRef<HTMLElement>(null);
 
-  const cycleMotion = () => {
-    const next: MotionPref = motion === "system" ? "always" : motion === "always" ? "never" : "system";
+  const chooseMotion = (next: MotionPref) => {
     setMotionPref(next);
     setMotion(next);
   };
+  const cycleMotion = () => chooseMotion(motion === "system" ? "always" : motion === "always" ? "never" : "system");
 
   useEffect(() => trackPointer(), []);
   // A notice that stayed up covered the review's action bar until it was dismissed by hand.
@@ -500,26 +499,15 @@ export default function App() {
         badges={{ limpar: scanned ? picked.length : 0 }}
         dots={{ ajustes: updateReady }}
         onSpace={goSpace}
-        onPalette={() => setPalette(true)}
-        motionLabel={MOTION_LABELS[motion]}
-        onMotion={cycleMotion}
       />
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <header className="stage-head">
-          <div className="flex min-w-0 items-baseline gap-3">
-            <h1 className="font-display text-2xl font-extrabold tracking-tight text-white">{space.label}</h1>
-            <span className="hidden truncate text-xs text-slate-500 sm:inline">
-              {platformName()} · protegido · você decide o que sai
-            </span>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <SpaceTabs space={space} page={page} onPage={setPage} />
-            <button type="button" className="kbtn" onClick={() => setPalette(true)} aria-keyshortcuts="Control+K">
-              <Icon name="search" size={15} />
-              <span>Comandos</span>
-              <kbd className="kbd">Ctrl K</kbd>
-            </button>
-          </div>
+          <SpaceTabs space={space} page={page} onPage={setPage} />
+          <button type="button" className="kbtn ml-auto" onClick={() => setPalette(true)} aria-keyshortcuts="Control+K">
+            <Icon name="search" size={15} />
+            <span>Comandos</span>
+            <kbd className="kbd">Ctrl K</kbd>
+          </button>
         </header>
 
         <main id="main" ref={main} tabIndex={-1} className="stage">
@@ -681,6 +669,8 @@ export default function App() {
                 history={history}
                 update={setSettings}
                 storageError={storageError}
+                motion={motion}
+                onMotion={chooseMotion}
               />
             )}
 
