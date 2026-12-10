@@ -1,5 +1,19 @@
 # Changelog
 
+# [1.39.0](https://github.com/juninmd/faxina/compare/v1.38.2...v1.39.0) (2026-12-10)
+
+
+### Bug Fixes
+
+* homologation fixes for cleanup report, panel refresh and project discovery ([#198](https://github.com/juninmd/faxina/issues/198)) ([f537ea1](https://github.com/juninmd/faxina/commit/f537ea1c94811fcc594e8033a5ce595f73875cd2))
+* **sunburst:** size rings by depth, not d3 partition y ([#176](https://github.com/juninmd/faxina/issues/176)) ([3c13532](https://github.com/juninmd/faxina/commit/3c13532a8802e0e33646992a29af867208c09555))
+* **ui:** fix routine switches, empty states and narrow-window review bar ([#199](https://github.com/juninmd/faxina/issues/199)) ([a286c8d](https://github.com/juninmd/faxina/commit/a286c8d1ee842f5dbef6c41a54aca19ad683cf5c))
+
+
+### Features
+
+* **junk:** add 55 more cache locations for apps, browsers and launchers ([#197](https://github.com/juninmd/faxina/issues/197)) ([b90ec2e](https://github.com/juninmd/faxina/commit/b90ec2eb7d2580afb127af7832944bd17a7b0cbf))
+
 ## [1.38.2](https://github.com/juninmd/faxina/compare/v1.38.1...v1.38.2) (2026-12-06)
 
 
