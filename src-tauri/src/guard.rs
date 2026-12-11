@@ -41,7 +41,7 @@ fn validated(target: &Path, allowed_roots: &[PathBuf]) -> Result<PathBuf, String
     let inside = allowed_roots
         .iter()
         .filter_map(|r| dunce(r).ok())
-        .any(|root| canon.starts_with(&root) && canon != root);
+        .any(|root| contains_path(&root, &canon) && canon != root);
     if !inside {
         return Err("fora da área analisada".into());
     }
@@ -62,7 +62,7 @@ pub fn check_dangling_link(link: &Path, root: &Path) -> Result<(), String> {
         dunce(parent).map_err(|_| "caminho não existe mais".to_string())?,
         dunce(root).map_err(|_| "pasta não encontrada".to_string())?,
     );
-    if !parent.starts_with(&root) {
+    if !contains_path(&root, &parent) {
         return Err("fora da área analisada".into());
     }
     if is_protected(&parent) {
@@ -79,6 +79,27 @@ fn dunce(p: &Path) -> std::io::Result<PathBuf> {
         Some(rest) if !rest.starts_with("UNC") => PathBuf::from(rest),
         _ => c,
     })
+}
+
+/// `path` é igual a `container` ou está dentro dele. No Windows a comparação é
+/// case-insensitive (`C:\WINDOWS` casa com `C:\Windows`): o `starts_with` de
+/// `Path` é case-sensitive e `%SystemRoot%` pode vir em qualquer caixa (#83).
+fn contains_path(container: &Path, path: &Path) -> bool {
+    #[cfg(windows)]
+    {
+        // Normaliza separadores: entradas como `.config/gcloud` misturam `/` com `\`.
+        let c = container
+            .to_string_lossy()
+            .to_lowercase()
+            .replace('/', "\\");
+        let c = c.trim_end_matches('\\');
+        let p = path.to_string_lossy().to_lowercase().replace('/', "\\");
+        p == c || p.starts_with(&format!("{c}\\"))
+    }
+    #[cfg(not(windows))]
+    {
+        path.starts_with(container)
+    }
 }
 
 /// OS-owned entries at a drive root: paging, hibernation, restore points, the Recycle Bin.
@@ -172,12 +193,12 @@ impl Protection {
             return true;
         }
         // The known folders themselves, and anything that contains them (home, C:\).
-        self.exact.iter().any(|d| d == p || d.starts_with(p))
+        self.exact.iter().any(|d| contains_path(p, d))
     }
 
     /// OS and credential trees must not be explored for project cleanup.
     pub fn is_system(&self, p: &Path) -> bool {
-        at_protected_drive_entry(p) || self.system.iter().any(|d| p.starts_with(d))
+        at_protected_drive_entry(p) || self.system.iter().any(|d| contains_path(d, p))
     }
 }
 
@@ -203,8 +224,12 @@ fn credential_dirs() -> Vec<PathBuf> {
         ".azure",
         ".kube",
         ".docker",
+        ".terraform.d",
         ".config/gcloud",
         ".config/gh",
+        ".config/rclone",
+        ".config/Code",
+        ".local/share/keyrings",
         ".git-credentials",
         ".npmrc",
         ".netrc",
@@ -231,12 +256,15 @@ fn system_dirs() -> Vec<PathBuf> {
     }
     #[cfg(not(windows))]
     {
-        [
+        #[allow(unused_mut)] // mut só é necessário no Linux (extend cfg abaixo)
+        let mut v: Vec<PathBuf> = [
             "/System",
             "/usr",
             "/bin",
             "/sbin",
             "/etc",
+            "/opt",
+            "/snap",
             "/lib",
             "/lib64",
             "/boot",
@@ -249,7 +277,13 @@ fn system_dirs() -> Vec<PathBuf> {
         ]
         .iter()
         .map(PathBuf::from)
-        .collect()
+        .collect();
+        // Só no Linux: no macOS `/var` é `/private/var`, que contém as pastas
+        // temporárias por usuário (`/var/folders/…`) — proteger `/var` lá
+        // recusaria qualquer limpeza sob o $TMPDIR do sistema.
+        #[cfg(target_os = "linux")]
+        v.extend(["/var", "/root", "/srv", "/run"].iter().map(PathBuf::from));
+        v
     }
 }
 
@@ -324,6 +358,22 @@ mod tests {
         assert!(is_protected(&home.join(".ssh").join("id_ed25519")));
         assert!(is_protected(&home.join(".aws").join("credentials")));
         assert!(is_protected(&home.join(".config").join("gcloud")));
+        assert!(is_protected(
+            &home.join(".terraform.d").join("credentials.tfrc.json")
+        ));
+        assert!(is_protected(
+            &home.join(".config").join("rclone").join("rclone.conf")
+        ));
+        assert!(is_protected(
+            &home.join(".config").join("Code").join("User")
+        ));
+        assert!(is_protected(
+            &home
+                .join(".local")
+                .join("share")
+                .join("keyrings")
+                .join("login.keyring")
+        ));
         // The ancestor holds the credential store, so deleting it would take the store too.
         assert!(is_protected(&home.join(".config")));
     }
@@ -354,6 +404,18 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn system_root_spelling_case_does_not_matter() {
+        // `%SystemRoot%` may arrive as `C:\WINDOWS` while the canonical form is
+        // `C:\Windows` (or the reverse): protection must hold either way.
+        let root = std::env::var_os("SystemRoot")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from(r"C:\Windows"));
+        let upper = PathBuf::from(root.to_string_lossy().to_uppercase());
+        assert!(is_protected(&upper.join("System32").join("drivers")));
     }
 
     #[test]

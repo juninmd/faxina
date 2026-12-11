@@ -42,9 +42,11 @@ pub fn remove_all(targets: &[PathBuf], permanent: bool) -> Vec<Removal> {
         .iter()
         .enumerate()
         .map(|(i, p)| Removal {
+            // Sem panic se a contagem divergir (defesa contra regressão em
+            // `trash_batch`/`par_iter`): vira um erro tratado por item (#83).
             result: own[p.unwrap_or(i)]
                 .clone()
-                .expect("every top-level target has a result"),
+                .unwrap_or_else(|| Err("não foi possível remover: resultado ausente".into())),
             nested: p.is_some(),
         })
         .collect()
@@ -220,6 +222,15 @@ pub(crate) fn remove_link(path: &Path) -> io::Result<()> {
 
 /// Fans out one level so a single huge folder (node_modules) still uses every core.
 pub fn remove_tree(dir: &Path) -> io::Result<()> {
+    // Revalida na hora de apagar (#83 TOCTOU): o guard aprovou este caminho
+    // antes, mas ele pode ter sido trocado por um link desde então.
+    let meta = fs::symlink_metadata(dir)?;
+    if is_link(&meta) || !meta.is_dir() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "não é mais uma pasta comum",
+        ));
+    }
     let entries: Vec<fs::DirEntry> = fs::read_dir(dir)?.collect::<io::Result<_>>()?;
     // Every entry is tried: one locked file must not stop its removable siblings.
     let results: Vec<io::Result<()>> = entries.par_iter().map(remove_entry).collect();
@@ -231,6 +242,12 @@ fn remove_entry(e: &fs::DirEntry) -> io::Result<()> {
     let path = e.path();
     let kind = e.file_type()?;
     if kind.is_dir() {
+        // Revalida antes de recursar (#83 TOCTOU): trocado por link desde a
+        // listagem, o alvo é o link em si, nunca o que ele aponta.
+        let meta = fs::symlink_metadata(&path)?;
+        if is_link(&meta) {
+            return fs::remove_file(&path).or_else(|_| fs::remove_dir(&path));
+        }
         // std never follows links or junctions below this point.
         fs::remove_dir_all(path)
     } else if kind.is_symlink() {
@@ -449,6 +466,32 @@ pub(crate) mod tests {
         }
         remove_tree(&dir).unwrap();
         assert!(!dir.exists());
+        assert!(outside.join("keep.txt").exists());
+    }
+
+    #[test]
+    fn remove_tree_refuses_a_link_root() {
+        // TOCTOU (#83): a pasta aprovada foi trocada por um link — a árvore
+        // apontada não pode ser apagada pela revalidação da raiz.
+        let tmp = tempfile::tempdir().unwrap();
+        let (outside, link) = (tmp.path().join("outside"), tmp.path().join("link"));
+        fs::create_dir_all(&outside).unwrap();
+        fs::write(outside.join("keep.txt"), b"x").unwrap();
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(&outside, &link).unwrap();
+        #[cfg(windows)]
+        {
+            let ok = std::process::Command::new("cmd")
+                .args(["/C", "mklink", "/J"])
+                .arg(&link)
+                .arg(&outside)
+                .output()
+                .unwrap()
+                .status
+                .success();
+            assert!(ok);
+        }
+        assert!(remove_tree(&link).is_err());
         assert!(outside.join("keep.txt").exists());
     }
 
