@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.39.1](https://github.com/juninmd/faxina/compare/v1.39.0...v1.39.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **guard:** complete protected dirs, revalidate before delete ([#83](https://github.com/juninmd/faxina/issues/83)) ([#201](https://github.com/juninmd/faxina/issues/201)) ([018f635](https://github.com/juninmd/faxina/commit/018f63541445fc9124874f7de8eebe4a62984827))
+
 # [1.39.0](https://github.com/juninmd/faxina/compare/v1.38.2...v1.39.0) (2026-12-10)
 
 
