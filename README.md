@@ -238,7 +238,8 @@ bun run build            # tsc + vite build (gera dist/, que o Rust embute)
 bun run lint             # Biome
 bun run format           # Biome com correção
 bun run typecheck        # tsc
-bun run test             # testes do frontend (bun test)
+bun run test             # testes do frontend (bun test; componentes rodam em happy-dom)
+bun run test:e2e         # fluxos de exclusão no Chromium headless, com o IPC do Tauri simulado
 cd src-tauri && cargo test && cargo clippy --all-targets -- -D warnings
 
 bun scripts/demo-fixture.ts ./demo   # pasta falsa com caches, builds e duplicatas
@@ -251,12 +252,12 @@ Saída real dos gates do frontend:
 
 ```text
 $ bun run test
- 85 pass
+ 191 pass
  0 fail
-Ran 85 tests across 18 files.
+Ran 191 tests across 34 files.
 
 $ bun run lint
-Checked 87 files in 517ms. No fixes applied.
+Checked 121 files in 98ms. No fixes applied.
 
 $ bun run typecheck
 (sem saída: tipos ok)
@@ -268,6 +269,7 @@ $ bun run typecheck
 |---|---|---|
 | `ci.yml` | Conventional commits (só em PR) | Mensagens de commit no padrão Conventional Commits (commitlint, workflow reutilizável de `juninmd/base-actions`) |
 | `ci.yml` | Frontend | Validação de PR pelo workflow reutilizável `reusable-validate.yml` de `juninmd/base-actions` (instalação e checagens do projeto, mais auditoria de dependências) |
+| `ci.yml` | UI smoke (Chromium) | `bun run test:e2e`: Playwright sobe o Vite e percorre escolher, confirmar e excluir (caches, duplicatas, Órbita, repositórios) com o backend simulado por `test/ipc-mock.ts` |
 | `ci.yml` | Rust (Ubuntu, Windows, macOS) | `bun run build`, depois `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` e `cargo test` em cada sistema |
 | `ci.yml` | Dependency audit | Informativo, não bloqueia: `bun audit` e `cargo audit`; achados abertos ficam registrados em [SECURITY.md](SECURITY.md) |
 | `security.yml` | Security Scan | Varredura de segurança (workflow reutilizável de `juninmd/base-actions`) no push para `main` e semanalmente |

@@ -10,14 +10,15 @@ Faxina: Tauri 2 desktop disk cleaner. Rust backend (`src-tauri/`) scans, classif
 | Run app | `bun tauri dev` |
 | Lint / format | `bun run lint` / `bun run format` (Biome) |
 | Types | `bun run typecheck` |
-| Frontend tests | `bun run test` |
+| Frontend tests | `bun run test` (happy-dom is preloaded from `bunfig.toml`) |
+| UI e2e | `bun run test:e2e` (Playwright starts Vite; `PW_CHROMIUM=<path>` reuses a local Chromium) |
 | Rust gates | `cd src-tauri && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test` |
 | Demo data | `bun scripts/demo-fixture.ts <new-dir>` (refuses existing paths) |
 | Release bundle | `bun tauri build` (needs `TAURI_SIGNING_PRIVATE_KEY[_PASSWORD]` because `createUpdaterArtifacts` is on) |
 
 `cargo` needs `../dist` to exist (`tauri::generate_context!` embeds it): run `bun run build` once before `cargo test` on a clean checkout.
 
-CI gates (`.github/workflows/ci.yml`): commitlint (PRs), reusable `validate` (frontend), `cargo fmt --check` + `clippy -D warnings` + `cargo test` on Ubuntu/Windows/macOS, and an informational `bun audit`/`cargo audit` job (`continue-on-error`; open advisories live in `SECURITY.md`). `security.yml` runs the shared security scan; `release.yml` only runs after green CI on `main`.
+CI gates (`.github/workflows/ci.yml`): commitlint (PRs), reusable `validate` (frontend), `e2e` (Playwright, headless Chromium), `cargo fmt --check` + `clippy -D warnings` + `cargo test` on Ubuntu/Windows/macOS, and an informational `bun audit`/`cargo audit` job (`continue-on-error`; open advisories live in `SECURITY.md`). `security.yml` runs the shared security scan; `release.yml` only runs after green CI on `main`.
 
 ## Layout
 
@@ -40,7 +41,8 @@ CI gates (`.github/workflows/ci.yml`): commitlint (PRs), reusable `validate` (fr
 - `Orbit.tsx`: the one tray for map marks and picked cache categories. Its "Engolir" goes through `ConfirmDialog`, then `swallowOrbit` in `App.tsx`. `src/lib/orbit.ts` `planOrbit` routes each item to the command allowed to remove it: map marks, big files, duplicates and empty folders via `delete_paths` (chosen destination); dangling links via `delete_broken_links` and worktrees via `delete_worktrees` carrying the `optIn` the item was picked with (both always trash); caches via `junk_clean` by ID.
 - Panels keep their own delete buttons. After a swallow they remount (`epoch`), so no removed row stays listed.
 - Palette colors come from overriding Tailwind's slate and amber scales in `styles.css`. Shell styles live in `orbit.css`; avoid class names already in `theme.css` (e.g. `.orbit`, `.app-shell`).
-- `src/lib/api.ts`: typed `invoke` wrappers, kept in sync with `commands.rs` serde shapes. `src/components/*`: one component per file. `src/hooks/useHole.ts`: delete animation.
+- `src/lib/api.ts`: typed `invoke` wrappers, kept in sync with `commands.rs` serde shapes. `test/ipc-mock.ts` stands in for the backend in tests (one fixture for Playwright and component tests); a command it does not answer fails the e2e run, so add new commands there too. `src/components/*`: one component per file. `src/hooks/useHole.ts`: delete animation.
+- Tests: `src/**/*.test.ts(x)` run under `bun test` (component tests render through `test/dom.ts`); `e2e/*.e2e.ts` run under Playwright and assert what reaches the IPC (`delete_paths`, `junk_clean`, `delete_worktrees` and their destination/opt-in), not just what the screen shows.
 
 ## Safety invariants (do not weaken)
 
