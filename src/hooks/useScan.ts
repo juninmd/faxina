@@ -66,6 +66,8 @@ export function useScan() {
         if (mine === latest.current && !isScanCancelled(e)) setError(String(e));
       } finally {
         running.current = false;
+        // A start refused meanwhile is moot now that this scan is over.
+        setError((e) => (e === SCAN_BUSY ? "" : e));
         if (mineScan === latestScan.current) setProgress(null);
       }
     },
