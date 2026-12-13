@@ -5,3 +5,6 @@ export const SCAN_CANCELLED = "análise cancelada";
 export function isScanCancelled(error: unknown): boolean {
   return String(error) === SCAN_CANCELLED;
 }
+
+/** Error `start_scan` returns while another scan runs; it mirrors commands.rs. */
+export const SCAN_BUSY = "já existe uma análise em andamento";

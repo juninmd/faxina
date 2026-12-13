@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type DiskInfo, type Suggestion, type ViewNode } from "../lib/api";
 import { parentOf } from "../lib/format";
 import { readAfterChange } from "../lib/refresh";
-import { isScanCancelled } from "../lib/scanCancel";
+import { isScanCancelled, SCAN_BUSY } from "../lib/scanCancel";
 
 export interface ScanTick {
   files: number;
@@ -25,6 +25,8 @@ export function useScan() {
   const latest = useRef(0);
   // Scans alone: a folder opened meanwhile must not leave the progress overlay up forever.
   const latestScan = useRef(0);
+  // The backend runs one scan at a time; a second start must not take over the first's progress.
+  const running = useRef(false);
 
   useEffect(() => {
     const un = listen<ScanTick>("scan-progress", (e) => setProgress((p) => (p ? e.payload : p)));
@@ -35,6 +37,11 @@ export function useScan() {
 
   const scan = useCallback(
     async (path: string) => {
+      if (running.current) {
+        setError(SCAN_BUSY);
+        return;
+      }
+      running.current = true;
       setError("");
       setProgress({ files: 0, bytes: 0 });
       setScanning(path);
@@ -44,6 +51,8 @@ export function useScan() {
       try {
         const v = await api.startScan(path, depth);
         if (mine !== latest.current) return;
+        // A refused second start may have left its message meanwhile.
+        setError("");
         setElapsed((performance.now() - t0) / 1000);
         setRoot(path);
         setTotal(v.size);
@@ -56,6 +65,7 @@ export function useScan() {
       } catch (e) {
         if (mine === latest.current && !isScanCancelled(e)) setError(String(e));
       } finally {
+        running.current = false;
         if (mineScan === latestScan.current) setProgress(null);
       }
     },

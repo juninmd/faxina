@@ -29,6 +29,7 @@ mod model;
 mod query;
 mod remove;
 mod scan;
+mod scan_gate;
 mod view;
 mod worktrees;
 
