@@ -32,6 +32,18 @@ fn view_of(data: &ScanData, path: &Path, depth: u8) -> Result<ViewNode, String> 
     ))
 }
 
+/// Error `start_scan` returns while another scan runs; mirrored by `SCAN_BUSY` in `scanCancel.ts`.
+const SCAN_BUSY: &str = "já existe uma análise em andamento";
+
+/// Sets the flag when dropped.
+struct StopOnDrop(Arc<AtomicBool>);
+
+impl Drop for StopOnDrop {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::Relaxed);
+    }
+}
+
 #[tauri::command]
 pub async fn start_scan(
     app: AppHandle,
@@ -43,12 +55,22 @@ pub async fn start_scan(
     if !root.is_dir() {
         return Err("pasta não encontrada".into());
     }
+    let _slot = state.scan_gate.try_enter().ok_or(SCAN_BUSY)?;
+    // A scan of another root must not let the previous root keep authorising removals.
+    {
+        let mut scan = lock(&state.scan);
+        if scan.as_ref().is_some_and(|d| d.root != root) {
+            *scan = None;
+        }
+    }
     let progress = state.progress.clone();
     progress.files.store(0, Ordering::Relaxed);
     progress.bytes.store(0, Ordering::Relaxed);
     progress.cancel.store(false, Ordering::Relaxed);
 
     let done = Arc::new(AtomicBool::new(false));
+    // Stops the ticker on every exit, early returns and unwinding included.
+    let _ticker = StopOnDrop(done.clone());
     let (ticker_done, ticker_progress) = (done.clone(), progress.clone());
     std::thread::spawn(move || {
         while !ticker_done.load(Ordering::Relaxed) {

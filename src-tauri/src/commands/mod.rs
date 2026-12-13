@@ -12,6 +12,7 @@ use crate::dupes;
 use crate::history::Growth;
 use crate::model::Node;
 use crate::scan::Progress;
+use crate::scan_gate::ScanGate;
 
 pub mod delete;
 pub mod dupes_cmd;
@@ -30,6 +31,8 @@ struct ScanData {
 pub struct AppState {
     scan: Mutex<Option<ScanData>>,
     progress: Arc<Progress>,
+    /// One scan at a time: they share `progress` and its cancel flag.
+    scan_gate: ScanGate,
     dup_root: Mutex<Option<PathBuf>>,
     /// The groups last shown to the user, so a delete can be checked against them.
     dup_groups: Mutex<Vec<Vec<dupes::Expected>>>,
