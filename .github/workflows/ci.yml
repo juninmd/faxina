@@ -22,6 +22,19 @@ jobs:
     name: Frontend
     uses: juninmd/base-actions/.github/workflows/reusable-validate.yml@main
 
+  e2e:
+    name: UI smoke (Chromium)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - run: bun install --frozen-lockfile
+      # The browser matching the locked @playwright/test, plus the system libraries it needs.
+      - run: bunx playwright install --with-deps chromium
+      # Starts Vite and drives the React UI against the mocked IPC in test/ipc-mock.ts.
+      - run: bun run test:e2e
+
   audit:
     name: Dependency audit (informational)
     runs-on: ubuntu-latest
