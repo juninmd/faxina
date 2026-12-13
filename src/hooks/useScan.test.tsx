@@ -1,8 +1,9 @@
-import { expect, mock, test } from "bun:test";
+import { afterEach, expect, spyOn, test } from "bun:test";
 import { act } from "react";
-import { render, withDom } from "../../test/dom";
-import type { ViewNode } from "../lib/api";
+import { mockIpc, render, withDom } from "../../test/dom";
+import { api, type DiskInfo, type Suggestion, type ViewNode } from "../lib/api";
 import { SCAN_BUSY } from "../lib/scanCancel";
+import { useScan } from "./useScan";
 
 withDom();
 
@@ -16,19 +17,18 @@ const deferred = <T,>() => {
 
 const view = { path: "/a", size: 1, files: 1, children: [] } as unknown as ViewNode;
 const started = deferred<ViewNode>();
-const suggestions = deferred<never[]>();
-const startScan = mock((_path: string, _depth: number) => started.promise);
-
-mock.module("@tauri-apps/api/event", () => ({ listen: async () => () => undefined }));
-mock.module("../lib/api", () => ({
-  api: {
-    startScan,
-    suggestions: () => suggestions.promise,
-    diskInfo: async () => null,
-  },
-}));
-
-const { useScan } = await import("./useScan");
+const suggestions = deferred<Suggestion[]>();
+// Spies on the shared `api` object, restored after each test: `mock.module` would leak into
+// every other test file of the run.
+const spies = [
+  spyOn(api, "startScan").mockImplementation(() => started.promise),
+  spyOn(api, "suggestions").mockImplementation(() => suggestions.promise),
+  spyOn(api, "diskInfo").mockImplementation(async () => null as unknown as DiskInfo),
+];
+const startScan = spies[0];
+afterEach(() => {
+  for (const s of spies) s.mockRestore();
+});
 
 test("a start refused while the first scan finishes does not leave the busy message up", async () => {
   let scan!: ReturnType<typeof useScan>;
@@ -36,6 +36,7 @@ test("a start refused while the first scan finishes does not leave the busy mess
     scan = useScan();
     return null;
   }
+  mockIpc();
   await render(<Probe />);
 
   let first!: Promise<void>;
