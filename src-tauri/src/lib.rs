@@ -23,6 +23,10 @@ mod junk_native_defs;
 mod junk_optin_defs;
 mod junk_projects;
 mod junk_tools_defs;
+#[cfg(windows)]
+mod junk_windows_apps_defs;
+#[cfg(windows)]
+mod junk_windows_defs;
 mod listing;
 mod lockers;
 mod model;
