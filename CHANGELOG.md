@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.39.3](https://github.com/juninmd/faxina/compare/v1.39.2...v1.39.3) (2026-12-13)
+
+
+### Bug Fixes
+
+* **scan-ui:** clear the busy message when the running scan ends ([#206](https://github.com/juninmd/faxina/issues/206)) ([01e8175](https://github.com/juninmd/faxina/commit/01e8175c4ccc60ab0cfb78e4efb9f5ec54064277))
+
 ## [1.39.2](https://github.com/juninmd/faxina/compare/v1.39.1...v1.39.2) (2026-12-13)
 
 
