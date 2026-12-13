@@ -209,7 +209,7 @@ bun scripts/demo-fixture.ts
 
 ```mermaid
 flowchart LR
-  UI["React 19 + Tailwind v4<br/>treemap / anéis / canvas"] -- invoke --> CMD["commands.rs"]
+  UI["React 19 + Tailwind v4<br/>treemap / anéis / canvas"] -- invoke --> CMD["commands/"]
   CMD --> SCAN["scan.rs<br/>varredura paralela (rayon)"]
   SCAN --> CAT["category.rs<br/>tipo + recuperável"]
   CMD --> VIEW["view.rs<br/>poda + sugestões"]
