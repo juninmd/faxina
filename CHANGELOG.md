@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.39.2](https://github.com/juninmd/faxina/compare/v1.39.1...v1.39.2) (2026-12-13)
+
+
+### Bug Fixes
+
+* **scan:** admit one disk scan at a time ([#203](https://github.com/juninmd/faxina/issues/203)) ([2e3d61d](https://github.com/juninmd/faxina/commit/2e3d61d9b7934178c49fadb378d7c33b0ab2f0d5)), closes [#24](https://github.com/juninmd/faxina/issues/24)
+
 ## [1.39.1](https://github.com/juninmd/faxina/compare/v1.39.0...v1.39.1) (2026-12-11)
 
 
