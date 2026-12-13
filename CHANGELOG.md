@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.39.4](https://github.com/juninmd/faxina/compare/v1.39.3...v1.39.4) (2026-12-13)
+
+
+### Bug Fixes
+
+* **deps:** align @tauri-apps/plugin-updater with the 2.14 crate ([#202](https://github.com/juninmd/faxina/issues/202)) ([ee0e155](https://github.com/juninmd/faxina/commit/ee0e155d526a81cc357fe31b26c9a5c6224770eb))
+
 ## [1.39.3](https://github.com/juninmd/faxina/compare/v1.39.2...v1.39.3) (2026-12-13)
 
 
