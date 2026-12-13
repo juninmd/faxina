@@ -1,6 +1,4 @@
-import { check } from "@tauri-apps/plugin-updater";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { flushSync } from "react-dom";
+import { useEffect, useRef, useState } from "react";
 import { BigFiles } from "./components/BigFiles";
 import { BlackHole } from "./components/BlackHole";
 import CommandPalette, { type PaletteCommand } from "./components/CommandPalette";
@@ -21,88 +19,38 @@ import { Search } from "./components/Search";
 import SpaceTabs from "./components/SpaceTabs";
 import Updates from "./components/Updates";
 import { WorktreesPanel } from "./components/WorktreesPanel";
-import {
-  addToTotals,
-  BASE_RULES,
-  createReport,
-  isCleanupDue,
-  mergeRulesWithScan,
-  type Page,
-  type Report,
-  type Rule,
-  readHistory,
-  readSettings,
-  readTotals,
-  recommended,
-  recordsCleanup,
-  saveHistory,
-  saveSettings,
-  saveTotals,
-  skipPairs,
-  totalSize,
-  withoutSkipped,
-} from "./domain";
+import { createReport, isCleanupDue, recommended, recordsCleanup, totalSize } from "./domain";
+import { useCleanupLog } from "./hooks/useCleanupLog";
 import { useHole } from "./hooks/useHole";
+import { useJunkReview } from "./hooks/useJunkReview";
+import { useMachine } from "./hooks/useMachine";
+import { useNavigation } from "./hooks/useNavigation";
+import { useNotice } from "./hooks/useNotice";
+import { useOrbitPicks } from "./hooks/useOrbitPicks";
 import { useScan } from "./hooks/useScan";
-import { api, type DeleteReport, type DiskInfo } from "./lib/api";
-import { flyToOrbit, trackPointer } from "./lib/fly";
+import { api, type DeleteReport } from "./lib/api";
+import { trackPointer } from "./lib/fly";
 import { formatBytes } from "./lib/format";
-import { GROUP_ORDER } from "./lib/grouping";
-import { kindColor } from "./lib/kinds";
-import { type Mark, toggleMarkMap } from "./lib/marks";
-import { getMotionPref, MOTION_LABELS, type MotionPref, setMotionPref, shouldAnimate } from "./lib/motion";
-import { countFiles, type OrbitItem, planOrbit, queuedOutsideMarks } from "./lib/orbit";
-import { pendingSelection } from "./lib/pending";
-import { PAGE_COMMANDS, SPACES, type Space, spaceOf } from "./lib/spaces";
-import { byOptIn } from "./lib/worktrees";
-
-/** How long a notice stays up before it leaves on its own. */
-const NOTICE_MS = 6000;
+import { getMotionPref, MOTION_LABELS, type MotionPref, setMotionPref } from "./lib/motion";
+import { planOrbit, queuedOutsideMarks } from "./lib/orbit";
+import { PAGE_COMMANDS, spaceOf } from "./lib/spaces";
+import { runSwallow } from "./lib/swallow";
 
 export default function App() {
-  const [page, setPageState] = useState<Page>("overview");
-  const [palette, setPalette] = useState(false);
-  // Each space reopens on the tab the user left it at.
-  const lastTab = useRef<Partial<Record<Space, Page>>>({});
-  const setPage = useCallback((next: Page) => {
-    lastTab.current[spaceOf(next).id] = next;
-    const apply = () => flushSync(() => setPageState(next));
-    // The stage morphs between pages where the webview supports view transitions; elsewhere it just swaps.
-    const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
-    if (doc.startViewTransition && shouldAnimate()) doc.startViewTransition(apply);
-    else apply();
-  }, []);
-  const goSpace = (s: Space) => {
-    const def = SPACES.find((d) => d.id === s) ?? SPACES[0];
-    setPage(lastTab.current[s] ?? def.tabs[0].page);
-  };
-  const [settings, setSettings] = useState(readSettings);
-  const [history, setHistory] = useState(readHistory);
-  const [totals, setTotals] = useState(() => readTotals(history));
-  const [rules, setRules] = useState<Rule[]>(BASE_RULES);
-  const [groups, setGroups] = useState<string[]>(GROUP_ORDER);
-  const [scanned, setScanned] = useState(false);
-  const [junkLoading, setJunkLoading] = useState(false);
-  const [scanError, setScanError] = useState(false);
-  const [storageError, setStorageError] = useState(false);
-  const [notice, setNotice] = useState("");
-  const [selected, setSelected] = useState<string[]>([]);
-  /** Locations the review left out, per cache id. They belong to one scan. */
-  const [leftOut, setLeftOut] = useState<Record<string, string[]>>({});
-  const [detail, setDetail] = useState<Rule>(BASE_RULES[0]);
+  const { notice, setNotice } = useNotice();
+  const { page, setPage, goSpace, palette, setPalette } = useNavigation();
+  const { settings, setSettings, history, totals, storageError, record } = useCleanupLog();
+  // Hook order is effect order: the scan listener, then home and disks, then the cache analysis.
+  const scan = useScan();
+  const { home, disks, primaryDisk, setDiskMount, refreshDisks, updateReady } = useMachine();
+  const junk = useJunkReview({ settings, setSettings, setNotice });
+  const { rules, groups, scanned, picked, scanError } = junk;
+  const orbit = useOrbitPicks();
+  const { marked, queued } = orbit;
   const [confirm, setConfirm] = useState(false);
-
-  const [home, setHome] = useState("");
-  const [disks, setDisks] = useState<DiskInfo[]>([]);
-  const [diskMount, setDiskMount] = useState("");
-  const [marked, setMarked] = useState<Map<string, Mark>>(new Map());
-  // What the Grandes, Duplicatas, Vazios and Repositórios panels put in the Órbita.
-  const [queued, setQueued] = useState<Map<string, OrbitItem>>(new Map());
   const [epoch, setEpoch] = useState(0);
-  const [updateReady, setUpdateReady] = useState(false);
   const [motion, setMotion] = useState<MotionPref>(getMotionPref);
 
-  const scan = useScan();
   const { hole, swallow, finish } = useHole();
   const main = useRef<HTMLElement>(null);
 
@@ -113,117 +61,9 @@ export default function App() {
   const cycleMotion = () => chooseMotion(motion === "system" ? "always" : motion === "always" ? "never" : "system");
 
   useEffect(() => trackPointer(), []);
-  // A notice that stayed up covered the review's action bar until it was dismissed by hand.
-  useEffect(() => {
-    if (!notice) return;
-    const t = setTimeout(() => setNotice(""), NOTICE_MS);
-    return () => clearTimeout(t);
-  }, [notice]);
-  // A quiet look for a new version marks Ajustes; the Atualizações tab does the real install.
-  useEffect(() => {
-    const t = setTimeout(() => {
-      check({ timeout: 15000 }).then(
-        (u) => setUpdateReady(!!u),
-        () => setUpdateReady(false),
-      );
-    }, 4000);
-    return () => clearTimeout(t);
-  }, []);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        setPalette((v) => !v);
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
-
-  // Read through a ref so changing a setting does not re-run the whole junk scan.
-  const settingsRef = useRef(settings);
-  useEffect(() => {
-    settingsRef.current = settings;
-  }, [settings]);
-
-  // Each analysis takes a ticket; cancelling takes a new one, so the abandoned result is dropped.
-  const junkTicket = useRef(0);
-  const junkScanId = useRef<number | null>(null);
-  // `quiet` keeps the notice of a just-finished cleanup on screen; it is only passed by that path.
-  const loadJunk = useCallback(async (opts?: { quiet?: boolean }) => {
-    const mine = ++junkTicket.current;
-    setJunkLoading(true);
-    setScanError(false);
-    try {
-      const { items, scanId, groups: scannedGroups } = await api.junkScan();
-      if (mine !== junkTicket.current) return;
-      junkScanId.current = scanId;
-      if (scannedGroups?.length) setGroups(scannedGroups);
-      const merged = mergeRulesWithScan(items);
-      setRules(merged);
-      setScanned(true);
-      const rec = recommended(merged, settingsRef.current).map((r) => r.id);
-      // The re-scan after a cleanup keeps what is still pending (a locked file held it back).
-      if (opts?.quiet) {
-        setSelected((prev) => pendingSelection(prev, merged));
-      } else {
-        setSelected(rec);
-        setLeftOut({});
-      }
-      const firstActive = merged.find((r) => r.size > 0 && !r.blocked) || merged[0];
-      setDetail(firstActive);
-      if (opts?.quiet !== true) {
-        setNotice(
-          rec.length ? "Análise concluída. Revise os itens para liberar espaço." : "Análise concluída: tudo limpo!",
-        );
-      }
-    } catch {
-      if (mine === junkTicket.current) setScanError(true);
-    } finally {
-      if (mine === junkTicket.current) setJunkLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    api.homeDir().then(setHome, () => setHome(""));
-    api.listDisks().then(setDisks, () => setDisks([]));
-    loadJunk();
-  }, [loadJunk]);
-
-  useEffect(() => {
-    const okSettings = saveSettings(settings);
-    const okHistory = saveHistory(history);
-    const okTotals = saveTotals(totals);
-    setStorageError(!okSettings || !okHistory || !okTotals);
-  }, [settings, history, totals]);
-
   useEffect(() => {
     if (page) main.current?.focus({ preventScroll: true });
   }, [page]);
-
-  const markedRef = useRef(marked);
-  markedRef.current = marked;
-  const toggleMark = useCallback((m: Mark) => {
-    const next = toggleMarkMap(markedRef.current, m);
-    if (!markedRef.current.has(m.path) && next.has(m.path)) flyToOrbit(kindColor(m.kind));
-    setMarked((prev) => toggleMarkMap(prev, m));
-  }, []);
-
-  const unmark = useCallback((path: string) => {
-    setMarked((prev) => {
-      const next = new Map(prev);
-      next.delete(path);
-      return next;
-    });
-  }, []);
-
-  const record = (rep: Report) => {
-    if (!recordsCleanup(rep)) return;
-    setHistory((h) => [rep, ...h].slice(0, 12));
-    setTotals((t) => addToTotals(t, rep));
-  };
-  // Free space changes after any removal, so the disk cards must not keep the old numbers.
-  const refreshDisks = () => api.listDisks().then(setDisks, () => undefined);
 
   // Deletions made outside the map still land in the history and refresh the map's totals.
   const recordDeleted = (r: DeleteReport) => {
@@ -238,197 +78,49 @@ export default function App() {
     refreshDisks();
   };
 
-  const exclude = (id: string) => {
-    const wasExcluded = settings.excluded.includes(id);
-    const updated = wasExcluded ? settings.excluded.filter((x) => x !== id) : [...settings.excluded, id];
-    setSettings({ ...settings, excluded: updated });
-    setSelected((s) => s.filter((x) => x !== id));
-    setNotice(
-      wasExcluded
-        ? "Exclusão removida. O item volta a ser considerado."
-        : "Item excluído das próximas limpezas recomendadas.",
-    );
-  };
-
-  const picked = useMemo(
-    () =>
-      rules
-        .filter((r) => selected.includes(r.id) && !r.blocked && !settings.excluded.includes(r.id))
-        .map((r) => withoutSkipped(r, leftOut[r.id]))
-        .filter((r): r is Rule => r !== null),
-    [rules, selected, settings.excluded, leftOut],
-  );
-
-  const toggleRule = (id: string) => {
-    if (picked.some((r) => r.id === id)) {
-      setSelected((s) => s.filter((x) => x !== id));
-      return;
-    }
-    flyToOrbit("#ffae4a");
-    setSelected((s) => (s.includes(id) ? s : [...s, id]));
-    // Ticking the whole item again brings back every location left out before.
-    setLeftOut(({ [id]: _, ...rest }) => rest);
-  };
-
-  /** Ticks or unticks one location of a cache; ticking one of an unpicked cache picks only it. */
-  const toggleLocation = (id: string, path: string) => {
-    const rule = rules.find((r) => r.id === id);
-    const all = rule?.locations?.map((l) => l.path) ?? [];
-    if (!picked.some((r) => r.id === id)) {
-      flyToOrbit("#ffae4a");
-      setSelected((s) => (s.includes(id) ? s : [...s, id]));
-      setLeftOut((prev) => ({ ...prev, [id]: all.filter((p) => p !== path) }));
-      return;
-    }
-    setLeftOut((prev) => {
-      const cur = prev[id] ?? [];
-      const next = cur.includes(path) ? cur.filter((p) => p !== path) : [...cur, path];
-      return { ...prev, [id]: next };
-    });
-  };
-
-  /** Selects or clears a batch (one category header) in a single state update. */
-  const selectRules = (ids: string[], select: boolean) => {
-    if (!ids.length) return;
-    const wanted = new Set(ids);
-    if (select) {
-      flyToOrbit("#ffae4a");
-      setSelected((s) => [...new Set([...s, ...ids])]);
-      // Selecting the whole item again brings back every location left out before.
-      setLeftOut((prev) => {
-        const next = { ...prev };
-        for (const id of ids) delete next[id];
-        return next;
-      });
-      return;
-    }
-    setSelected((s) => s.filter((id) => !wanted.has(id)));
-  };
-
-  /**
-   * One swallow for the whole Órbita: map marks go through `delete_paths` (and its guard), caches
-   * through `junk_clean` by ID. The destination picked in the dialog travels to both.
-   */
   const swallowOrbit = (destination: "trash" | "permanent") => {
     const plan = planOrbit(marked.keys(), queued.values());
     const batch = picked;
     const ids = batch.map((r) => r.id);
-    const permanent = destination === "permanent";
     swallow(
       [...plan.paths, ...plan.links, ...plan.worktrees.map((w) => w.path), ...ids.map((id) => `junk:${id}`)],
       async () => {
-        if (ids.length && junkScanId.current === null) throw new Error("Analise novamente antes de limpar.");
-        let freed = 0;
-        let failed = 0;
-        let skipped = 0;
-        let removed = 0;
-        const filesOf = new Map<string, number | undefined>();
-        for (const m of marked.values()) filesOf.set(m.path, m.files);
-        for (const q of queued.values()) filesOf.set(q.path, q.files);
-        let reason: string | undefined;
-        // Links and worktrees always go to the trash, whatever the dialog says.
-        let alwaysTrashed = 0;
-        const gone = new Set<string>();
-        const tally = (r: { freed: number; failed: { error: string }[] }, done: string[], trashOnly = false) => {
-          for (const p of done) gone.add(p);
-          freed += r.freed;
-          if (trashOnly) alwaysTrashed += r.freed;
-          failed += r.failed.length;
-          removed += countFiles(done, filesOf);
-          reason ??= r.failed[0]?.error;
+        const input = {
+          plan,
+          marked,
+          queued,
+          batch,
+          destination,
+          scanId: () => junk.scanId.current,
+          skips: junk.skipsFor,
+          forget: orbit.forget,
         };
-        // A failing step must not hide what the earlier ones already removed.
-        const step = async (run: () => Promise<void>) => {
-          try {
-            await run();
-          } catch (e) {
-            failed += 1;
-            reason ??= String(e);
-          }
-        };
-        if (plan.paths.length) {
-          await step(async () => {
-            const r = await api.deletePaths(plan.paths, permanent);
-            tally(r, r.deleted);
-          });
-        }
-        // Dangling links and worktrees have their own commands and checks; both always use the trash.
-        if (plan.links.length) {
-          await step(async () => {
-            const r = await api.deleteBrokenLinks(plan.links);
-            tally(r, r.deleted, true);
-          });
-        }
-        // The level picked in the panel travels with the item: a forced removal is never widened
-        // to the whole batch, and a synced one is never widened at all.
-        for (const [optIn, paths] of byOptIn(plan.worktrees)) {
-          await step(async () => {
-            const r = await api.deleteWorktrees(paths, optIn);
-            tally(r, r.removed, true);
-          });
-        }
-        setMarked((prev) => new Map([...prev].filter(([p]) => !gone.has(p))));
-        setQueued((prev) => new Map([...prev].filter(([p]) => !gone.has(p))));
-        const scanId = junkScanId.current;
-        if (ids.length && scanId !== null) {
-          await step(async () => {
-            const r = await api.junkClean(ids, skipPairs(ids, leftOut), permanent, scanId);
-            freed += r.freed;
-            failed += r.failed;
-            skipped += r.skipped;
-            removed += r.removed;
-            reason ??= r.reason ?? undefined;
-          });
-        }
-        const picks = [...marked.values(), ...queued.values()].reduce((sum, m) => sum + m.size, 0);
-        const report = createReport(batch, destination, freed, skipped, removed, alwaysTrashed, {
-          selected: picks,
-          failed,
-          reason,
-        });
+        const { report, notice: done, ...result } = await runSwallow(input, api);
         record(report);
         // The report page shows the latest recorded cleanup; with nothing removed it would show an older one.
         if (ids.length && recordsCleanup(report)) setPage("report");
-        const where =
-          permanent && alwaysTrashed
-            ? `${formatBytes(freed - alwaysTrashed)} excluídos definitivamente e ${formatBytes(alwaysTrashed)} enviados à Lixeira`
-            : `${formatBytes(freed)} ${permanent ? "excluídos definitivamente" : "enviados à Lixeira"}`;
-        setNotice(
-          failed
-            ? `${formatBytes(freed)} processados, ${failed} item(ns) mantidos${reason ? `: ${reason}` : ""}.`
-            : `${where}.`,
-        );
-        return { freed, failed, reason };
+        setNotice(done);
+        return result;
       },
       async () => {
         // Panels showing removed rows start over, so nothing deleted stays listed.
         setEpoch((n) => n + 1);
         // Caches can sit inside the mapped folder too, so the sidebar's disk card is re-read either way.
         await Promise.all([scan.refresh(), refreshDisks()]);
-        if (ids.length) await loadJunk({ quiet: true });
+        if (ids.length) await junk.load({ quiet: true });
       },
     );
   };
 
-  const addToOrbit = (items: OrbitItem[]) => {
-    if (!items.length) return;
-    flyToOrbit(items[0].color);
-    setQueued((prev) => {
-      const next = new Map(prev);
-      for (const it of items) next.set(it.path, it);
-      return next;
-    });
-  };
-
-  const orbitRecommended = () => {
-    const rec = recommended(rules, settings).map((r) => r.id);
-    if (rec.some((id) => !selected.includes(id))) flyToOrbit("#ffae4a");
-    setSelected((s) => [...new Set([...s, ...rec])]);
+  const mapFolder = (path: string) => {
+    orbit.clearMarks();
+    scan.scan(path);
+    setPage("map");
   };
 
   const commands: PaletteCommand[] = [
     ...PAGE_COMMANDS.map((c) => ({ ...c, run: () => setPage(c.page) })),
-    { id: "scan-junk", label: "Analisar caches de novo", hint: "ação", keywords: "varrer escanear", run: loadJunk },
+    { id: "scan-junk", label: "Analisar caches de novo", hint: "ação", keywords: "varrer escanear", run: junk.load },
     ...(home
       ? [
           {
@@ -436,11 +128,7 @@ export default function App() {
             label: "Mapear pasta pessoal",
             hint: "ação",
             keywords: "scan home",
-            run: () => {
-              setMarked(new Map());
-              scan.scan(home);
-              setPage("map");
-            },
+            run: () => mapFolder(home),
           },
         ]
       : []),
@@ -449,13 +137,15 @@ export default function App() {
       label: `Mapear disco ${d.mount}`,
       hint: "ação",
       keywords: "unidade drive",
-      run: () => {
-        setMarked(new Map());
-        scan.scan(d.mount);
-        setPage("map");
-      },
+      run: () => mapFolder(d.mount),
     })),
-    { id: "orbit-rec", label: "Pôr recomendados na Órbita", hint: "ação", keywords: "caches", run: orbitRecommended },
+    {
+      id: "orbit-rec",
+      label: "Pôr recomendados na Órbita",
+      hint: "ação",
+      keywords: "caches",
+      run: junk.orbitRecommended,
+    },
     {
       id: "orbit-swallow",
       label: "Engolir a Órbita",
@@ -473,7 +163,6 @@ export default function App() {
     },
   ];
 
-  const primaryDisk = disks.find((d) => d.mount === diskMount) ?? disks[0] ?? null;
   const reclaimableAmount = totalSize(recommended(rules, settings));
   // The routine is local: the app opens, looks at the history and nudges. No background service.
   const cleanupDue = settings.reminder && isCleanupDue(settings, history);
@@ -539,7 +228,7 @@ export default function App() {
                 <button
                   type="button"
                   className="cursor-pointer rounded-xl border border-rose-500/40 bg-rose-500/20 px-4 py-2 text-xs font-semibold text-rose-100 hover:bg-rose-500/30"
-                  onClick={() => loadJunk()}
+                  onClick={() => junk.load()}
                 >
                   Tentar de novo
                 </button>
@@ -551,23 +240,16 @@ export default function App() {
                 disk={primaryDisk}
                 disks={disks}
                 onSelectDisk={setDiskMount}
-                onMapDisk={(mount) => {
-                  setMarked(new Map());
-                  scan.scan(mount);
-                  setPage("map");
-                }}
+                onMapDisk={mapFolder}
                 reclaimable={reclaimableAmount}
                 scanned={scanned}
-                loading={junkLoading}
+                loading={junk.loading}
                 due={cleanupDue}
-                onScan={loadJunk}
-                onCancel={() => {
-                  junkTicket.current += 1;
-                  setJunkLoading(false);
-                }}
+                onScan={junk.load}
+                onCancel={junk.cancel}
                 navigate={setPage}
                 rules={rules}
-                onOrbit={orbitRecommended}
+                onOrbit={junk.orbitRecommended}
                 root={scan.root}
               />
             )}
@@ -578,8 +260,8 @@ export default function App() {
               home={home}
               disks={disks}
               marked={marked}
-              onToggleMark={toggleMark}
-              onClearMarked={() => setMarked(new Map())}
+              onToggleMark={orbit.toggleMark}
+              onClearMarked={orbit.clearMarks}
             />
 
             {page === "bigfiles" && (
@@ -589,7 +271,7 @@ export default function App() {
                 root={scan.root}
                 onAnalyze={() => setPage("map")}
                 onDeleted={recordDeleted}
-                onOrbit={addToOrbit}
+                onOrbit={orbit.addToOrbit}
               />
             )}
 
@@ -600,7 +282,7 @@ export default function App() {
                 root={scan.root}
                 onAnalyze={() => setPage("map")}
                 onDeleted={recordDeleted}
-                onOrbit={addToOrbit}
+                onOrbit={orbit.addToOrbit}
               />
             )}
 
@@ -611,18 +293,18 @@ export default function App() {
                 rules={rules}
                 groups={groups}
                 scanned={scanned}
-                selected={selected}
-                skipped={leftOut}
+                selected={junk.selected}
+                skipped={junk.leftOut}
                 excluded={settings.excluded}
-                detail={detail}
-                onSelect={toggleRule}
-                onSelectMany={selectRules}
-                onLocation={toggleLocation}
-                onDetail={setDetail}
-                onExclude={exclude}
+                detail={junk.detail}
+                onSelect={junk.toggleRule}
+                onSelectMany={junk.selectRules}
+                onLocation={junk.toggleLocation}
+                onDetail={junk.setDetail}
+                onExclude={junk.exclude}
                 onConfirm={() => setConfirm(true)}
-                onScan={loadJunk}
-                loading={junkLoading}
+                onScan={junk.load}
+                loading={junk.loading}
               />
             )}
 
@@ -635,7 +317,7 @@ export default function App() {
                 key={epoch}
                 swallow={swallow}
                 defaultRoot={scan.root || home}
-                onOrbit={addToOrbit}
+                onOrbit={orbit.addToOrbit}
                 onDeleted={recordDeleted}
               />
             )}
@@ -644,7 +326,7 @@ export default function App() {
                 key={epoch}
                 swallow={swallow}
                 defaultRoot={scan.root || home}
-                onOrbit={addToOrbit}
+                onOrbit={orbit.addToOrbit}
                 onDeleted={recordDeleted}
               />
             )}
@@ -653,13 +335,13 @@ export default function App() {
                 key={epoch}
                 swallow={swallow}
                 defaultRoot={scan.root || home}
-                onOrbit={addToOrbit}
+                onOrbit={orbit.addToOrbit}
                 onDeleted={recordDeleted}
               />
             )}
 
             {page === "coverage" && (
-              <Coverage rules={rules} groups={groups} excluded={settings.excluded} onExclude={exclude} />
+              <Coverage rules={rules} groups={groups} excluded={settings.excluded} onExclude={junk.exclude} />
             )}
 
             {page === "routine" && (
@@ -684,21 +366,13 @@ export default function App() {
         junk={scanned ? picked : []}
         eating={hole !== null}
         motion={motion}
-        onUnmark={unmark}
-        onUnpick={(id) => setSelected((s) => s.filter((x) => x !== id))}
+        onUnmark={orbit.unmark}
+        onUnpick={junk.unpick}
         queued={[...queued.values()]}
-        onUnqueue={(path) =>
-          setQueued((prev) => {
-            const next = new Map(prev);
-            next.delete(path);
-            return next;
-          })
-        }
+        onUnqueue={orbit.unqueue}
         onClear={() => {
-          setMarked(new Map());
-          setQueued(new Map());
-          setSelected([]);
-          setLeftOut({});
+          orbit.clear();
+          junk.clearPicks();
         }}
         onSwallow={() => setConfirm(true)}
       />
@@ -736,9 +410,10 @@ export default function App() {
           marks={{ count: orbitMarks.length + queuedOnly.length, size: otherSize }}
           trashOnly={queuedOnly.filter((q) => q.route !== "path").length}
           onPreview={() => {
-            if (junkScanId.current === null) throw new Error("Analise novamente antes de simular.");
+            const scanId = junk.scanId.current;
+            if (scanId === null) throw new Error("Analise novamente antes de simular.");
             const ids = picked.map((r) => r.id);
-            return api.junkPreview(ids, skipPairs(ids, leftOut), junkScanId.current);
+            return api.junkPreview(ids, junk.skipsFor(ids), scanId);
           }}
           onClose={() => setConfirm(false)}
           onConfirm={(destination) => {

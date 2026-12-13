@@ -1,4 +1,4 @@
-/** Error `start_scan` returns when the user cancels; it mirrors commands.rs. */
+/** Error `start_scan` returns when the user cancels; it mirrors commands/scan_cmd.rs. */
 export const SCAN_CANCELLED = "análise cancelada";
 
 /** A cancelled scan is the user's own choice, not a failure to show. */
