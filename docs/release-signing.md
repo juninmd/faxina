@@ -25,10 +25,13 @@ Para desligar, apague a variável `AZURE_SIGNING_ACCOUNT`.
 1. Envie a primeira versão à mão, uma única vez:
    `wingetcreate new https://github.com/juninmd/faxina/releases/download/vX.Y.Z/Faxina_X.Y.Z_x64-setup.exe`
    e espere o PR no `microsoft/winget-pkgs` ser aceito. Use só o instalador `-setup.exe` (NSIS).
-2. Crie a variável `WINGET_PACKAGE_ID` (o identificador aceito, ex.: `juninmd.Faxina`) e o segredo
+2. Crie as variáveis `WINGET_PACKAGE_ID` (o identificador aceito, ex.: `juninmd.Faxina`),
+   `WINGETCREATE_VERSION` (a tag de uma release do `microsoft/winget-create`, sem o `v`) e
+   `WINGETCREATE_SHA256` (o SHA-256 do `wingetcreate.exe` dessa release), e o segredo
    `WINGET_TOKEN` (token clássico com o escopo `public_repo`, usado só para abrir o PR no fork).
+   Sem versão e hash conferidos, o job falha antes de rodar a ferramenta.
 3. Depois de cada release publicada, o job `winget` abre o PR da nova versão com o `wingetcreate`.
    O token vai pela variável de ambiente `WINGET_CREATE_GITHUB_TOKEN`, nunca na linha de comando.
 
-Risco conhecido: o job baixa o `wingetcreate` mais recente (`aka.ms/wingetcreate/latest`), da
-Microsoft. O job roda sem permissões do `GITHUB_TOKEN`; o único segredo que ele vê é o `WINGET_TOKEN`.
+O job roda sem permissões do `GITHUB_TOKEN`; o único segredo que ele vê é o `WINGET_TOKEN`, e só
+depois de o hash do `wingetcreate.exe` bater com `WINGETCREATE_SHA256`.

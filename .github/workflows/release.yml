@@ -158,8 +158,9 @@ jobs:
 
   winget:
     # Opens the winget-pkgs pull request for the new version, so `winget upgrade` finds it. Runs
-    # once WINGET_PACKAGE_ID (variable) and WINGET_TOKEN (secret) exist; the first version is
-    # submitted by hand (docs/release-signing.md).
+    # once WINGET_PACKAGE_ID, WINGETCREATE_VERSION, WINGETCREATE_SHA256 (variables) and
+    # WINGET_TOKEN (secret) exist; the first version is submitted by hand (docs/release-signing.md).
+    # The tool is a pinned release checked against its SHA-256 before it sees the token.
     needs: [version, publish]
     if: vars.WINGET_PACKAGE_ID != ''
     runs-on: windows-latest
@@ -168,11 +169,16 @@ jobs:
       - shell: pwsh
         run: |
           $url = "https://github.com/$env:REPO/releases/download/v$env:VERSION/Faxina_$($env:VERSION)_x64-setup.exe"
-          Invoke-WebRequest https://aka.ms/wingetcreate/latest -OutFile wingetcreate.exe
+          Invoke-WebRequest "https://github.com/microsoft/winget-create/releases/download/v$env:TOOL_VERSION/wingetcreate.exe" -OutFile wingetcreate.exe
+          if ((Get-FileHash wingetcreate.exe -Algorithm SHA256).Hash -ne $env:TOOL_SHA256.ToUpper()) {
+            Write-Error "wingetcreate.exe does not match WINGETCREATE_SHA256"; exit 1
+          }
           # The token comes from the environment: passing it as --token can end up in the log.
           .\wingetcreate.exe update $env:PACKAGE_ID --version $env:VERSION --urls $url --submit --no-open
         env:
           REPO: ${{ github.repository }}
           VERSION: ${{ needs.version.outputs.version }}
           PACKAGE_ID: ${{ vars.WINGET_PACKAGE_ID }}
+          TOOL_VERSION: ${{ vars.WINGETCREATE_VERSION }}
+          TOOL_SHA256: ${{ vars.WINGETCREATE_SHA256 }}
           WINGET_CREATE_GITHUB_TOKEN: ${{ secrets.WINGET_TOKEN }}
