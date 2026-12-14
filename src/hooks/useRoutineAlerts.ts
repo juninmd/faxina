@@ -1,5 +1,5 @@
 import { disable, enable } from "@tauri-apps/plugin-autostart";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type Dispatch, type SetStateAction, useCallback, useEffect, useRef, useState } from "react";
 import type { Report, Settings } from "../domain";
 import { notify } from "../lib/notify";
 import { alertStep, alertText, NOTIFIED_ITEM } from "../lib/routineAlert";
@@ -33,18 +33,27 @@ export function useRoutineAlerts({
   history,
   reclaimable,
   loading,
+  scanned,
   refresh,
 }: {
   settings: Settings;
-  setSettings: (s: Settings) => void;
+  setSettings: Dispatch<SetStateAction<Settings>>;
   history: Report[];
   reclaimable: number;
   loading: boolean;
+  /** At least one cache analysis has finished. */
+  scanned: boolean;
   refresh: (opts?: { quiet?: boolean }) => Promise<void> | void;
 }) {
   const [now, setNow] = useState(() => new Date());
   const [error, setError] = useState("");
   const refreshedFor = useRef<string | null>(null);
+  const [measuredAt, setMeasuredAt] = useState<Date | null>(null);
+
+  // Stamp the end of every cache analysis, the one the app runs at startup included.
+  useEffect(() => {
+    if (scanned && !loading) setMeasuredAt(new Date());
+  }, [scanned, loading]);
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(new Date()), TICK_MS);
@@ -59,6 +68,7 @@ export function useRoutineAlerts({
       notified: readNotified(),
       refreshedFor: refreshedFor.current,
       loading,
+      measuredAt,
     });
     if (step.kind === "refresh") {
       refreshedFor.current = step.due;
@@ -68,19 +78,20 @@ export function useRoutineAlerts({
       const { title, body } = alertText(reclaimable);
       notify(title, body).catch((e) => console.error(e));
     }
-  }, [settings, history, now, loading, reclaimable, refresh]);
+  }, [settings, history, now, loading, measuredAt, reclaimable, refresh]);
 
   const setBackground = useCallback(
     async (on: boolean) => {
       setError("");
       try {
         await (on ? enable() : disable());
-        setSettings({ ...settings, background: on });
+        // Functional update: a setting changed while the OS call ran must not be lost.
+        setSettings((s) => ({ ...s, background: on }));
       } catch (e) {
         setError(`Não foi possível ${on ? "ligar" : "desligar"} o início com o sistema: ${String(e)}`);
       }
     },
-    [settings, setSettings],
+    [setSettings],
   );
 
   return { setBackground, backgroundError: error };

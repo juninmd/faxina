@@ -6,7 +6,8 @@ const settings = { ...DEFAULT_SETTINGS, schedule: true, background: true, freque
 const history = [{ date: new Date(2026, 11, 1, 20, 0).toISOString() } as Report];
 const due = new Date(2026, 11, 8, 9, 0).toISOString();
 const after = new Date(2026, 11, 8, 9, 5);
-const base = { settings, history, now: after, notified: null, refreshedFor: null, loading: false };
+const before = new Date(2026, 11, 8, 8, 0);
+const base = { settings, history, now: after, notified: null, refreshedFor: null, loading: false, measuredAt: before };
 
 describe("alertStep", () => {
   test("stays quiet before the routine is due or when the login start is off", () => {
@@ -18,11 +19,21 @@ describe("alertStep", () => {
   test("measures the caches again before notifying, so the number is current", () => {
     expect(alertStep(base)).toEqual({ kind: "refresh", due });
     expect(alertStep({ ...base, refreshedFor: due, loading: true }).kind).toBe("idle");
-    expect(alertStep({ ...base, refreshedFor: due })).toEqual({ kind: "notify", due });
+    // Asked once: no second analysis while the first answer is pending.
+    expect(alertStep({ ...base, refreshedFor: due }).kind).toBe("idle");
+    expect(alertStep({ ...base, refreshedFor: due, measuredAt: after })).toEqual({ kind: "notify", due });
+  });
+
+  // The startup analysis must not be cancelled by a second one, and when it ran after the due
+  // time its sizes are already current.
+  test("waits for an analysis in flight and reuses one taken after the due time", () => {
+    expect(alertStep({ ...base, loading: true }).kind).toBe("idle");
+    expect(alertStep({ ...base, measuredAt: null }).kind).toBe("idle");
+    expect(alertStep({ ...base, measuredAt: after })).toEqual({ kind: "notify", due });
   });
 
   test("notifies once per due date, even across restarts", () => {
-    expect(alertStep({ ...base, refreshedFor: due, notified: due }).kind).toBe("idle");
+    expect(alertStep({ ...base, measuredAt: after, notified: due }).kind).toBe("idle");
     // A cleanup after the notice moves the next due date: that one notifies again.
     const later = [...history, { date: new Date(2026, 11, 8, 10, 0).toISOString() } as Report];
     expect(alertStep({ ...base, history: later, now: new Date(2026, 11, 15, 9, 1), notified: due }).kind).toBe(

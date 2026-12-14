@@ -20,16 +20,20 @@ export function alertStep(input: {
   now: Date;
   notified: string | null;
   refreshedFor: string | null;
+  /** An analysis is running (the one at startup included): never start a second one. */
   loading: boolean;
+  /** When the last cache analysis finished; null before the first one. */
+  measuredAt: Date | null;
 }): AlertStep {
-  const { settings, history, now, notified, refreshedFor, loading } = input;
+  const { settings, history, now, notified, refreshedFor, loading, measuredAt } = input;
   if (!settings.background) return { kind: "idle" };
   const next = nextCleanup(settings, history);
   if (next === null || now.getTime() < next.getTime()) return { kind: "idle" };
   const due = next.toISOString();
-  if (notified === due) return { kind: "idle" };
-  if (refreshedFor !== due) return { kind: "refresh", due };
-  return loading ? { kind: "idle" } : { kind: "notify", due };
+  if (notified === due || loading || measuredAt === null) return { kind: "idle" };
+  // Sizes measured after the due time are current: a startup analysis needs no second run.
+  if (measuredAt.getTime() >= next.getTime()) return { kind: "notify", due };
+  return refreshedFor === due ? { kind: "idle" } : { kind: "refresh", due };
 }
 
 export function alertText(reclaimable: number): { title: string; body: string } {

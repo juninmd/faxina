@@ -9,6 +9,10 @@ use tauri::{App, AppHandle, Manager, Runtime, Window, WindowEvent};
 /// The argument the login entry starts the app with.
 pub const FLAG: &str = "--background";
 
+/// Set once the window has been shown. An update restart re-runs the same argv (`--background`
+/// included) and inherits the environment, so this keeps that restart visible.
+const SHOWN_ENV: &str = "FAXINA_WINDOW_SHOWN";
+
 pub fn requested(args: impl IntoIterator<Item = String>) -> bool {
     args.into_iter().skip(1).any(|a| a == FLAG)
 }
@@ -19,6 +23,7 @@ fn launched_in_background() -> bool {
 
 /// Brings the main window back: from the tray, or when the app is launched again while running.
 pub fn show<R: Runtime>(app: &AppHandle<R>) {
+    std::env::set_var(SHOWN_ENV, "1");
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.unminimize();
         let _ = w.show();
@@ -58,6 +63,9 @@ pub fn setup<R: Runtime>(app: &mut App<R>) -> tauri::Result<()> {
         tray = tray.icon(icon.clone());
     }
     tray.build(app)?;
+    if std::env::var_os(SHOWN_ENV).is_some() {
+        show(app.handle());
+    }
     Ok(())
 }
 

@@ -175,6 +175,7 @@ export default function App() {
     history,
     reclaimable: reclaimableAmount,
     loading: junk.loading,
+    scanned: junk.scanned,
     refresh: junk.load,
   });
 
