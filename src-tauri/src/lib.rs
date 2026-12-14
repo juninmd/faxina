@@ -43,6 +43,11 @@ mod worktrees;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // First: a second launch (say, from the Start menu while the login start sits in the tray)
+        // hands over to the running app instead of opening another window and scanning twice.
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            background::show(app)
+        }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())

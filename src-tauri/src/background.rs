@@ -17,7 +17,8 @@ fn launched_in_background() -> bool {
     requested(std::env::args())
 }
 
-fn show<R: Runtime>(app: &AppHandle<R>) {
+/// Brings the main window back: from the tray, or when the app is launched again while running.
+pub fn show<R: Runtime>(app: &AppHandle<R>) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.unminimize();
         let _ = w.show();
