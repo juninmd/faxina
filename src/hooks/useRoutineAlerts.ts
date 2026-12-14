@@ -2,13 +2,13 @@ import { disable, enable } from "@tauri-apps/plugin-autostart";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Report, Settings } from "../domain";
 import { notify } from "../lib/notify";
-import { alertStep, alertText, NOTIFIED_KEY } from "../lib/routineAlert";
+import { alertStep, alertText, NOTIFIED_ITEM } from "../lib/routineAlert";
 
 const TICK_MS = 5 * 60 * 1000;
 
 function readNotified(): string | null {
   try {
-    return localStorage.getItem(NOTIFIED_KEY);
+    return localStorage.getItem(NOTIFIED_ITEM);
   } catch {
     return null;
   }
@@ -16,7 +16,7 @@ function readNotified(): string | null {
 
 function saveNotified(due: string) {
   try {
-    localStorage.setItem(NOTIFIED_KEY, due);
+    localStorage.setItem(NOTIFIED_ITEM, due);
   } catch {
     // Storage off: the worst case is one repeated notice after a restart.
   }

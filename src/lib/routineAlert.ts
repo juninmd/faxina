@@ -1,8 +1,8 @@
 import { nextCleanup, type Report, type Settings } from "../domain";
 import { formatBytes } from "./format";
 
-/** Where the last sent routine notification is remembered, so each due date notifies once. */
-export const NOTIFIED_KEY = "faxina-routine-notified-v1";
+/** localStorage item holding the last notified due date, so each due date notifies once. */
+export const NOTIFIED_ITEM = "faxina-routine-notified-v1";
 
 export type AlertStep =
   | { kind: "idle" }
