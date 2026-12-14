@@ -12,6 +12,7 @@ import Icon from "./components/Icon";
 import Orbit from "./components/Orbit";
 import Overview from "./components/Overview";
 import Rail from "./components/Rail";
+import RecycleBinCard from "./components/RecycleBinCard";
 import ReportPanel from "./components/ReportPanel";
 import Review from "./components/Review";
 import Routine from "./components/Routine";
@@ -30,7 +31,7 @@ import { useOrbitPicks } from "./hooks/useOrbitPicks";
 import { useScan } from "./hooks/useScan";
 import { api, type DeleteReport } from "./lib/api";
 import { trackPointer } from "./lib/fly";
-import { formatBytes } from "./lib/format";
+import { countOf, formatBytes } from "./lib/format";
 import { getMotionPref, MOTION_LABELS, type MotionPref, setMotionPref } from "./lib/motion";
 import { planOrbit, queuedOutsideMarks } from "./lib/orbit";
 import { PAGE_COMMANDS, spaceOf } from "./lib/spaces";
@@ -71,7 +72,7 @@ export default function App() {
     record(createReport([], "trash", r.freed, 0, r.deleted.length, 0, { failed, reason: r.failed[0]?.error }));
     setNotice(
       failed
-        ? `${formatBytes(r.freed)} enviados à Lixeira, ${failed} item(ns) mantidos: ${r.failed[0].error}.`
+        ? `${formatBytes(r.freed)} enviados à Lixeira, ${countOf(failed, "item mantido", "itens mantidos")}: ${r.failed[0].error}.`
         : `${formatBytes(r.freed)} enviados à Lixeira.`,
     );
     scan.refresh();
@@ -253,6 +254,8 @@ export default function App() {
                 root={scan.root}
               />
             )}
+            {/* What the black hole sent to the trash still takes space: emptying it sits right here. */}
+            {page === "overview" && <RecycleBinCard key={epoch} />}
 
             <DiskMap
               active={page === "map"}
@@ -427,6 +430,7 @@ export default function App() {
         <BlackHole
           sources={hole.sources}
           freed={hole.freed}
+          trashed={hole.trashed}
           failed={hole.failed}
           reason={hole.reason}
           onDone={finish}

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { formatBytes } from "../lib/format";
+import { countOf, formatBytes } from "../lib/format";
+import { holeLabel } from "../lib/holeLabel";
 import { shouldAnimate } from "../lib/motion";
 
 export interface HoleSource {
@@ -11,6 +12,8 @@ interface Props {
   sources: HoleSource[];
   /** Bytes freed; null while the deletion is still running (the hole keeps spinning). */
   freed: number | null;
+  /** The part of `freed` that went to the trash and still takes disk space. */
+  trashed: number;
   failed: number;
   reason?: string;
   onDone: () => void;
@@ -57,7 +60,7 @@ function spawn(sources: HoleSource[], cx: number, cy: number, w: number, h: numb
   return out;
 }
 
-export function BlackHole({ sources, freed, failed, reason, onDone }: Props) {
+export function BlackHole({ sources, freed, trashed, failed, reason, onDone }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const freedRef = useRef(freed);
   freedRef.current = freed;
@@ -216,6 +219,7 @@ export function BlackHole({ sources, freed, failed, reason, onDone }: Props) {
     if (phase === "done") onDone();
   }, [phase, onDone]);
 
+  const label = holeLabel(freed ?? 0, trashed);
   return (
     <div className="fixed inset-0 z-50" role="status" aria-live="polite">
       <canvas ref={canvas} className="absolute inset-0 h-full w-full" />
@@ -229,10 +233,12 @@ export function BlackHole({ sources, freed, failed, reason, onDone }: Props) {
           <span className="text-6xl font-bold tabular-nums text-[var(--color-accent)] drop-shadow-[0_0_24px_rgba(227,179,65,0.6)]">
             {formatBytes(shown)}
           </span>
-          <span className="mt-2 text-lg text-white/80">liberados ✨</span>
+          <span className="mt-2 text-lg text-white/80">{label.headline}</span>
+          {label.detail && <span className="mt-2 max-w-md text-center text-sm text-white/60">{label.detail}</span>}
           {failed > 0 && (
             <span className="mt-3 max-w-lg text-center text-sm text-[var(--color-danger)]">
-              {failed} item(ns) não puderam ser removidos{reason && `: ${reason}`}
+              {countOf(failed, "item não pôde ser removido", "itens não puderam ser removidos")}
+              {reason && `: ${reason}`}
             </span>
           )}
         </div>

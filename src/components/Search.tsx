@@ -134,7 +134,8 @@ export function Search({
         setHits((h) => (h ?? []).filter((x) => !gone.has(x.path)));
         setPicked((p) => withoutGone(p, gone));
         onDeleted(r);
-        return { freed: r.freed, failed: r.failed.length, reason: r.failed[0]?.error };
+        // These panels always use the trash.
+        return { freed: r.freed, trashed: r.freed, failed: r.failed.length, reason: r.failed[0]?.error };
       },
       () => {},
     );

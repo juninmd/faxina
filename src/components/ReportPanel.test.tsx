@@ -14,7 +14,7 @@ describe("ReportPanel", () => {
       createReport([], "trash", 1000, 0, 9, 0, { failed: 2, reason: "Feche o Chrome antes de limpar." }),
     );
     expect(html).toContain("Limpeza parcial");
-    expect(html).toContain("2 item(ns) não puderam ser removidos.");
+    expect(html).toContain("2 itens não puderam ser removidos.");
     expect(html).toContain("Feche o Chrome antes de limpar.");
     expect(html).not.toContain("Tudo no lugar");
   });

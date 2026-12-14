@@ -199,7 +199,8 @@ export function DupesPanel({
         const r = await api.deletePaths(paths, false);
         deleted = r.deleted;
         onDeleted?.(r);
-        return { freed: r.freed, failed: r.failed.length, reason: r.failed[0]?.error };
+        // These panels always use the trash.
+        return { freed: r.freed, trashed: r.freed, failed: r.failed.length, reason: r.failed[0]?.error };
       },
       () => {
         setGroups((gs) => pruneDeleted(gs ?? [], deleted));

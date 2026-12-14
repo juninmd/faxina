@@ -191,7 +191,8 @@ export function WorktreesPanel({
         }
         onDeleted?.({ freed, deleted: removed, failed });
         setNotice(warnings.join(" "));
-        return { freed, failed: failed.length, reason: failed[0]?.error };
+        // Worktrees always go to the trash.
+        return { freed, trashed: freed, failed: failed.length, reason: failed[0]?.error };
       },
       () => {
         setItems((list) => (list ?? []).filter((w) => !removed.includes(w.path)));
