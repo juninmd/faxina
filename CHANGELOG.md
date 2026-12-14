@@ -1,5 +1,12 @@
 # Changelog
 
+# [1.40.0](https://github.com/juninmd/faxina/compare/v1.39.4...v1.40.0) (2026-12-14)
+
+
+### Features
+
+* honest trash, closed-app routine notice, forgotten downloads, size trend and Windows signing ([#207](https://github.com/juninmd/faxina/issues/207)) ([34b07b9](https://github.com/juninmd/faxina/commit/34b07b988066fc7278ea9a8f0cf1537263a36522))
+
 ## [1.39.4](https://github.com/juninmd/faxina/compare/v1.39.3...v1.39.4) (2026-12-13)
 
 
