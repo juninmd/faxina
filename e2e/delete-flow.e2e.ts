@@ -14,6 +14,8 @@ test.describe("caches: pick, confirm, remove", () => {
     expect(await ipcCalls(app, "junk_clean")).toEqual([]);
 
     await dialog.getByRole("button", { name: "Engolir agora" }).click();
+    // The trash keeps the bytes on disk: the hole must not call them freed.
+    await expect(app.getByText("enviados à Lixeira", { exact: true })).toBeVisible();
     await holeDone(app);
 
     const [clean, ...more] = await ipcCalls(app, "junk_clean");

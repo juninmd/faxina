@@ -159,6 +159,36 @@ export function installIpcMock(options: IpcMockOptions = {}): void {
     get_suggestions: () => [],
     get_stale_deps: () => [],
     get_growth: () => null,
+    get_trend: () => ({
+      root: home,
+      points: [
+        { takenAt: now - 60 * DAY, total: 160e9 },
+        { takenAt: now - 30 * DAY, total: 166e9 },
+        { takenAt: now, total: 171e9 },
+      ],
+      steps: [
+        { delta: 6e9, grown: [{ path: `${home}/videos`, before: 1e9, beforeKnown: true, after: 5e9, growth: 4e9 }] },
+        { delta: 5e9, grown: [{ path: `${home}/videos`, before: 5e9, beforeKnown: true, after: 8e9, growth: 3e9 }] },
+      ],
+      steady: [`${home}/videos`],
+    }),
+    forgotten_downloads: (a) =>
+      [
+        {
+          path: `${home}/Downloads/setup-editor.exe`,
+          name: "setup-editor.exe",
+          size: 3.1e8,
+          modified: now - 400 * DAY,
+          kind: "apps",
+        },
+        {
+          path: `${home}/Downloads/distro.iso`,
+          name: "distro.iso",
+          size: 5.9e9,
+          modified: now - 200 * DAY,
+          kind: "archives",
+        },
+      ].filter((f) => now - f.modified >= Number(a.months) * 30 * DAY),
     largest_files: () => [],
     search_files: () => [],
     junk_scan: () => junk,
@@ -188,6 +218,12 @@ export function installIpcMock(options: IpcMockOptions = {}): void {
     },
     "plugin:app|version": () => "0.0.0-test",
     "plugin:updater|check": () => null,
+    "plugin:autostart|is_enabled": () => false,
+    "plugin:autostart|enable": () => null,
+    "plugin:autostart|disable": () => null,
+    "plugin:notification|is_permission_granted": () => true,
+    "plugin:notification|request_permission": () => "granted",
+    "plugin:notification|notify": () => null,
     "plugin:event|listen": () => 1,
     "plugin:event|unlisten": () => null,
   };

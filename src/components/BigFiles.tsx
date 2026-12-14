@@ -5,6 +5,7 @@ import { baseName, formatAge, formatBytes, formatCount } from "../lib/format";
 import { KIND_ORDER, KINDS, kindColor } from "../lib/kinds";
 import type { OrbitItem } from "../lib/orbit";
 import { onlyListed, withoutGone } from "../lib/pending";
+import ForgottenDownloads from "./ForgottenDownloads";
 import Icon from "./Icon";
 import OrbitButton from "./OrbitButton";
 import PageHeading from "./PageHeading";
@@ -109,7 +110,8 @@ export function BigFiles({
         setFiles((f) => (f ?? []).filter((x) => !gone.has(x.path)));
         setPicked((p) => withoutGone(p, gone));
         onDeleted(r);
-        return { freed: r.freed, failed: r.failed.length, reason: r.failed[0]?.error };
+        // These panels always use the trash.
+        return { freed: r.freed, trashed: r.freed, failed: r.failed.length, reason: r.failed[0]?.error };
       },
       load,
     );
@@ -160,6 +162,8 @@ export function BigFiles({
           </select>
         </label>
       </div>
+
+      <ForgottenDownloads swallow={swallow} onDeleted={onDeleted} onOrbit={onOrbit} onRemoved={load} />
 
       {!!bySize.length && (
         <fieldset className="m-0 flex min-w-0 flex-wrap gap-2 border-0 p-0" aria-label="Filtrar por tipo">

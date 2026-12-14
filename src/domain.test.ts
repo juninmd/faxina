@@ -266,6 +266,7 @@ describe("domain logic", () => {
       frequency: "Mensal",
       time: "20:30",
       reminder: false,
+      background: true,
     };
     expect(saveSettings(s)).toBe(true);
     expect(readSettings()).toEqual(s);

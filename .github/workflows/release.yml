@@ -101,6 +101,20 @@ jobs:
         with:
           workspaces: src-tauri
           key: ${{ matrix.args }}
+      # Windows code signing switches on once the AZURE_SIGNING_* repository variables exist
+      # (docs/release-signing.md). Without them the installer ships unsigned, as before.
+      - name: Windows signing config
+        id: signing
+        if: runner.os == 'Windows' && vars.AZURE_SIGNING_ACCOUNT != ''
+        shell: bash
+        run: |
+          cargo install artifact-signing-cli --version 0.12.0 --locked
+          bun scripts/windows-signing.ts > "$RUNNER_TEMP/signing.conf.json"
+          echo "args=--config $RUNNER_TEMP/signing.conf.json" >> "$GITHUB_OUTPUT"
+        env:
+          AZURE_SIGNING_ENDPOINT: ${{ vars.AZURE_SIGNING_ENDPOINT }}
+          AZURE_SIGNING_ACCOUNT: ${{ vars.AZURE_SIGNING_ACCOUNT }}
+          AZURE_SIGNING_PROFILE: ${{ vars.AZURE_SIGNING_PROFILE }}
       - name: Require a target release
         if: needs.version.outputs.release_id == ''
         run: |
@@ -111,10 +125,14 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          # Read by artifact-signing-cli; unused (and empty) until signing is set up.
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
         with:
           releaseId: ${{ needs.version.outputs.release_id }}
           tauriScript: bun tauri
-          args: ${{ matrix.args }}
+          args: ${{ matrix.args }} ${{ steps.signing.outputs.args }}
           # Parallel jobs would race on one latest.json; publish writes it once.
           uploadUpdaterJson: false
 
@@ -137,3 +155,30 @@ jobs:
           gh release edit "$tag" --repo "${{ github.repository }}" --draft=false --latest
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  winget:
+    # Opens the winget-pkgs pull request for the new version, so `winget upgrade` finds it. Runs
+    # once WINGET_PACKAGE_ID, WINGETCREATE_VERSION, WINGETCREATE_SHA256 (variables) and
+    # WINGET_TOKEN (secret) exist; the first version is submitted by hand (docs/release-signing.md).
+    # The tool is a pinned release checked against its SHA-256 before it sees the token.
+    needs: [version, publish]
+    if: vars.WINGET_PACKAGE_ID != ''
+    runs-on: windows-latest
+    permissions: {}
+    steps:
+      - shell: pwsh
+        run: |
+          $url = "https://github.com/$env:REPO/releases/download/v$env:VERSION/Faxina_$($env:VERSION)_x64-setup.exe"
+          Invoke-WebRequest "https://github.com/microsoft/winget-create/releases/download/v$env:TOOL_VERSION/wingetcreate.exe" -OutFile wingetcreate.exe
+          if ((Get-FileHash wingetcreate.exe -Algorithm SHA256).Hash -ne $env:TOOL_SHA256.ToUpper()) {
+            Write-Error "wingetcreate.exe does not match WINGETCREATE_SHA256"; exit 1
+          }
+          # The token comes from the environment: passing it as --token can end up in the log.
+          .\wingetcreate.exe update $env:PACKAGE_ID --version $env:VERSION --urls $url --submit --no-open
+        env:
+          REPO: ${{ github.repository }}
+          VERSION: ${{ needs.version.outputs.version }}
+          PACKAGE_ID: ${{ vars.WINGET_PACKAGE_ID }}
+          TOOL_VERSION: ${{ vars.WINGETCREATE_VERSION }}
+          TOOL_SHA256: ${{ vars.WINGETCREATE_SHA256 }}
+          WINGET_CREATE_GITHUB_TOKEN: ${{ secrets.WINGET_TOKEN }}

@@ -3,6 +3,7 @@ import { api, type Growth as GrowthData } from "../lib/api";
 import { formatAge, formatBytes } from "../lib/format";
 import Icon from "./Icon";
 import PageHeading from "./PageHeading";
+import TrendChart from "./TrendChart";
 
 export default function Growth({ root, onAnalyze }: { root: string; onAnalyze: () => void }) {
   const [growth, setGrowth] = useState<GrowthData | null>(null);
@@ -108,6 +109,8 @@ export default function Growth({ root, onAnalyze }: { root: string; onAnalyze: (
                 </small>
               </div>
             </div>
+
+            <TrendChart root={root} />
 
             <section className="flex flex-col gap-4 rounded-2xl border border-slate-800/80 bg-slate-900/60 p-6 shadow-lg backdrop-blur-md">
               <div className="flex items-center justify-between pb-3 border-b border-slate-800/60">

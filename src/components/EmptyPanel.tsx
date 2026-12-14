@@ -121,7 +121,7 @@ export function EmptyPanel({
           }
         }
         onDeleted?.({ freed, deleted: [...deleted], failed: failures });
-        return { freed: 0, failed: failures.length, reason: failures[0]?.error };
+        return { freed: 0, trashed: 0, failed: failures.length, reason: failures[0]?.error };
       },
       () => {
         setItems((is) => (is ?? []).filter((i) => !deleted.has(i.path)));

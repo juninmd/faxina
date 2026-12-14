@@ -4,6 +4,7 @@ import type { HoleSource } from "../components/BlackHole";
 interface HoleState {
   sources: HoleSource[];
   freed: number | null;
+  trashed: number;
   failed: number;
   reason?: string;
 }
@@ -44,20 +45,20 @@ export function useHole() {
   const swallow = useCallback(
     async (
       keys: Iterable<string>,
-      action: () => Promise<{ freed: number; failed: number; reason?: string }>,
+      action: () => Promise<{ freed: number; trashed: number; failed: number; reason?: string }>,
       done: () => void | Promise<void>,
     ) => {
       after.current = done;
       // A batch that never finished must not leave its rows hidden.
       for (const f of fades.current) f.cancel();
       fades.current = [];
-      setHole({ sources: collectSources(keys, fades.current), freed: null, failed: 0 });
+      setHole({ sources: collectSources(keys, fades.current), freed: null, trashed: 0, failed: 0 });
       try {
-        const { freed, failed, reason } = await action();
-        setHole((h) => h && { ...h, freed, failed, reason });
+        const { freed, trashed, failed, reason } = await action();
+        setHole((h) => h && { ...h, freed, trashed, failed, reason });
       } catch (e) {
         console.error(e);
-        setHole((h) => h && { ...h, freed: 0, failed: 1, reason: String(e) });
+        setHole((h) => h && { ...h, freed: 0, trashed: 0, failed: 1, reason: String(e) });
       }
     },
     [],

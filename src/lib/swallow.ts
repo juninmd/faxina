@@ -1,6 +1,6 @@
 import { createReport, type Report, type Rule } from "../domain";
 import type { api, JunkSkip } from "./api";
-import { formatBytes } from "./format";
+import { countOf, formatBytes } from "./format";
 import type { Mark } from "./marks";
 import { countFiles, type OrbitItem, type OrbitPlan } from "./orbit";
 import { byOptIn } from "./worktrees";
@@ -25,6 +25,8 @@ export interface SwallowInput {
 
 export interface SwallowOutcome {
   freed: number;
+  /** The part of `freed` that went to the trash and still takes disk space. */
+  trashed: number;
   failed: number;
   reason?: string;
   report: Report;
@@ -112,7 +114,9 @@ export async function runSwallow(input: SwallowInput, remover: Remover): Promise
       ? `${formatBytes(freed - alwaysTrashed)} excluídos definitivamente e ${formatBytes(alwaysTrashed)} enviados à Lixeira`
       : `${formatBytes(freed)} ${permanent ? "excluídos definitivamente" : "enviados à Lixeira"}`;
   const notice = failed
-    ? `${formatBytes(freed)} processados, ${failed} item(ns) mantidos${reason ? `: ${reason}` : ""}.`
+    ? `${formatBytes(freed)} processados, ${countOf(failed, "item mantido", "itens mantidos")}${reason ? `: ${reason}` : ""}.`
     : `${where}.`;
-  return { freed, failed, reason, report, notice };
+  // Only a permanent removal frees space at once; links and worktrees take the trash either way.
+  const trashed = permanent ? alwaysTrashed : freed;
+  return { freed, trashed, failed, reason, report, notice };
 }

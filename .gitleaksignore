@@ -1,0 +1,3 @@
+# False positive: a localStorage item name ("faxina-routine-notified-v1") in a constant once named
+# NOTIFIED_KEY, flagged as generic-api-key in commit 7829693. Renamed since; no secret involved.
+78296938dddd1f711a99c69ecddcf215ffd40eca:src/lib/routineAlert.ts:generic-api-key:5

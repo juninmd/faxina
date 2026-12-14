@@ -163,6 +163,27 @@ export interface Growth {
   grown: FolderGrowth[];
 }
 
+export interface TrendPoint {
+  takenAt: number;
+  total: number;
+}
+
+export interface TrendStep {
+  /** Total at the end of the step minus at its start; negative when the folder shrank. */
+  delta: number;
+  grown: FolderGrowth[];
+}
+
+/** The scanned folder across every saved scan of it, oldest first. */
+export interface Trend {
+  root: string;
+  points: TrendPoint[];
+  /** `steps[i]` goes from `points[i]` to `points[i + 1]`. */
+  steps: TrendStep[];
+  /** Folders below the root that grew in every step. */
+  steady: string[];
+}
+
 export interface DiskInfo {
   mount: string;
   total: number;
@@ -176,6 +197,8 @@ export const api = {
   suggestions: () => invoke<Suggestion[]>("get_suggestions"),
   staleDeps: (months: number) => invoke<Suggestion[]>("get_stale_deps", { months }),
   growth: () => invoke<Growth | null>("get_growth"),
+  trend: () => invoke<Trend | null>("get_trend"),
+  forgottenDownloads: (months: number) => invoke<BigFile[]>("forgotten_downloads", { months }),
   largestFiles: (limit: number) => invoke<BigFile[]>("largest_files", { limit }),
   searchFiles: (query: SearchQuery) => invoke<SearchHit[]>("search_files", { query }),
   exportReport: (query: SearchQuery, format: ExportFormat, path: string) =>

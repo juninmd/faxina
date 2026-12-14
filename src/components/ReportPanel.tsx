@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { count, gb, type Page, type Report, shareSummary, type Totals } from "../domain";
-import { formatBytes } from "../lib/format";
+import { countOf, formatBytes } from "../lib/format";
 import CountUp from "./CountUp";
 import Icon from "./Icon";
 import PageHeading from "./PageHeading";
@@ -61,7 +61,7 @@ export default function ReportPanel({
               </span>
               <h2 className="mt-1 text-2xl font-bold tracking-tight text-white">
                 {failed
-                  ? `${failed} item(ns) não puderam ser removidos.`
+                  ? `${countOf(failed, "item não pôde ser removido", "itens não puderam ser removidos")}.`
                   : report.destination === "trash"
                     ? "Tudo no lugar. Inclusive na Lixeira."
                     : "Limpeza permanente concluída."}
@@ -69,7 +69,9 @@ export default function ReportPanel({
               {failed && report.reason ? <p className="mt-1 text-sm text-amber-300">{report.reason}</p> : null}
               <p className="mt-1 text-sm text-slate-400">
                 {count(report.files)} arquivos processados.{" "}
-                {report.skipped ? `${report.skipped} item(ns) mantido(s) por segurança.` : "Nenhum item foi mantido."}
+                {report.skipped
+                  ? `${countOf(report.skipped, "item mantido", "itens mantidos")} por segurança.`
+                  : "Nenhum item foi mantido."}
               </p>
             </div>
           </section>

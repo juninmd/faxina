@@ -1,7 +1,9 @@
+mod background;
 mod category;
 pub mod cli;
 mod commands;
 mod disks;
+mod downloads;
 mod dupes;
 mod empty;
 mod export;
@@ -34,15 +36,29 @@ mod query;
 mod remove;
 mod scan;
 mod scan_gate;
+mod trend;
 mod view;
 mod worktrees;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // First: a second launch (say, from the Start menu while the login start sits in the tray)
+        // hands over to the running app instead of opening another window and scanning twice.
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            background::show(app)
+        }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_notification::init())
+        .plugin(
+            tauri_plugin_autostart::Builder::new()
+                .args([background::FLAG])
+                .build(),
+        )
+        .setup(|app| Ok(background::setup(app)?))
+        .on_window_event(background::on_window_event)
         .manage(commands::AppState::default())
         .invoke_handler(tauri::generate_handler![
             commands::scan_cmd::start_scan,
@@ -51,6 +67,8 @@ pub fn run() {
             commands::scan_cmd::get_suggestions,
             commands::scan_cmd::get_stale_deps,
             commands::scan_cmd::get_growth,
+            commands::insight_cmd::forgotten_downloads,
+            commands::insight_cmd::get_trend,
             commands::scan_cmd::largest_files,
             commands::scan_cmd::search_files,
             commands::scan_cmd::export_report,
