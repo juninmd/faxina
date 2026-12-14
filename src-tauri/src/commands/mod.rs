@@ -17,6 +17,7 @@ use crate::scan_gate::ScanGate;
 pub mod delete;
 pub mod dupes_cmd;
 pub mod empty_cmd;
+pub mod insight_cmd;
 pub mod junk_cmd;
 pub mod scan_cmd;
 pub mod system;

@@ -71,7 +71,7 @@ pub fn check_dangling_link(link: &Path, root: &Path) -> Result<(), String> {
     Ok(())
 }
 
-fn dunce(p: &Path) -> std::io::Result<PathBuf> {
+pub(crate) fn dunce(p: &Path) -> std::io::Result<PathBuf> {
     let c = p.canonicalize()?;
     // Strip the Windows verbatim prefix so comparisons against plain paths work.
     let s = c.to_string_lossy();

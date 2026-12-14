@@ -2,6 +2,7 @@ mod category;
 pub mod cli;
 mod commands;
 mod disks;
+mod downloads;
 mod dupes;
 mod empty;
 mod export;
@@ -34,6 +35,7 @@ mod query;
 mod remove;
 mod scan;
 mod scan_gate;
+mod trend;
 mod view;
 mod worktrees;
 
@@ -51,6 +53,8 @@ pub fn run() {
             commands::scan_cmd::get_suggestions,
             commands::scan_cmd::get_stale_deps,
             commands::scan_cmd::get_growth,
+            commands::insight_cmd::forgotten_downloads,
+            commands::insight_cmd::get_trend,
             commands::scan_cmd::largest_files,
             commands::scan_cmd::search_files,
             commands::scan_cmd::export_report,
