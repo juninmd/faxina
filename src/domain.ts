@@ -403,6 +403,8 @@ export type Settings = {
   frequency: string;
   time: string;
   reminder: boolean;
+  /** Start at login in the tray and send a system notification when the routine is due. */
+  background: boolean;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -411,6 +413,7 @@ export const DEFAULT_SETTINGS: Settings = {
   frequency: "Semanal",
   time: "18:00",
   reminder: true,
+  background: false,
 };
 
 export const SETTINGS_KEY = "faxina-settings-v1";
@@ -471,6 +474,7 @@ export function readSettings(): Settings {
       frequency: ["Semanal", "Mensal"].includes(value.frequency) ? value.frequency : "Semanal",
       time: typeof value.time === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(value.time) ? value.time : "18:00",
       reminder: value.reminder !== false,
+      background: value.background === true,
     };
   } catch {
     return DEFAULT_SETTINGS;
@@ -600,8 +604,8 @@ const CLEANUP_INTERVAL_DAYS: Record<string, number> = { Semanal: 7, Mensal: 30 }
 
 /**
  * When the next routine cleanup is worth a nudge: the last cleanup in the history plus the chosen
- * interval, moved to the chosen time of day. Null when the routine is off. The Faxina has no
- * background service, so this is a reminder shown when the app opens, not a scheduled task.
+ * interval, moved to the chosen time of day. Null when the routine is off. Without the login start
+ * (`Settings.background`) this is only a reminder shown when the app opens.
  */
 export function nextCleanup(settings: Settings, history: Report[]): Date | null {
   if (!settings.schedule) return null;

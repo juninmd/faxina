@@ -28,6 +28,7 @@ import { useMachine } from "./hooks/useMachine";
 import { useNavigation } from "./hooks/useNavigation";
 import { useNotice } from "./hooks/useNotice";
 import { useOrbitPicks } from "./hooks/useOrbitPicks";
+import { useRoutineAlerts } from "./hooks/useRoutineAlerts";
 import { useScan } from "./hooks/useScan";
 import { api, type DeleteReport } from "./lib/api";
 import { trackPointer } from "./lib/fly";
@@ -165,8 +166,17 @@ export default function App() {
   ];
 
   const reclaimableAmount = totalSize(recommended(rules, settings));
-  // The routine is local: the app opens, looks at the history and nudges. No background service.
+  // The routine is local: the app opens, looks at the history and nudges; with the login start on,
+  // `useRoutineAlerts` also sends a system notification while the window is closed.
   const cleanupDue = settings.reminder && isCleanupDue(settings, history);
+  const routine = useRoutineAlerts({
+    settings,
+    setSettings,
+    history,
+    reclaimable: reclaimableAmount,
+    loading: junk.loading,
+    refresh: junk.load,
+  });
 
   const orbitMarks = [...marked.values()];
   // A path both marked on the map and queued from a panel is deleted once (`planOrbit`), so it counts once.
@@ -353,6 +363,8 @@ export default function App() {
                 rules={rules}
                 history={history}
                 update={setSettings}
+                onBackground={routine.setBackground}
+                backgroundError={routine.backgroundError}
                 storageError={storageError}
                 motion={motion}
                 onMotion={chooseMotion}

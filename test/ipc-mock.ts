@@ -218,6 +218,12 @@ export function installIpcMock(options: IpcMockOptions = {}): void {
     },
     "plugin:app|version": () => "0.0.0-test",
     "plugin:updater|check": () => null,
+    "plugin:autostart|is_enabled": () => false,
+    "plugin:autostart|enable": () => null,
+    "plugin:autostart|disable": () => null,
+    "plugin:notification|is_permission_granted": () => true,
+    "plugin:notification|request_permission": () => "granted",
+    "plugin:notification|notify": () => null,
     "plugin:event|listen": () => 1,
     "plugin:event|unlisten": () => null,
   };

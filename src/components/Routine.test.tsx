@@ -4,13 +4,15 @@ import { DEFAULT_SETTINGS } from "../domain";
 import type { MotionPref } from "../lib/motion";
 import Routine from "./Routine";
 
-const render = (motion: MotionPref, storageError = false) =>
+const render = (motion: MotionPref, storageError = false, settings = DEFAULT_SETTINGS, backgroundError = "") =>
   renderToStaticMarkup(
     <Routine
-      settings={DEFAULT_SETTINGS}
+      settings={settings}
       rules={[]}
       history={[]}
       update={() => undefined}
+      onBackground={() => undefined}
+      backgroundError={backgroundError}
       storageError={storageError}
       motion={motion}
       onMotion={() => undefined}
@@ -31,5 +33,19 @@ describe("Routine", () => {
   test("only says something about storage when saving failed", () => {
     expect(render("system")).not.toContain("Não foi possível salvar");
     expect(render("system", true)).toContain("Não foi possível salvar");
+  });
+
+  // The login start only makes sense for a routine that exists; it must never turn on by itself.
+  test("offers the closed-app notice only once the routine is on, and off by default", () => {
+    const off = render("system");
+    expect(off).toMatch(/aria-label="Avisar mesmo com o Faxina fechado"[^>]*disabled=""/);
+    expect(off).toContain("o lembrete aparece quando você abrir o Faxina");
+    const on = render("system", false, { ...DEFAULT_SETTINGS, schedule: true, background: true });
+    expect(on).toContain("a notificação chega no horário escolhido");
+    expect(on).not.toMatch(/aria-label="Avisar mesmo com o Faxina fechado"[^>]*disabled=""/);
+  });
+
+  test("says why the login start could not change", () => {
+    expect(render("system", false, DEFAULT_SETTINGS, "Não foi possível ligar")).toContain('role="alert"');
   });
 });

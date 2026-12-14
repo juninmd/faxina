@@ -12,6 +12,8 @@ export default function Routine({
   rules,
   history,
   update,
+  onBackground,
+  backgroundError,
   storageError,
   motion,
   onMotion,
@@ -20,6 +22,8 @@ export default function Routine({
   rules: Rule[];
   history: Report[];
   update: (s: Settings) => void;
+  onBackground: (on: boolean) => void | Promise<void>;
+  backgroundError: string;
   storageError: boolean;
   motion: MotionPref;
   onMotion: (p: MotionPref) => void;
@@ -49,26 +53,13 @@ export default function Routine({
             </span>
           </div>
 
-          <div className="flex items-center justify-between gap-4 rounded-xl border border-slate-800/70 bg-slate-950/40 p-4">
-            <div className="flex flex-col">
-              <strong className="text-sm font-semibold text-white">Lembrete de limpeza</strong>
-              <p className="text-xs text-slate-400 mt-0.5">
-                Avisar quando o intervalo escolhido passar desde a sua última limpeza registrada.
-              </p>
-            </div>
-            <label className="relative inline-flex cursor-pointer items-center">
-              <input
-                type="checkbox"
-                role="switch"
-                aria-checked={settings.schedule}
-                aria-label="Ativar lembrete de limpeza"
-                checked={settings.schedule}
-                onChange={(e) => update({ ...settings, schedule: e.target.checked })}
-                className="peer sr-only"
-              />
-              <div className="peer h-6 w-11 rounded-full bg-slate-700 peer-checked:bg-amber-500 peer-focus-visible:ring-2 peer-focus-visible:ring-amber-500 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-slate-900 after:absolute after:top-[2px] after:left-[2px] after:h-5 after:w-5 after:rounded-full after:bg-white after:transition-all after:content-[''] peer-checked:after:translate-x-full peer-checked:after:border-white" />
-            </label>
-          </div>
+          <RoutineSwitch
+            title="Lembrete de limpeza"
+            hint="Avisar quando o intervalo escolhido passar desde a sua última limpeza registrada."
+            label="Ativar lembrete de limpeza"
+            checked={settings.schedule}
+            onChange={(on) => update({ ...settings, schedule: on })}
+          />
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-300">
@@ -101,26 +92,27 @@ export default function Routine({
             </label>
           </div>
 
-          <div className="flex items-center justify-between gap-4 rounded-xl border border-slate-800/70 bg-slate-950/40 p-4">
-            <div className="flex flex-col">
-              <strong className="text-sm font-semibold text-white">Avisar na tela inicial</strong>
-              <p className="text-xs text-slate-400 mt-0.5">
-                Mostrar o lembrete na visão geral quando a rotina estiver na hora de revisar.
-              </p>
-            </div>
-            <label className="relative inline-flex cursor-pointer items-center">
-              <input
-                type="checkbox"
-                role="switch"
-                aria-checked={settings.reminder}
-                aria-label="Avisar na tela inicial"
-                checked={settings.reminder}
-                onChange={(e) => update({ ...settings, reminder: e.target.checked })}
-                className="peer sr-only"
-              />
-              <div className="peer h-6 w-11 rounded-full bg-slate-700 peer-checked:bg-amber-500 peer-focus-visible:ring-2 peer-focus-visible:ring-amber-500 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-slate-900 after:absolute after:top-[2px] after:left-[2px] after:h-5 after:w-5 after:rounded-full after:bg-white after:transition-all after:content-[''] peer-checked:after:translate-x-full peer-checked:after:border-white" />
-            </label>
-          </div>
+          <RoutineSwitch
+            title="Avisar na tela inicial"
+            hint="Mostrar o lembrete na visão geral quando a rotina estiver na hora de revisar."
+            label="Avisar na tela inicial"
+            checked={settings.reminder}
+            onChange={(on) => update({ ...settings, reminder: on })}
+          />
+
+          <RoutineSwitch
+            title="Avisar mesmo com o Faxina fechado"
+            hint="Abre com o sistema, fica na bandeja e manda uma notificação no horário com o tamanho dos caches. Só mede: nada é apagado sem você."
+            label="Avisar mesmo com o Faxina fechado"
+            checked={settings.background}
+            disabled={!settings.schedule}
+            onChange={(on) => void onBackground(on)}
+          />
+          {backgroundError && (
+            <p role="alert" className="text-xs text-rose-300">
+              {backgroundError}
+            </p>
+          )}
 
           <div className="flex items-center gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs leading-relaxed text-amber-200">
             <Icon name="clock" size={18} />
@@ -132,7 +124,9 @@ export default function Routine({
                   : next
                     ? `Próximo lembrete: ${DATE.format(next)}. `
                     : "O primeiro lembrete será agendado após a sua próxima limpeza. "}
-              O Faxina não roda em segundo plano: o aviso aparece quando você abre o aplicativo.
+              {settings.background
+                ? "Com o Faxina fechado, a notificação chega no horário escolhido."
+                : "Sem o aviso com o app fechado, o lembrete aparece quando você abrir o Faxina depois do horário."}
             </span>
           </div>
         </section>
@@ -202,6 +196,46 @@ export default function Routine({
           </p>
         )}
       </section>
+    </div>
+  );
+}
+
+function RoutineSwitch({
+  title,
+  hint,
+  label,
+  checked,
+  disabled = false,
+  onChange,
+}: {
+  title: string;
+  hint: string;
+  label: string;
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (on: boolean) => void;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-4 rounded-xl border border-slate-800/70 bg-slate-950/40 p-4">
+      <div className="flex flex-col">
+        <strong className="text-sm font-semibold text-white">{title}</strong>
+        <p className="text-xs text-slate-400 mt-0.5">{hint}</p>
+      </div>
+      <label
+        className={`relative inline-flex items-center ${disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer"}`}
+      >
+        <input
+          type="checkbox"
+          role="switch"
+          aria-checked={checked}
+          aria-label={label}
+          checked={checked}
+          disabled={disabled}
+          onChange={(e) => onChange(e.target.checked)}
+          className="peer sr-only"
+        />
+        <div className="peer h-6 w-11 rounded-full bg-slate-700 peer-checked:bg-amber-500 peer-focus-visible:ring-2 peer-focus-visible:ring-amber-500 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-slate-900 after:absolute after:top-[2px] after:left-[2px] after:h-5 after:w-5 after:rounded-full after:bg-white after:transition-all after:content-[''] peer-checked:after:translate-x-full peer-checked:after:border-white" />
+      </label>
     </div>
   );
 }
