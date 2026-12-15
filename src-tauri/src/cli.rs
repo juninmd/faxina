@@ -202,7 +202,7 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<(), String> {
             if !a.rest.is_empty() {
                 return Err(USAGE.into());
             }
-            let (items, _) = junk::scan_all();
+            let (items, _) = junk::scan_all(&junk::JunkProgress::default());
             writeln!(
                 out,
                 "{}",

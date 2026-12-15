@@ -3,6 +3,7 @@ import type { Page, Rule } from "../domain";
 import { gb } from "../domain";
 import type { DiskInfo } from "../lib/api";
 import { api, type FolderGrowth } from "../lib/api";
+import { countOf } from "../lib/format";
 import CountUp from "./CountUp";
 import Icon from "./Icon";
 import PageHeading from "./PageHeading";
@@ -18,6 +19,7 @@ export default function Overview({
   reclaimable,
   scanned,
   loading,
+  folders,
   due,
   onScan,
   onCancel,
@@ -33,6 +35,8 @@ export default function Overview({
   reclaimable: number;
   scanned: boolean;
   loading: boolean;
+  /** Folders the running cache analysis has looked at. */
+  folders: number;
   due: boolean;
   onScan: () => void;
   onCancel: () => void;
@@ -217,7 +221,9 @@ export default function Overview({
               </div>
               <span className="mt-1 text-xs font-semibold tracking-wider text-slate-400 uppercase">
                 {loading
-                  ? "analisando caches do sistema"
+                  ? folders > 0
+                    ? `procurando caches · ${countOf(folders, "pasta", "pastas")}`
+                    : "analisando caches do sistema"
                   : scanned
                     ? "para revisar · tamanho estimado"
                     : "sua próxima análise começa aqui"}

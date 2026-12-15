@@ -192,6 +192,7 @@ export function installIpcMock(options: IpcMockOptions = {}): void {
     largest_files: () => [],
     search_files: () => [],
     junk_scan: () => junk,
+    cancel_junk_scan: () => null,
     junk_preview: () => ({ freed: 2.4e9, removed: 41_200, skipped: 0, failed: 0 }),
     junk_clean: (a) => ({ freed: (a.ids as string[]).length * 1e9, removed: 900, skipped: 0, failed: 0 }),
     find_duplicates: () => dupes,

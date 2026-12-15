@@ -1,6 +1,7 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, SystemTime};
 
 use rayon::prelude::*;
@@ -37,6 +38,19 @@ pub struct Location {
     pub path: String,
     pub size: u64,
     pub files: u64,
+}
+
+/// One cache analysis: folders looked at so far, and a flag that stops it early.
+#[derive(Default)]
+pub struct JunkProgress {
+    pub cancel: AtomicBool,
+    pub folders: AtomicU64,
+}
+
+impl JunkProgress {
+    pub fn cancelled(&self) -> bool {
+        self.cancel.load(Ordering::Relaxed)
+    }
 }
 
 #[derive(Default)]
@@ -436,24 +450,28 @@ fn measure_tree(dir: &Path, rule: &Rule, ci: bool, depth: usize) -> (u64, u64) {
         .reduce(|| (0, 0), |a, b| (a.0 + b.0, a.1 + b.1))
 }
 
-pub fn scan_all() -> (Vec<JunkItem>, Snapshot) {
+pub fn scan_all(progress: &JunkProgress) -> (Vec<JunkItem>, Snapshot) {
     #[cfg(test)]
     let started = std::time::Instant::now();
-    let projects = Projects::discover();
+    let projects = Projects::discover(progress);
     #[cfg(test)]
     eprintln!(
         "Mounted-volume project discovery completed in {:?}",
         started.elapsed()
     );
-    scan_snapshot(&definitions(), &projects)
+    scan_snapshot(&definitions(), &projects, progress)
 }
 
 #[cfg(test)]
 fn scan_definitions(defs: &[JunkDef], projects: &Projects) -> Vec<JunkItem> {
-    scan_snapshot(defs, projects).0
+    scan_snapshot(defs, projects, &JunkProgress::default()).0
 }
 
-fn scan_snapshot(defs: &[JunkDef], projects: &Projects) -> (Vec<JunkItem>, Snapshot) {
+fn scan_snapshot(
+    defs: &[JunkDef],
+    projects: &Projects,
+    progress: &JunkProgress,
+) -> (Vec<JunkItem>, Snapshot) {
     let running = if defs.iter().any(|d| !d.procs.is_empty()) {
         running_processes()
     } else {
@@ -462,6 +480,9 @@ fn scan_snapshot(defs: &[JunkDef], projects: &Projects) -> (Vec<JunkItem>, Snaps
     let results: Vec<_> = defs
         .par_iter()
         .filter_map(|def| {
+            if progress.cancelled() {
+                return None;
+            }
             let mut paths = Vec::new();
             for rule in &def.rules {
                 for p in resolve(def, rule, projects) {
@@ -482,19 +503,24 @@ fn scan_snapshot(defs: &[JunkDef], projects: &Projects) -> (Vec<JunkItem>, Snaps
                 .map(|target| measure(&target.path, &target.rule, target.min_age))
                 .collect();
             // Several rules may share one folder: the review shows it once, with their sum.
+            // Indexed by path: a linear search per location was quadratic on big Python trees.
             let mut locations: Vec<Location> = Vec::new();
+            let mut index: HashMap<String, usize> = HashMap::new();
             for (target, (size, files)) in paths.iter().zip(&measured) {
                 let path = target.path.to_string_lossy().into_owned();
-                match locations.iter_mut().find(|l| l.path == path) {
-                    Some(l) => {
-                        l.size += size;
-                        l.files += files;
+                match index.get(&path) {
+                    Some(&i) => {
+                        locations[i].size += size;
+                        locations[i].files += files;
                     }
-                    None => locations.push(Location {
-                        path,
-                        size: *size,
-                        files: *files,
-                    }),
+                    None => {
+                        index.insert(path.clone(), locations.len());
+                        locations.push(Location {
+                            path,
+                            size: *size,
+                            files: *files,
+                        });
+                    }
                 }
             }
             locations.sort_by(|a, b| a.path.cmp(&b.path));
@@ -806,7 +832,12 @@ fn clean_with_projects(
     permanent: bool,
     projects: &Projects,
 ) -> CleanReport {
-    clean(scan_snapshot(defs, projects).1, ids, &[], permanent)
+    clean(
+        scan_snapshot(defs, projects, &JunkProgress::default()).1,
+        ids,
+        &[],
+        permanent,
+    )
 }
 
 #[cfg(test)]
@@ -929,7 +960,7 @@ mod tests {
             .filter(|d| d.id == "project-node-caches")
             .collect();
         let projects = Projects::from_roots(&[volume.path().into()]);
-        let (items, snapshot) = scan_snapshot(&defs, &projects);
+        let (items, snapshot) = scan_snapshot(&defs, &projects, &JunkProgress::default());
         assert_eq!(items[0].paths.len(), 1);
         let unreviewed = add_project("new-project");
         let result = clean(snapshot, &["project-node-caches".into()], &[], true);
@@ -975,7 +1006,7 @@ mod tests {
     fn mounted_volume_junk_scan_read_only() {
         let disks = crate::disks::list_disks();
         assert!(!disks.is_empty());
-        let (items, _) = scan_all();
+        let (items, _) = scan_all(&JunkProgress::default());
         for disk in disks {
             let locations = items
                 .iter()
@@ -1499,7 +1530,7 @@ mod tests {
             "win-tool-downloads",
             "trivy-db",
         ];
-        let projects = Projects::discover();
+        let projects = Projects::discover(&JunkProgress::default());
         let defs: Vec<_> = definitions()
             .into_iter()
             .filter(|d| wanted.contains(&d.id))

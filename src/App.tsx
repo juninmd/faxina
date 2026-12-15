@@ -256,6 +256,7 @@ export default function App() {
                 reclaimable={reclaimableAmount}
                 scanned={scanned}
                 loading={junk.loading}
+                folders={junk.folders}
                 due={cleanupDue}
                 onScan={junk.load}
                 onCancel={junk.cancel}

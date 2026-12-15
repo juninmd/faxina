@@ -268,7 +268,7 @@ pub(crate) fn common() -> Vec<JunkDef> {
         "Caches Python nas unidades",
         DESENVOLVIMENTO,
         Base::PythonProjects,
-        &["__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache"],
+        crate::junk_projects::PYTHON_CACHES,
     ));
     v
 }

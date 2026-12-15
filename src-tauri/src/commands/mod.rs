@@ -54,6 +54,8 @@ pub struct AppState {
     growth: Mutex<Option<Growth>>,
     junk: Mutex<Option<(u64, crate::junk::Snapshot)>>,
     junk_ticket: AtomicU64,
+    /// The running cache analysis: Cancel, or a newer analysis, stops it.
+    junk_progress: Mutex<Arc<crate::junk::JunkProgress>>,
 }
 
 #[derive(Serialize)]
