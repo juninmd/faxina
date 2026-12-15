@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { count, gb, type Page, type Report, shareSummary, type Totals } from "../domain";
+import { failureHint } from "../lib/failureHint";
 import { countOf, formatBytes } from "../lib/format";
 import CountUp from "./CountUp";
 import Icon from "./Icon";
@@ -20,6 +21,7 @@ export default function ReportPanel({
   const timer = useRef<number | undefined>(undefined);
   const summary = report ? shareSummary(report, formatBytes) : undefined;
   const failed = report?.failed ?? 0;
+  const hint = failed ? failureHint(report?.reason) : null;
   useEffect(() => () => window.clearTimeout(timer.current), []);
   const share = async () => {
     if (!summary) return;
@@ -45,35 +47,61 @@ export default function ReportPanel({
         <>
           <section className="flex flex-col items-start gap-6 rounded-3xl border border-slate-800/80 bg-gradient-to-br from-slate-900/90 via-[#0e1626] to-slate-950 p-6 shadow-xl backdrop-blur-xl sm:flex-row sm:items-center sm:p-8">
             <span
+              aria-hidden="true"
               className={`flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border shadow-md ${
                 failed
                   ? "border-amber-500/30 bg-amber-500/15 text-amber-400"
                   : "border-emerald-500/30 bg-emerald-500/15 text-emerald-400"
               }`}
             >
-              <Icon name={failed ? "shield" : "check"} size={32} />
+              <Icon name={failed ? "clock" : "check"} size={32} />
             </span>
-            <div className="flex flex-col">
-              <span
-                className={`text-[10px] font-bold tracking-widest uppercase ${failed ? "text-amber-400" : "text-emerald-400"}`}
-              >
-                {failed ? "Limpeza parcial" : "Limpeza concluída"}
-              </span>
-              <h2 className="mt-1 text-2xl font-bold tracking-tight text-white">
+            <div className="flex min-w-0 flex-1 flex-col gap-2">
+              <h2 className="text-2xl font-bold tracking-tight text-white">
                 {failed
-                  ? `${countOf(failed, "item não pôde ser removido", "itens não puderam ser removidos")}.`
+                  ? `${countOf(failed, "item ficou", "itens ficaram")} para trás.`
                   : report.destination === "trash"
                     ? "Tudo no lugar. Inclusive na Lixeira."
                     : "Limpeza permanente concluída."}
               </h2>
-              {failed && report.reason ? <p className="mt-1 text-sm text-amber-300">{report.reason}</p> : null}
-              <p className="mt-1 text-sm text-slate-400">
-                {count(report.files)} arquivos processados.{" "}
-                {report.skipped
-                  ? `${countOf(report.skipped, "item mantido", "itens mantidos")} por segurança.`
-                  : "Nenhum item foi mantido."}
-              </p>
+              {hint ? (
+                <p className="text-sm leading-relaxed text-slate-300">
+                  {hint.program ? (
+                    <>
+                      <strong className="font-semibold text-amber-300">{hint.program}</strong>
+                      {hint.text.slice(hint.program.length)}
+                    </>
+                  ) : (
+                    hint.text
+                  )}
+                </p>
+              ) : null}
+              <ul className="mt-1 flex flex-wrap gap-2 text-xs text-slate-400">
+                <li className="rounded-full border border-slate-700/80 bg-slate-800/60 px-3 py-1">
+                  {countOf(report.files, "arquivo processado", "arquivos processados")}
+                </li>
+                {report.skipped ? (
+                  <li
+                    className="rounded-full border border-slate-700/80 bg-slate-800/60 px-3 py-1"
+                    title="Itens recentes demais ou protegidos ficam no lugar de propósito."
+                  >
+                    {countOf(report.skipped, "mantido", "mantidos")} por segurança
+                  </li>
+                ) : null}
+              </ul>
+              {failed && report.reason && report.reason !== hint?.text ? (
+                <details className="text-xs text-slate-500">
+                  <summary className="cursor-pointer select-none hover:text-slate-300">Detalhes técnicos</summary>
+                  <p className="mt-1 font-mono break-all">{report.reason}</p>
+                </details>
+              ) : null}
             </div>
+            {failed ? (
+              <button type="button" className="btn shrink-0 px-4 py-2.5 text-sm" onClick={() => navigate("review")}>
+                <Icon name="refresh" size={15} />
+                <span>Limpar de novo</span>
+              </button>
+            ) : null}
           </section>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">

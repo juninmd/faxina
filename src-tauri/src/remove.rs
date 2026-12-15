@@ -167,16 +167,23 @@ fn held_by(path: &Path) -> Option<String> {
     }
 }
 
-/// A failed file removal, naming who holds the file when it is in use.
+/// A failed file removal, in Portuguese and naming who holds the file when it is in use, instead
+/// of the raw "(os error 32)" the report used to show.
 fn explain(path: &Path, err: io::Error) -> io::Error {
-    // Sharing violation, or access denied (a running program's own executable).
-    if !matches!(err.raw_os_error(), Some(32 | 5)) {
+    // Sharing violation, or access denied (a running program's own executable). The codes are
+    // Windows': on unix 32 and 5 mean EPIPE and EIO.
+    if !cfg!(windows) || !matches!(err.raw_os_error(), Some(32 | 5)) {
         return err;
     }
-    match held_by(path) {
-        Some(who) => io::Error::new(err.kind(), format!("{err}; aberto em {who}")),
-        None => err,
-    }
+    let who = match held_by(path) {
+        Some(who) => who,
+        None if err.raw_os_error() == Some(32) => "outro programa".to_string(),
+        None => return err,
+    };
+    io::Error::new(
+        err.kind(),
+        format!("{} está aberto em {who}", path.display()),
+    )
 }
 
 /// A file another process holds without share-delete (Windows sharing violation).
@@ -555,6 +562,19 @@ pub(crate) mod tests {
             use std::os::unix::fs::PermissionsExt;
             let _ = fs::set_permissions(&self.dir, fs::Permissions::from_mode(0o755));
         }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_file_in_use_is_reported_in_portuguese_without_the_os_code() {
+        let tmp = tempfile::tempdir().unwrap();
+        fs::write(tmp.path().join("inner.txt"), b"x").unwrap();
+        let lock = Lock::new(tmp.path());
+        let err = remove_permanent(&tmp.path().join("inner.txt")).unwrap_err();
+        drop(lock);
+        let text = err.to_string();
+        assert!(text.contains("está aberto em"), "{text}");
+        assert!(!text.contains("os error"), "{text}");
     }
 
     #[test]
