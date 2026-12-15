@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.40.1](https://github.com/juninmd/faxina/compare/v1.40.0...v1.40.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* cache analysis no longer hangs; clearer partial-cleanup report ([#208](https://github.com/juninmd/faxina/issues/208)) ([0d99cb0](https://github.com/juninmd/faxina/commit/0d99cb09d088bf7e34cc049daf5d510ef74b5090))
+
 # [1.40.0](https://github.com/juninmd/faxina/compare/v1.39.4...v1.40.0) (2026-12-14)
 
 
