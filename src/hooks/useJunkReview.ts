@@ -1,3 +1,4 @@
+import { listen } from "@tauri-apps/api/event";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   BASE_RULES,
@@ -30,6 +31,15 @@ export function useJunkReview({ settings, setSettings, setNotice }: Deps) {
   /** Locations the review left out, per cache id. They belong to one scan. */
   const [leftOut, setLeftOut] = useState<Record<string, string[]>>({});
   const [detail, setDetail] = useState<Rule>(BASE_RULES[0]);
+  /** Folders the running analysis has looked at, so a long one visibly moves. */
+  const [folders, setFolders] = useState(0);
+
+  useEffect(() => {
+    const un = listen<{ folders: number }>("junk-progress", (e) => setFolders(e.payload.folders));
+    return () => {
+      un.then((f) => f());
+    };
+  }, []);
 
   // Read through a ref so changing a setting does not re-run the whole junk scan.
   const settingsRef = useRef(settings);
@@ -46,6 +56,7 @@ export function useJunkReview({ settings, setSettings, setNotice }: Deps) {
       const mine = ++ticket.current;
       setLoading(true);
       setScanError(false);
+      setFolders(0);
       try {
         const { items, scanId: id, groups: scannedGroups } = await api.junkScan();
         if (mine !== ticket.current) return;
@@ -85,6 +96,9 @@ export function useJunkReview({ settings, setSettings, setNotice }: Deps) {
   const cancel = () => {
     ticket.current += 1;
     setLoading(false);
+    // Without this the backend kept walking every drive after "Cancelar análise". Its result is
+    // already dropped by the ticket, so a failed stop only costs background work.
+    api.cancelJunkScan().catch(() => {});
   };
 
   const picked = useMemo(
@@ -174,6 +188,7 @@ export function useJunkReview({ settings, setSettings, setNotice }: Deps) {
     groups,
     scanned,
     loading,
+    folders,
     scanError,
     selected,
     leftOut,

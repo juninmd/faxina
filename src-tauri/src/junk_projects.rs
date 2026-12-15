@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use rayon::prelude::*;
 
-use crate::{guard::Protection, junk_defs::Base, scan::is_link};
+use crate::{guard::Protection, junk::JunkProgress, junk_defs::Base, scan::is_link};
 
 /// Ecosystems recognised by a manifest file in the project root. Each owns a few folders that
 /// the toolchain recreates (see `junk_optin_defs`).
@@ -49,6 +49,9 @@ fn markers_for(name: &str) -> &'static [Marker] {
     }
 }
 
+/// Caches Python recreates next to the sources; `project-python-caches` removes them.
+pub const PYTHON_CACHES: &[&str] = &["__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache"];
+
 #[derive(Default)]
 pub struct Projects {
     node: Vec<PathBuf>,
@@ -67,10 +70,11 @@ struct Discovery<'a> {
     protection: Protection,
     mounts: &'a [PathBuf],
     excluded: &'a HashSet<PathBuf>,
+    progress: &'a JunkProgress,
 }
 
 impl Projects {
-    pub fn discover() -> Self {
+    pub fn discover(progress: &JunkProgress) -> Self {
         let roots = crate::disks::list_disks()
             .into_iter()
             .map(|d| PathBuf::from(d.mount))
@@ -87,7 +91,8 @@ impl Projects {
                     })
             })
             .collect();
-        let mut projects = Self::from_roots_excluding(&roots, &excluded).with_volume_stores(&roots);
+        let mut projects =
+            Self::from_roots_excluding(&roots, &excluded, progress).with_volume_stores(&roots);
         // The fixed definitions already list home stores such as `~/.pnpm-store`; listing them again double counts.
         projects.package_stores =
             crate::junk_builds::without_listed(projects.package_stores, &excluded);
@@ -106,14 +111,19 @@ impl Projects {
 
     #[cfg(test)]
     pub(crate) fn from_roots(roots: &[PathBuf]) -> Self {
-        Self::from_roots_excluding(roots, &HashSet::new())
+        Self::from_roots_excluding(roots, &HashSet::new(), &JunkProgress::default())
     }
 
-    fn from_roots_excluding(roots: &[PathBuf], excluded: &HashSet<PathBuf>) -> Self {
+    fn from_roots_excluding(
+        roots: &[PathBuf],
+        excluded: &HashSet<PathBuf>,
+        progress: &JunkProgress,
+    ) -> Self {
         let ctx = Discovery {
             protection: Protection::new(),
             mounts: roots,
             excluded,
+            progress,
         };
         let mut projects = roots
             .par_iter()
@@ -160,6 +170,7 @@ impl Projects {
 
     fn walk(&mut self, dir: &Path, python: bool, depth: usize, ctx: &Discovery<'_>) {
         if depth > crate::scan::MAX_DEPTH
+            || ctx.progress.cancelled()
             || (depth == 0 && !fs::metadata(dir).is_ok_and(|m| m.is_dir()))
         {
             return;
@@ -167,11 +178,15 @@ impl Projects {
         let Ok(entries) = fs::read_dir(dir) else {
             return;
         };
+        ctx.progress
+            .folders
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         // Single metadata pass: classify regular files in place and queue only non-link subdirs.
         // On Windows DirEntry caches the listing's attributes, including all reparse tags.
         let mut has_node = false;
         let mut has_rust = false;
-        let mut has_python = python;
+        let mut own_python = false;
+        let mut python_cache = false;
         let mut subdirs = Vec::new();
         for entry in entries.flatten() {
             let Ok(meta) = entry.metadata() else {
@@ -192,20 +207,26 @@ impl Projects {
                 match name.as_ref() {
                     "package.json" => has_node = true,
                     "Cargo.toml" => has_rust = true,
-                    "pyproject.toml" | "setup.py" | "requirements.txt" => has_python = true,
+                    "pyproject.toml" | "setup.py" | "requirements.txt" => own_python = true,
                     _ => {}
                 }
             } else if meta.is_dir() {
+                python_cache |= PYTHON_CACHES
+                    .iter()
+                    .any(|c| entry.file_name().eq_ignore_ascii_case(c));
                 subdirs.push(entry);
             }
         }
+        let has_python = python || own_python;
         if has_node {
             self.node.push(dir.to_path_buf());
         }
         if has_rust {
             self.rust.push(dir.to_path_buf());
         }
-        if has_python {
+        // Below a Python project only folders holding a cache are roots: a manifest in the home
+        // folder used to list every folder of the drive, and the analysis never finished.
+        if own_python || (python && python_cache) {
             self.python.push(dir.to_path_buf());
         }
 
@@ -304,8 +325,45 @@ mod tests {
         let projects = Projects::from_roots_excluding(
             &[volume.path().into(), nested.clone()],
             &HashSet::from([covered]),
+            &JunkProgress::default(),
         );
         assert_eq!(projects.node, [nested]);
+    }
+
+    #[test]
+    fn a_python_manifest_high_up_lists_only_folders_holding_a_python_cache() {
+        // A `requirements.txt` left in the home folder used to turn every folder below it into
+        // a Python root: millions on a full drive, each probed per rule, and the analysis never ended.
+        let volume = tempfile::tempdir().unwrap();
+        fs::write(volume.path().join("requirements.txt"), "").unwrap();
+        for i in 0..50 {
+            fs::create_dir_all(volume.path().join(format!("docs/{i}/deeper"))).unwrap();
+        }
+        let package = volume.path().join("src/pkg");
+        fs::create_dir_all(package.join("__pycache__")).unwrap();
+        let projects = Projects::from_roots(&[volume.path().into()]);
+        assert_eq!(projects.python, [volume.path().to_path_buf(), package]);
+    }
+
+    #[test]
+    fn a_cancelled_analysis_stops_walking_and_counts_what_it_saw() {
+        let volume = tempfile::tempdir().unwrap();
+        fs::create_dir_all(volume.path().join("app")).unwrap();
+        fs::write(volume.path().join("app/package.json"), "{}").unwrap();
+        let progress = JunkProgress::default();
+        let found =
+            Projects::from_roots_excluding(&[volume.path().into()], &HashSet::new(), &progress);
+        assert_eq!(found.node, [volume.path().join("app")]);
+        assert_eq!(
+            progress.folders.load(std::sync::atomic::Ordering::Relaxed),
+            2
+        );
+        progress
+            .cancel
+            .store(true, std::sync::atomic::Ordering::Relaxed);
+        let stopped =
+            Projects::from_roots_excluding(&[volume.path().into()], &HashSet::new(), &progress);
+        assert!(stopped.node.is_empty());
     }
 
     #[test]

@@ -1,24 +1,52 @@
 //! Known caches: review, dry run and cleaning by definition ID, never by path.
 
 use std::sync::atomic::Ordering;
+use std::sync::Arc;
+use std::time::Duration;
 
 use serde::Serialize;
-use tauri::State;
+use tauri::{AppHandle, Emitter, State};
 
 use super::{lock, AppState};
-use crate::junk::{self, CleanReport, JunkItem};
+use crate::junk::{self, CleanReport, JunkItem, JunkProgress};
+
+#[derive(Clone, Serialize)]
+struct JunkTick {
+    folders: u64,
+}
 
 #[tauri::command]
-pub async fn junk_scan(state: State<'_, AppState>) -> Result<JunkScan, String> {
+pub async fn junk_scan(app: AppHandle, state: State<'_, AppState>) -> Result<JunkScan, String> {
     let scan_id = {
         let mut current = lock(&state.junk);
         let id = state.junk_ticket.fetch_add(1, Ordering::SeqCst) + 1;
         *current = None;
         id
     };
-    let (items, snapshot) = tauri::async_runtime::spawn_blocking(junk::scan_all)
-        .await
-        .map_err(|e| e.to_string())?;
+    // A newer analysis stops the older one instead of racing it over the same disks.
+    let progress = Arc::new(JunkProgress::default());
+    let previous = std::mem::replace(&mut *lock(&state.junk_progress), progress.clone());
+    previous.cancel.store(true, Ordering::Relaxed);
+
+    let ticker = progress.clone();
+    let done = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let ticker_done = done.clone();
+    std::thread::spawn(move || {
+        while !ticker_done.load(Ordering::Relaxed) && !ticker.cancelled() {
+            let tick = JunkTick {
+                folders: ticker.folders.load(Ordering::Relaxed),
+            };
+            let _ = app.emit("junk-progress", tick);
+            std::thread::sleep(Duration::from_millis(250));
+        }
+    });
+    let scan = progress.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || junk::scan_all(&scan)).await;
+    done.store(true, Ordering::Relaxed);
+    let (items, snapshot) = result.map_err(|e| e.to_string())?;
+    if progress.cancelled() {
+        return Err("análise cancelada".into());
+    }
     let mut current = lock(&state.junk);
     if state.junk_ticket.load(Ordering::SeqCst) == scan_id {
         *current = Some((scan_id, snapshot));
@@ -28,6 +56,14 @@ pub async fn junk_scan(state: State<'_, AppState>) -> Result<JunkScan, String> {
         items,
         groups: crate::junk_groups::ORDER,
     })
+}
+
+/// Stops the running cache analysis; it returns an error instead of a partial review.
+#[tauri::command]
+pub fn cancel_junk_scan(state: State<'_, AppState>) {
+    lock(&state.junk_progress)
+        .cancel
+        .store(true, Ordering::Relaxed);
 }
 
 #[derive(Serialize)]

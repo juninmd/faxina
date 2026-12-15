@@ -74,6 +74,7 @@ pub fn run() {
             commands::scan_cmd::export_report,
             commands::delete::delete_paths,
             commands::junk_cmd::junk_scan,
+            commands::junk_cmd::cancel_junk_scan,
             commands::junk_cmd::junk_clean,
             commands::junk_cmd::junk_preview,
             commands::dupes_cmd::find_duplicates,

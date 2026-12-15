@@ -205,6 +205,7 @@ export const api = {
     invoke<number>("export_report", { query, format, path }),
   deletePaths: (paths: string[], permanent: boolean) => invoke<DeleteReport>("delete_paths", { paths, permanent }),
   junkScan: () => invoke<{ scanId: number; items: JunkItem[]; groups: string[] }>("junk_scan"),
+  cancelJunkScan: () => invoke<void>("cancel_junk_scan"),
   junkClean: (ids: string[], skip: JunkSkip[], permanent: boolean, scanId: number) =>
     invoke<CleanReport>("junk_clean", { ids, skip, permanent, scanId }),
   junkPreview: (ids: string[], skip: JunkSkip[], scanId: number) =>
