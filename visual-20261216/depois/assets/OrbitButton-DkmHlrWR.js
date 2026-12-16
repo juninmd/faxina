@@ -1,0 +1,1 @@
+import{n as e,t}from"./Icon-CefS5Ueq.js";var n=e();function r({count:e,onClick:r}){return(0,n.jsxs)(`button`,{type:`button`,className:`btn`,onClick:r,title:`Juntar com o resto e decidir tudo de uma vez`,children:[(0,n.jsx)(t,{name:`orbit`,size:15}),(0,n.jsxs)(`span`,{children:[`Pôr `,e,` na Órbita`]})]})}export{r as t};

@@ -1,0 +1,1 @@
+var e=`faxina.motion`,t={system:`sistema`,always:`sempre`,never:`nunca`};function n(){try{let t=localStorage.getItem(e);return t===`always`||t===`never`?t:`system`}catch{return`system`}}function r(t){try{localStorage.setItem(e,t)}catch{}}function i(e=n()){return e===`system`?!window.matchMedia(`(prefers-reduced-motion: reduce)`).matches:e===`always`}export{i,n,r,t};

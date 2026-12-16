@@ -1,0 +1,1 @@
+import{n as e}from"./Icon-CefS5Ueq.js";var t=e();function n({title:e,lead:n,action:r}){return(0,t.jsxs)(`div`,{className:`page-head`,children:[(0,t.jsxs)(`div`,{className:`min-w-0`,children:[(0,t.jsx)(`h1`,{children:e}),n&&(0,t.jsx)(`p`,{children:n})]}),r]})}export{n as t};
