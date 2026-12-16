@@ -76,8 +76,8 @@ h2 {
   gap: 4px;
   padding: 9px 0 7px;
   border-radius: 14px;
-  color: var(--color-slate-500);
-  font-size: 11px;
+  color: var(--color-slate-400);
+  font-size: 12px;
   font-weight: 500;
   cursor: pointer;
   transition:
@@ -122,7 +122,7 @@ h2 {
   background: #ff6a3d;
   color: #1a0a00;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   animation: badge-pop 400ms var(--spring);
 }
@@ -286,11 +286,12 @@ h2 {
   border-radius: 6px;
   color: var(--color-text);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 12px;
 }
 
 .btn {
   display: inline-flex;
+  min-height: 40px;
   align-items: center;
   justify-content: center;
   gap: 8px;
@@ -362,7 +363,7 @@ h2 {
 /* ---------- Órbita ---------- */
 .orbit-tray {
   display: flex;
-  width: var(--orbit-w);
+  width: min(var(--orbit-w), 100vw);
   flex-shrink: 0;
   flex-direction: column;
   border-left: 1px solid var(--color-line);
@@ -398,7 +399,7 @@ h2 {
 .orbit-row button {
   padding: 4px;
   border-radius: 6px;
-  color: var(--color-slate-500);
+  color: var(--color-slate-400);
   cursor: pointer;
 }
 .orbit-row button:hover {
@@ -522,9 +523,9 @@ h2 {
   cursor: pointer;
 }
 .palette-item small {
-  color: var(--color-slate-500);
+  color: var(--color-slate-400);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
 }
 .palette-item[aria-selected="true"] {
   background: var(--color-panel-2);
@@ -547,11 +548,47 @@ h2 {
     --rail-w: 68px;
   }
   .rail-item {
-    width: 56px;
-    font-size: 10px;
+    width: 58px;
   }
   .stage-head {
     padding: 10px 16px;
+  }
+}
+
+/* Phone-width windows: the command button keeps its icon and shortcut, sticky action bars sit above
+   the floating black hole instead of beside it. */
+@media (max-width: 560px) {
+  .kbtn > span {
+    display: none;
+  }
+  .kbtn {
+    padding: 6px 8px;
+  }
+  .orbit-clear {
+    bottom: 84px;
+    margin-right: 0;
+  }
+  .orbit-fab {
+    right: 12px;
+    bottom: 12px;
+  }
+}
+
+/* Fingers, not cursors: every control the hand reaches is at least 44px tall. */
+@media (pointer: coarse), (max-width: 720px) {
+  .btn,
+  .kbtn,
+  .seg-item,
+  .orbit-fab {
+    min-height: 44px;
+  }
+  .seg-item {
+    display: inline-flex;
+    align-items: center;
+  }
+  .orbit-row button {
+    min-width: 36px;
+    min-height: 36px;
   }
 }
 

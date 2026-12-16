@@ -241,7 +241,7 @@ export default function App() {
 
         <main id="main" ref={main} tabIndex={-1} className="stage">
           <div
-            className={`mx-auto flex w-full max-w-7xl flex-1 flex-col p-6 sm:p-8 ${page === "map" ? "max-w-none p-0 sm:p-0" : ""}`}
+            className={`mx-auto flex w-full max-w-7xl flex-1 flex-col p-4 sm:p-8 ${page === "map" ? "max-w-none p-0 sm:p-0" : ""}`}
           >
             {storageError && (
               <div
@@ -425,7 +425,7 @@ export default function App() {
       {palette && <CommandPalette commands={commands} onClose={() => setPalette(false)} />}
 
       <div
-        className={`fixed top-20 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 rounded-2xl border border-slate-700/80 bg-slate-900/95 px-5 py-3 text-sm font-medium text-slate-100 shadow-2xl backdrop-blur-xl transition-all duration-300 ${
+        className={`fixed top-20 left-1/2 -translate-x-1/2 z-50 flex w-max max-w-[calc(100vw-2rem)] items-center gap-3 rounded-2xl border border-slate-700/80 bg-slate-900/95 px-5 py-3 text-sm font-medium text-slate-100 shadow-2xl backdrop-blur-xl transition-all duration-300 ${
           notice ? "translate-y-0 opacity-100" : "pointer-events-none -translate-y-4 opacity-0"
         }`}
         role="status"
