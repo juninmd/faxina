@@ -461,6 +461,9 @@ h2 {
     cursor: pointer;
     transition: transform 300ms var(--spring);
   }
+  .orbit-fab-label {
+    display: none;
+  }
   /* Sticky action bars stop short of the floating black hole instead of hiding under it. */
   .orbit-clear {
     margin-right: 170px;
@@ -555,9 +558,20 @@ h2 {
   }
 }
 
-/* Phone-width windows: the command button keeps its icon and shortcut, sticky action bars sit above
-   the floating black hole instead of beside it. */
+/* Between phone and docked widths the black hole floats bottom-right: the page ends with room for it,
+   so the last row can always scroll clear of the button. */
+@media (min-width: 561px) and (max-width: 1279px) {
+  .stage > div {
+    padding-bottom: 88px;
+  }
+}
+
+/* Phone-width windows: the command button keeps its icon and shortcut, and the black hole becomes a
+   bar below the stage instead of floating over it. */
 @media (max-width: 560px) {
+  :root {
+    --orbit-bar-h: calc(60px + env(safe-area-inset-bottom));
+  }
   .kbtn > span {
     display: none;
   }
@@ -565,12 +579,34 @@ h2 {
     padding: 6px 8px;
   }
   .orbit-clear {
-    bottom: 84px;
     margin-right: 0;
   }
+  /* No room for a floating button: the black hole docks as a bar under the stage, and the stage
+     stops above it, so the bar never covers a button or the end of a page. */
+  .stage {
+    margin-bottom: var(--orbit-bar-h);
+  }
   .orbit-fab {
-    right: 12px;
-    bottom: 12px;
+    left: var(--rail-w);
+    right: 0;
+    bottom: 0;
+    height: var(--orbit-bar-h);
+    padding: 0 16px env(safe-area-inset-bottom) 14px;
+    border: 0;
+    border-top: 1px solid var(--color-line);
+    border-radius: 0;
+    background: rgb(10 11 18 / 0.94);
+    box-shadow: none;
+  }
+  .orbit-fab:hover {
+    transform: none;
+    background: rgb(20 21 34 / 0.96);
+  }
+  .orbit-fab-label {
+    display: inline;
+    margin-right: auto;
+    font-size: 14px;
+    font-weight: 600;
   }
 }
 

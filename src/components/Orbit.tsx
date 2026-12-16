@@ -104,6 +104,7 @@ export default function Orbit({
         aria-label={`Abrir Órbita: ${count} itens, ${formatBytes(total)}`}
       >
         <span className="orbit-fab-hole" aria-hidden="true" />
+        <span className="orbit-fab-label">Órbita</span>
         <span className="font-mono text-sm font-semibold">{formatBytes(total)}</span>
         {count > 0 && <span className="rail-badge static">{count}</span>}
       </button>
@@ -134,7 +135,8 @@ export default function Orbit({
           </div>
         </div>
 
-        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-3">
+        {/* Rows slide in from the right; clipping x keeps that entrance from adding a horizontal scrollbar. */}
+        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto p-3">
           {!count && (
             <div className="rounded-2xl border border-dashed border-slate-700 p-6 text-center text-sm leading-relaxed text-slate-400">
               Marque pastas no <strong className="text-slate-200">Mapa</strong>, caches em{" "}
