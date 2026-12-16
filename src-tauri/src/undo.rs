@@ -7,6 +7,7 @@ use serde::Serialize;
 
 /// What one trash removal sent away: the path the webview named and the canonical path removed.
 #[derive(Clone, Debug, Default)]
+#[cfg_attr(target_os = "macos", allow(dead_code))] // macOS has no restore; tests still cover it.
 pub struct Trashed {
     /// Unix seconds taken just before the removal started and right after it ended: a later removal
     /// of the same path (a reinstall trashed again) is not ours to bring back.
@@ -30,8 +31,10 @@ pub struct RestoreFailure {
 }
 
 /// The trash stamps deletion in whole seconds; a clock tick between the stamp and ours is tolerated.
+#[cfg_attr(target_os = "macos", allow(dead_code))] // macOS has no restore; tests still cover it.
 const SLACK_SECS: i64 = 2;
 
+#[cfg_attr(target_os = "macos", allow(dead_code))] // macOS has no restore; tests still cover it.
 fn same_path(a: &Path, b: &Path) -> bool {
     if cfg!(windows) {
         a.to_string_lossy().to_lowercase() == b.to_string_lossy().to_lowercase()
@@ -42,6 +45,7 @@ fn same_path(a: &Path, b: &Path) -> bool {
 
 /// For each entry, the index of the newest trash item that came from that path during the removal.
 /// `items` is `(original path, deletion time)` per trash item.
+#[cfg_attr(target_os = "macos", allow(dead_code))] // macOS has no restore; tests still cover it.
 pub fn pick(batch: &Trashed, items: &[(PathBuf, i64)]) -> Vec<Option<usize>> {
     batch
         .entries
