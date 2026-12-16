@@ -19,7 +19,7 @@ interface Props {
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-xl border border-slate-800/70 bg-slate-900/50 p-2.5 shadow-xs">
-      <div className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">{label}</div>
+      <div className="text-xs font-semibold text-slate-400">{label}</div>
       <div className="mt-0.5 text-xs font-semibold text-slate-200">{value}</div>
     </div>
   );
@@ -80,7 +80,7 @@ export function Sidebar({ selection, scanTotal, suggestions, disk, marked, onTog
   return (
     <aside className="flex w-[330px] shrink-0 flex-col gap-6 overflow-y-auto border-l border-slate-800/80 bg-slate-950/90 p-5 backdrop-blur-xl">
       <section aria-label="Seleção">
-        <div className="text-[10px] font-bold tracking-widest text-amber-400 uppercase">Seleção</div>
+        <div className="text-xs font-semibold text-amber-400">Seleção</div>
         <div className="mt-2.5 flex items-center gap-2">
           <span className="h-5 w-1.5 rounded-full" style={{ background: kindColor(selection.kind) }} />
           <span className="truncate text-base font-bold text-white" title={selection.path}>
@@ -170,7 +170,7 @@ export function Sidebar({ selection, scanTotal, suggestions, disk, marked, onTog
 
       {info && (
         <section aria-label="O que é isto" className="border-t border-[var(--color-line)] pt-5">
-          <div className="text-[11px] tracking-wider text-[var(--color-muted)] uppercase">O que é isto?</div>
+          <div className="text-xs text-[var(--color-muted)]">O que é isto?</div>
           <p className="mt-3 text-sm">{info.whatItIs}</p>
           <p className="mt-2 text-sm text-[var(--color-muted)]">{info.ifRemoved}</p>
         </section>
@@ -178,7 +178,7 @@ export function Sidebar({ selection, scanTotal, suggestions, disk, marked, onTog
 
       <section aria-label="Vale uma olhada" className="border-t border-[var(--color-line)] pt-5">
         <div className="flex items-baseline justify-between">
-          <span className="text-[11px] tracking-wider text-[var(--color-muted)] uppercase">Vale uma olhada</span>
+          <span className="text-xs text-[var(--color-muted)]">Vale uma olhada</span>
           <span className="text-sm text-[var(--color-accent)] tabular-nums">{formatBytes(worth)}</span>
         </div>
         {suggestions.length === 0 && (
@@ -229,7 +229,7 @@ export function Sidebar({ selection, scanTotal, suggestions, disk, marked, onTog
 
       <section aria-label="Projetos parados" className="border-t border-[var(--color-line)] pt-5">
         <div className="flex items-baseline justify-between gap-2">
-          <span className="text-[11px] tracking-wider text-[var(--color-muted)] uppercase">Projetos parados</span>
+          <span className="text-xs text-[var(--color-muted)]">Projetos parados</span>
           <select
             aria-label="Sem mexer há"
             value={months}
@@ -293,13 +293,13 @@ export function Sidebar({ selection, scanTotal, suggestions, disk, marked, onTog
 
       {disk && (
         <section aria-label="Disco" className="mt-auto border-t border-[var(--color-line)] pt-5">
-          <div className="text-[11px] tracking-wider text-[var(--color-muted)] uppercase">Disco {disk.mount}</div>
+          <div className="text-xs text-[var(--color-muted)]">Disco {disk.mount}</div>
           <div className="mt-2 text-3xl font-light tabular-nums">
             {formatBytes(disk.free)} <span className="text-base text-[var(--color-muted)]">livres</span>
           </div>
           <div className="mt-2 h-1.5 rounded bg-[var(--color-panel-2)]">
             <div
-              className="h-full rounded bg-[#6b7a99]"
+              className="h-full rounded bg-slate-500"
               style={{ width: `${((disk.total - disk.free) / (disk.total || 1)) * 100}%` }}
             />
           </div>

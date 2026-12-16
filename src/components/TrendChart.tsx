@@ -64,7 +64,7 @@ export default function TrendChart({ root }: { root: string }) {
             type="button"
             aria-pressed={i === step}
             onClick={() => setStep(i)}
-            className={`cursor-pointer rounded-full border px-3 py-1 text-[11px] font-semibold transition-colors ${
+            className={`cursor-pointer rounded-full border px-3 py-1 text-2xs font-semibold transition-colors ${
               i === step
                 ? "border-amber-500/60 bg-amber-500/15 text-amber-300"
                 : "border-slate-700 bg-slate-800/70 text-slate-300 hover:bg-slate-750"
@@ -88,7 +88,7 @@ export default function TrendChart({ root }: { root: string }) {
                     {baseName(g.path)}
                   </span>
                   {steady.has(g.path) && (
-                    <small className="text-[11px] text-amber-300">
+                    <small className="text-xs text-amber-300">
                       Cresceu em todos os {trend.steps.length} intervalos
                     </small>
                   )}

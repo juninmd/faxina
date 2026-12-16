@@ -45,7 +45,7 @@ export default function ReportPanel({
 
       {report ? (
         <>
-          <section className="flex flex-col items-start gap-6 rounded-3xl border border-slate-800/80 bg-gradient-to-br from-slate-900/90 via-[#0e1626] to-slate-950 p-6 shadow-xl backdrop-blur-xl sm:flex-row sm:items-center sm:p-8">
+          <section className="flex flex-col items-start gap-6 rounded-3xl border border-slate-800/80 bg-gradient-to-br from-slate-900/90 via-panel-deep to-slate-950 p-6 shadow-xl backdrop-blur-xl sm:flex-row sm:items-center sm:p-8">
             <span
               aria-hidden="true"
               className={`flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border shadow-md ${
@@ -90,7 +90,7 @@ export default function ReportPanel({
                 ) : null}
               </ul>
               {failed && report.reason && report.reason !== hint?.text ? (
-                <details className="text-xs text-slate-500">
+                <details className="text-xs text-slate-400">
                   <summary className="cursor-pointer select-none hover:text-slate-300">Detalhes técnicos</summary>
                   <p className="mt-1 font-mono break-all">{report.reason}</p>
                 </details>
@@ -110,7 +110,7 @@ export default function ReportPanel({
               <strong className="mt-2 font-mono text-3xl font-extrabold text-white">
                 <CountUp value={report.selected} format={gb} />
               </strong>
-              <small className="mt-1 text-[11px] text-slate-400">Tamanho aparente estimado</small>
+              <small className="mt-1 text-xs text-slate-400">Tamanho aparente estimado</small>
             </div>
 
             <div className="flex flex-col rounded-2xl border border-slate-800/80 bg-slate-900/60 p-5 shadow-lg backdrop-blur-md">
@@ -118,7 +118,7 @@ export default function ReportPanel({
               <strong className="mt-2 font-mono text-3xl font-extrabold text-white">
                 <CountUp value={report.trashed} format={gb} />
               </strong>
-              <small className="mt-1 text-[11px] text-slate-400">Ainda ocupa espaço no disco</small>
+              <small className="mt-1 text-xs text-slate-400">Ainda ocupa espaço no disco</small>
             </div>
 
             <div className="flex flex-col rounded-2xl border border-slate-800/80 bg-slate-900/60 p-5 shadow-lg backdrop-blur-md">
@@ -126,17 +126,15 @@ export default function ReportPanel({
               <strong className="mt-2 font-mono text-3xl font-extrabold text-white">
                 <CountUp value={report.permanent} format={gb} />
               </strong>
-              <small className="mt-1 text-[11px] text-slate-400">Sem recuperação pela Lixeira</small>
+              <small className="mt-1 text-xs text-slate-400">Sem recuperação pela Lixeira</small>
             </div>
 
             <div className="flex flex-col rounded-2xl border border-amber-500/40 bg-gradient-to-br from-amber-500/10 via-slate-900/80 to-slate-950 p-5 shadow-xl backdrop-blur-md">
-              <span className="text-xs font-bold text-amber-300 uppercase tracking-wider">
-                Espaço liberado no disco
-              </span>
+              <span className="text-xs font-semibold text-amber-300">Espaço liberado no disco</span>
               <strong className="mt-2 font-mono text-3xl font-extrabold text-amber-400">
                 +<CountUp value={report.observed} format={gb} />
               </strong>
-              <small className="mt-1 text-[11px] text-amber-300/80">Espaço liberado imediatamente</small>
+              <small className="mt-1 text-xs text-amber-300/80">Espaço liberado imediatamente</small>
             </div>
           </div>
 
@@ -222,7 +220,7 @@ export default function ReportPanel({
               </div>
             ))}
           </dl>
-          <p className="text-[11px] text-slate-400">
+          <p className="text-xs text-slate-400">
             Total removido inclui o que foi para a Lixeira; só a exclusão permanente libera espaço na hora.
           </p>
         </section>
@@ -236,9 +234,9 @@ export default function ReportPanel({
         {history.length ? (
           // biome-ignore lint/a11y/noNoninteractiveTabindex: horizontal overflow must be keyboard-scrollable on narrow screens
           <section className="overflow-x-auto" aria-label="Histórico de limpezas" tabIndex={0}>
-            <table className="w-full text-left text-xs">
+            <table className="w-full text-left text-xs whitespace-nowrap">
               <thead>
-                <tr className="border-b border-slate-800/80 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                <tr className="border-b border-slate-800/80 text-xs font-semibold text-slate-400">
                   <th className="pb-3 pl-2">Quando</th>
                   <th className="pb-3">Destino</th>
                   <th className="pb-3">Processado</th>
@@ -251,7 +249,7 @@ export default function ReportPanel({
                     <td className="py-3 pl-2 text-slate-300 font-medium">{new Date(r.date).toLocaleString("pt-BR")}</td>
                     <td className="py-3">
                       <span
-                        className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
+                        className={`inline-flex rounded-full px-2 py-0.5 text-2xs font-semibold ${
                           r.destination === "trash"
                             ? "border border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
                             : "border border-rose-500/30 bg-rose-500/10 text-rose-400"

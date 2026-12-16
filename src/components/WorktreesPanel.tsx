@@ -272,7 +272,7 @@ export function WorktreesPanel({
       </div>
 
       <p className="flex items-start gap-2 rounded-xl border border-slate-800/70 bg-slate-950/40 p-3 text-xs leading-relaxed text-slate-400">
-        <span className="mt-0.5 shrink-0 text-slate-500">
+        <span className="mt-0.5 shrink-0 text-slate-400">
           <Icon name="search" size={14} />
         </span>
         <span>
@@ -349,15 +349,15 @@ export function WorktreesPanel({
                   className="mt-0.5 h-4 w-4 cursor-pointer rounded border-slate-700 accent-amber-500 disabled:cursor-not-allowed"
                 />
                 <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-                  <code className="truncate font-mono text-[11px] text-slate-300 group-hover:text-white" title={w.path}>
+                  <code className="truncate font-mono text-2xs text-slate-300 group-hover:text-white" title={w.path}>
                     {w.path}
                   </code>
-                  <span className="flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
-                    <span className="rounded-full border border-slate-700 px-2 py-0.5 text-[10px] font-bold tracking-wider uppercase">
+                  <span className="flex flex-wrap items-center gap-2 text-2xs text-slate-400">
+                    <span className="rounded-full border border-slate-700 px-2 py-0.5 text-2xs font-semibold">
                       {w.kind === "repository" ? "repositório" : "worktree"}
                     </span>
                     {w.branch && (
-                      <span className="rounded-full border border-slate-700 bg-slate-800/80 px-2 py-0.5 font-mono text-[10px] text-slate-200">
+                      <span className="rounded-full border border-slate-700 bg-slate-800/80 px-2 py-0.5 font-mono text-2xs text-slate-200">
                         {w.branch}
                       </span>
                     )}
@@ -374,12 +374,12 @@ export function WorktreesPanel({
                     <span>último commit {formatAge(w.modified)}</span>
                   </span>
                   {w.allowance === "synced" ? (
-                    <span className="w-fit rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold tracking-wider text-emerald-400 uppercase">
+                    <span className="w-fit rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-2xs font-semibold text-emerald-400">
                       tudo no remoto · pode remover
                     </span>
                   ) : (
                     <span
-                      className={`w-fit rounded-full border px-2 py-0.5 text-[10px] font-bold tracking-wider uppercase ${
+                      className={`w-fit rounded-full border px-2 py-0.5 text-2xs font-semibold ${
                         w.allowance === "never"
                           ? "border-slate-600 bg-slate-800/60 text-slate-300"
                           : w.allowance === "definitive"
@@ -396,7 +396,7 @@ export function WorktreesPanel({
                   )}
                   {w.allowance !== "synced" && !!w.reason && (
                     <span
-                      className={`w-fit text-[11px] font-medium break-words ${
+                      className={`w-fit text-2xs font-medium break-words ${
                         w.allowance === "never" ? "text-slate-400" : "text-amber-400"
                       }`}
                     >
@@ -455,7 +455,7 @@ function SearchProgress({ tick }: { tick: WorktreeTick | null }) {
         />
       </div>
       {tick?.current && (
-        <code className="truncate font-mono text-[10px] text-slate-400" title={tick.current}>
+        <code className="truncate font-mono text-2xs text-slate-400" title={tick.current}>
           {tick.current}
         </code>
       )}

@@ -120,7 +120,7 @@ export default function ForgottenDownloads({
               type="button"
               aria-pressed={m === months}
               onClick={() => setMonths(m)}
-              className={`cursor-pointer rounded-full border px-3 py-1 text-[11px] font-semibold transition-colors ${
+              className={`cursor-pointer rounded-full border px-3 py-1 text-2xs font-semibold transition-colors ${
                 m === months
                   ? "border-amber-500/60 bg-amber-500/15 text-amber-300"
                   : "border-slate-700 bg-slate-800/70 text-slate-300 hover:bg-slate-750"
@@ -155,7 +155,7 @@ export default function ForgottenDownloads({
               />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-semibold text-white">{f.name}</span>
-                <span className="block truncate font-mono text-[11px] text-slate-400" title={f.path}>
+                <span className="block truncate font-mono text-2xs text-slate-400" title={f.path}>
                   {f.path}
                 </span>
               </span>

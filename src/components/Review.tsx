@@ -254,7 +254,7 @@ export default function Review({
                   </select>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-2xs text-slate-400">
                   <span>
                     Mostrando <strong className="text-slate-200">{visibleRules.length}</strong> de {displayRules.length}{" "}
                     itens · <span className="font-mono font-semibold text-amber-300">{gb(visibleSize)}</span>
@@ -308,22 +308,20 @@ export default function Review({
                             onClick={() => toggleCollapsed(section.group)}
                             className="flex min-w-0 cursor-pointer items-center gap-1.5 text-left"
                           >
-                            <span className={`text-slate-500 transition-transform ${isCollapsed ? "-rotate-90" : ""}`}>
+                            <span className={`text-slate-400 transition-transform ${isCollapsed ? "-rotate-90" : ""}`}>
                               <Icon name="chevron" size={13} />
                             </span>
-                            <h3 className="truncate text-[11px] font-bold tracking-widest text-slate-400 uppercase">
-                              {section.group}
-                            </h3>
+                            <h3 className="truncate text-xs font-semibold text-slate-400">{section.group}</h3>
                           </button>
                           <div className="flex shrink-0 items-center gap-2">
-                            <span className="font-mono text-[11px] font-semibold text-slate-500">
+                            <span className="font-mono text-2xs font-semibold text-slate-400">
                               {section.rules.length} · {gb(section.size)}
                             </span>
                             {onSelectMany && eligible.length > 0 && (
                               <button
                                 type="button"
                                 onClick={() => onSelectMany(eligible, !allSelected)}
-                                className="cursor-pointer rounded-lg border border-slate-700/80 px-2 py-0.5 text-[10px] font-semibold text-slate-300 transition-colors hover:border-slate-500 hover:bg-slate-800 hover:text-white"
+                                className="cursor-pointer rounded-lg border border-slate-700/80 px-2 py-0.5 text-2xs font-semibold text-slate-300 transition-colors hover:border-slate-500 hover:bg-slate-800 hover:text-white"
                               >
                                 {allSelected ? "Limpar" : "Selecionar"}
                               </button>
@@ -388,7 +386,7 @@ export default function Review({
                                     )}
                                     {(r.blocked || ignored || r.busy || r.caution) && (
                                       <span
-                                        className={`mt-1 text-[11px] font-medium ${
+                                        className={`mt-1 text-2xs font-medium ${
                                           r.blocked || ignored ? "text-slate-400" : "text-amber-400"
                                         }`}
                                       >
@@ -427,7 +425,7 @@ export default function Review({
             </section>
 
             <aside className="sticky top-20 flex flex-col gap-4 rounded-2xl border border-slate-800/80 bg-slate-900/80 p-6 shadow-xl backdrop-blur-md lg:col-span-5">
-              <span className="text-[10px] font-bold tracking-widest text-amber-400 uppercase">Por dentro do item</span>
+              <span className="text-xs font-semibold text-amber-400">Por dentro do item</span>
               <div className="flex items-center gap-3">
                 <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-slate-700 bg-slate-800 text-amber-400 shadow-sm">
                   <Icon name={detail.blocked ? "shield" : "box"} size={24} />
@@ -443,15 +441,15 @@ export default function Review({
               <div className="h-px bg-slate-800" />
 
               <div>
-                <h3 className="text-xs font-bold text-slate-300 uppercase tracking-wider">O que acontece ao limpar?</h3>
+                <h3 className="text-xs font-semibold text-slate-300">O que acontece ao limpar?</h3>
                 <p className="mt-1 text-sm leading-relaxed text-slate-300">{detail.consequence}</p>
               </div>
 
               <div>
-                <h3 className="text-xs font-bold text-slate-300 uppercase tracking-wider">
+                <h3 className="text-xs font-semibold text-slate-300">
                   {locations.length > 1 ? "Locais no disco" : "Local no disco"}
                 </h3>
-                {choosable && <p className="mt-0.5 text-[11px] text-slate-400">Marque só os locais que quer limpar.</p>}
+                {choosable && <p className="mt-0.5 text-xs text-slate-400">Marque só os locais que quer limpar.</p>}
                 <div className="mt-1 flex flex-col gap-1.5">
                   {locations.map((loc) => {
                     const on = !!detailPicked && !skipped[detail.id]?.includes(loc.path);
@@ -477,9 +475,7 @@ export default function Review({
                           className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded border-slate-700 accent-amber-500"
                         />
                         {code}
-                        <span className="shrink-0 font-mono text-[11px] font-semibold text-slate-400">
-                          {gb(loc.size)}
-                        </span>
+                        <span className="shrink-0 font-mono text-2xs font-semibold text-slate-400">{gb(loc.size)}</span>
                       </label>
                     ) : (
                       <div

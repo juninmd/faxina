@@ -93,9 +93,7 @@ export default function Growth({ root, onAnalyze }: { root: string; onAnalyze: (
                     : "border-emerald-500/40 bg-gradient-to-br from-emerald-500/10 via-slate-900 to-slate-950"
                 }`}
               >
-                <span
-                  className={`text-xs font-bold uppercase tracking-wider ${grew ? "text-amber-400" : "text-emerald-400"}`}
-                >
+                <span className={`text-xs font-semibold ${grew ? "text-amber-400" : "text-emerald-400"}`}>
                   {grew ? "Cresceu" : "Diminuiu"}
                 </span>
                 <strong
@@ -140,7 +138,7 @@ export default function Growth({ root, onAnalyze }: { root: string; onAnalyze: (
                           style={{ width: `${Math.max(2, (f.growth / maxGrowth) * 100)}%` }}
                         />
                       </div>
-                      <small className="text-[11px] text-slate-400">
+                      <small className="text-xs text-slate-400">
                         {f.beforeKnown ? formatBytes(f.before) : `menos de ${formatBytes(f.before)}`} →{" "}
                         {formatBytes(f.after)}
                       </small>

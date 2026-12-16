@@ -65,7 +65,7 @@ export default function Updates() {
     <div className="flex flex-col gap-6">
       <PageHeading title="Uma origem. Tudo verificável." lead="Atualizações assinadas. Você escolhe quando instalar." />
 
-      <section className="flex flex-col items-start gap-6 rounded-3xl border border-slate-800/80 bg-gradient-to-br from-slate-900/90 via-[#0e1626] to-slate-950 p-6 shadow-xl backdrop-blur-xl sm:p-8 md:flex-row md:items-center">
+      <section className="flex flex-col items-start gap-6 rounded-3xl border border-slate-800/80 bg-gradient-to-br from-slate-900/90 via-panel-deep to-slate-950 p-6 shadow-xl backdrop-blur-xl sm:p-8 md:flex-row md:items-center">
         <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-3xl border border-slate-700 bg-slate-800/80 text-amber-400 shadow-md">
           <Icon name="download" size={40} />
         </span>

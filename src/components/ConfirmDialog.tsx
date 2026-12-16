@@ -103,7 +103,7 @@ export default function ConfirmDialog({
         </button>
       </div>
 
-      <p className="mt-4 text-[10px] font-bold tracking-widest text-amber-400 uppercase">Última revisão</p>
+      <p className="mt-4 text-xs font-semibold text-amber-400">Última revisão</p>
       <h2 id="confirm-title" className="mt-1 text-2xl font-bold tracking-tight text-white">
         Para onde vai o que está na Órbita?
       </h2>
@@ -131,7 +131,7 @@ export default function ConfirmDialog({
           <div className="flex flex-col">
             <div className="flex items-center gap-2">
               <strong className="text-sm font-semibold text-white">Enviar à Lixeira</strong>
-              <span className="rounded-full border border-emerald-500/30 bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold tracking-wider text-emerald-300 uppercase">
+              <span className="rounded-full border border-emerald-500/30 bg-emerald-500/20 px-2 py-0.5 text-2xs font-semibold text-emerald-300">
                 Recomendado
               </span>
             </div>

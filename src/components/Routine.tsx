@@ -116,7 +116,7 @@ export default function Routine({
                 </option>
               ))}
             </select>
-            <span className="font-normal text-slate-500">
+            <span className="font-normal text-slate-400">
               Uma notificação quando um disco cruza o limite; volta a avisar só depois que ele se recuperar.
             </span>
           </label>

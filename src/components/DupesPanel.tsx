@@ -318,7 +318,7 @@ export function DupesPanel({
           }}
           placeholder="node_modules, Backups"
           aria-invalid={!!ignore.error}
-          className="rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 font-normal text-slate-200 outline-none placeholder:text-slate-500 focus:border-amber-500"
+          className="rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 font-normal text-slate-200 outline-none placeholder:text-slate-400 focus:border-amber-500"
         />
         {ignore.error && <span className="font-normal text-rose-400">{ignore.error}</span>}
       </label>
@@ -373,7 +373,7 @@ export function DupesPanel({
                 <button
                   type="button"
                   onClick={() => toggleGroup(g)}
-                  className="cursor-pointer text-[11px] font-semibold text-slate-400 underline-offset-2 hover:text-white hover:underline"
+                  className="cursor-pointer text-2xs font-semibold text-slate-400 underline-offset-2 hover:text-white hover:underline"
                 >
                   {g.files.some((f) => picked.has(f.path)) ? "Limpar seleção" : "Selecionar cópias"}
                 </button>
@@ -397,7 +397,7 @@ export function DupesPanel({
                     className="h-4 w-4 cursor-pointer rounded border-slate-700 accent-amber-500"
                   />
                   <span
-                    className={`min-w-0 flex-1 truncate font-mono text-[11px] ${
+                    className={`min-w-0 flex-1 truncate font-mono text-2xs ${
                       picked.has(f.path) ? "text-rose-400 line-through opacity-70" : "text-slate-300"
                     }`}
                     title={f.path}
@@ -405,11 +405,11 @@ export function DupesPanel({
                     {f.path}
                   </span>
                   {!picked.has(f.path) && f.path === keeperOf(g, rule) && (
-                    <span className="rounded-full border border-blue-500/30 bg-blue-500/10 px-2 py-0.5 text-[9px] font-bold text-blue-400 uppercase tracking-wider">
+                    <span className="rounded-full border border-info/30 bg-info/10 px-2 py-0.5 text-2xs font-semibold text-info">
                       mantida
                     </span>
                   )}
-                  <span className="shrink-0 text-[11px] text-slate-400">{formatAge(f.modified)}</span>
+                  <span className="shrink-0 text-2xs text-slate-400">{formatAge(f.modified)}</span>
                 </label>
               ))}
             </div>

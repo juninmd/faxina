@@ -113,7 +113,7 @@ export default function Coverage({
                 </span>
                 {(r.blocked || excluded.includes(r.id)) && (
                   <span
-                    className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                    className={`rounded-full border px-2.5 py-0.5 text-2xs font-semibold ${
                       r.blocked
                         ? "border-amber-500/30 bg-amber-500/10 text-amber-400"
                         : "border-slate-700 bg-slate-800 text-slate-300"

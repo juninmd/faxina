@@ -190,7 +190,7 @@ export default function Orbit({
         </div>
 
         <div className="grid gap-2 border-t border-slate-800 p-3">
-          <p className="flex items-center gap-2 text-[11px] text-slate-400">
+          <p className="flex items-center gap-2 text-xs text-slate-400">
             <Icon name="shield" size={14} />
             Lixeira por padrão. Você confirma o destino antes.
           </p>
@@ -211,7 +211,7 @@ export default function Orbit({
 function Group({ title, total, children }: { title: string; total: number; children: React.ReactNode }) {
   return (
     <section className="flex flex-col gap-1.5">
-      <h3 className="flex justify-between px-1 text-[10px] font-semibold tracking-widest text-slate-400 uppercase">
+      <h3 className="flex justify-between px-1 text-xs font-semibold text-slate-400">
         <span>{title}</span>
         <span className="font-mono">{formatBytes(total)}</span>
       </h3>
@@ -240,9 +240,9 @@ function Row({
       <i style={{ background: color }} />
       <span className="min-w-0">
         <span className="block truncate text-slate-100">{name}</span>
-        <span className="block truncate font-mono text-[10px] text-slate-500">{sub}</span>
+        <span className="block truncate font-mono text-2xs text-slate-400">{sub}</span>
       </span>
-      <span className="font-mono text-[11px] text-slate-300">{formatBytes(size)}</span>
+      <span className="font-mono text-2xs text-slate-300">{formatBytes(size)}</span>
       <button type="button" aria-label={`Tirar ${name} da Órbita`} onClick={onRemove}>
         <Icon name="close" size={13} />
       </button>
