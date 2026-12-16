@@ -29,10 +29,10 @@ export default function ScanProgress({
   const rate = secs >= 1 ? progress.files / secs : 0;
 
   return (
-    <div className="panel map-scan-state grain flex flex-col items-center justify-center gap-7 p-12 text-center">
+    <div className="panel map-scan-state grain flex flex-col items-center justify-center gap-7 p-6 text-center sm:p-12">
       <div className="relative h-36 w-36" aria-hidden="true">
         <div className="absolute inset-0 animate-spin rounded-full border-4 border-transparent border-t-[var(--color-accent)] border-r-[var(--color-accent)]/40" />
-        <div className="absolute inset-4 animate-[spin_2.4s_linear_infinite_reverse] rounded-full border-4 border-transparent border-b-[#8b5cd6]" />
+        <div className="absolute inset-4 animate-[spin_2.4s_linear_infinite_reverse] rounded-full border-4 border-transparent border-b-[var(--color-horizon)]" />
         <div className="absolute inset-0 flex flex-col items-center justify-center">
           <span className="text-2xl font-semibold tabular-nums">
             <CountUp value={progress.bytes} format={formatBytes} />
@@ -48,14 +48,14 @@ export default function ScanProgress({
           {path}
         </p>
       </div>
-      <dl className="stagger grid w-full max-w-md grid-cols-3 gap-3">
+      <dl className="stagger grid w-full max-w-md grid-cols-1 gap-3 min-[420px]:grid-cols-3">
         {[
           ["Arquivos", formatCount(progress.files)],
           ["Ritmo", rate ? `${formatCount(Math.round(rate))}/s` : "—"],
           ["Tempo", formatElapsed(secs)],
         ].map(([label, value]) => (
           <div key={label} className="rounded-lg border border-[var(--color-line)] bg-[var(--color-panel-2)] px-3 py-2">
-            <dt className="text-[10px] tracking-wider text-[var(--color-muted)] uppercase">{label}</dt>
+            <dt className="text-xs text-[var(--color-muted)]">{label}</dt>
             <dd className="mt-1 text-lg font-medium tabular-nums">{value}</dd>
           </div>
         ))}
@@ -67,7 +67,7 @@ export default function ScanProgress({
           setAsked(true);
           onCancel();
         }}
-        className="button secondary"
+        className="btn"
       >
         {asked ? "Cancelando…" : "Cancelar mapeamento"}
       </button>
