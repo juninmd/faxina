@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { baseName, countOf, formatAge, formatBytes, formatCount, parentOf } from "./format";
+import { baseName, countOf, formatAge, formatBytes, formatCount, formatNumber, parentOf } from "./format";
 
 describe("formatBytes", () => {
   test("uses pt-BR decimals and binary units", () => {
@@ -70,5 +70,15 @@ describe("paths", () => {
   test("baseName handles both separators", () => {
     expect(baseName("C:\\a\\foto.jpg")).toBe("foto.jpg");
     expect(baseName("/a/b/")).toBe("b");
+  });
+});
+
+describe("formatNumber", () => {
+  test("writes what toLocaleString writes, with a reused formatter per precision", () => {
+    for (const n of [0, 7, 1234.5678, 999_999.95, 12_345_678.9]) {
+      expect(formatNumber(n)).toBe(n.toLocaleString("pt-BR"));
+      expect(formatNumber(n, 1)).toBe(n.toLocaleString("pt-BR", { maximumFractionDigits: 1 }));
+      expect(formatNumber(n, 0)).toBe(n.toLocaleString("pt-BR", { maximumFractionDigits: 0 }));
+    }
   });
 });

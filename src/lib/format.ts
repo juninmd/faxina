@@ -1,5 +1,19 @@
 const UNITS = ["B", "KB", "MB", "GB", "TB"];
 
+// `Number#toLocaleString` with options builds a new `Intl.NumberFormat` on every call, which is the
+// bulk of a render that lists hundreds of sizes (and of every CountUp frame). One formatter per
+// precision, built on first use, gives the same text.
+const formatters = new Map<number, Intl.NumberFormat>();
+/** `n` in pt-BR with at most `digits` decimals, e.g. 1234.5 → "1.234,5". */
+export function formatNumber(n: number, digits = 3): string {
+  let f = formatters.get(digits);
+  if (!f) {
+    f = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: digits });
+    formatters.set(digits, f);
+  }
+  return f.format(n);
+}
+
 const digitsFor = (v: number, i: number) => (v >= 100 || i === 0 ? 0 : v >= 10 ? 1 : 2);
 
 export function formatBytes(bytes: number): string {
@@ -11,7 +25,7 @@ export function formatBytes(bytes: number): string {
     i += 1;
     v = bytes / 1024 ** i;
   }
-  return `${v.toLocaleString("pt-BR", { maximumFractionDigits: digitsFor(v, i) })} ${UNITS[i]}`;
+  return `${formatNumber(v, digitsFor(v, i))} ${UNITS[i]}`;
 }
 
 /** Splits "12,4 GB" into number and unit so the UI can style them apart. */
@@ -21,11 +35,11 @@ export function splitBytes(bytes: number): [string, string] {
 }
 
 export function formatCount(n: number): string {
-  const oneDecimal = (x: number) => x.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+  const oneDecimal = (x: number) => formatNumber(x, 1);
   // 999.950 rounds up to "1.000 mil": promote to "1 mi".
   if (n >= 1e6 || Math.round((n / 1e3) * 10) / 10 >= 1000) return `${oneDecimal(n / 1e6)} mi`;
   if (n >= 1e3) return `${oneDecimal(n / 1e3)} mil`;
-  return n.toLocaleString("pt-BR");
+  return formatNumber(n);
 }
 
 /** "1 grupo", "3 grupos": the count with the noun agreeing in number. */

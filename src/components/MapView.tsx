@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { useScan } from "../hooks/useScan";
 import type { ViewNode } from "../lib/api";
-import { formatBytes, formatCount } from "../lib/format";
+import { formatBytes, formatCount, formatNumber } from "../lib/format";
 import { KIND_ORDER, KINDS } from "../lib/kinds";
 import type { Mark, Marks } from "../lib/marks";
 import { reresolveSelection } from "../lib/treemapNav";
@@ -183,7 +183,7 @@ export function MapView({ scan, marked, onToggleMark }: Props) {
             </span>
           ))}
           <span className="ml-auto font-mono text-[11px] text-slate-400">
-            análise em {elapsed.toLocaleString("pt-BR", { maximumFractionDigits: 2 })} s
+            análise em {formatNumber(elapsed, 2)} s
           </span>
         </footer>
       </div>
