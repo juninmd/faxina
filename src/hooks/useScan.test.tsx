@@ -30,12 +30,15 @@ afterEach(() => {
   for (const s of spies) s.mockRestore();
 });
 
+// The probe hands the hook's latest state to the test; it lives at module level so React keeps
+// the same component (and its state) across renders.
+let scan!: ReturnType<typeof useScan>;
+function Probe() {
+  scan = useScan();
+  return null;
+}
+
 test("a start refused while the first scan finishes does not leave the busy message up", async () => {
-  let scan!: ReturnType<typeof useScan>;
-  function Probe() {
-    scan = useScan();
-    return null;
-  }
   mockIpc();
   await render(<Probe />);
 

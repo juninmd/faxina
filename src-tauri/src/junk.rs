@@ -69,7 +69,10 @@ struct Target {
 
 /// Lower-case names of the running processes, without a `.exe` suffix.
 pub(crate) fn running_processes() -> HashSet<String> {
-    let mut system = sysinfo::System::new();
+    // `Err` only on a platform sysinfo does not support: no process list, as before 0.40.
+    let Ok(mut system) = sysinfo::System::new() else {
+        return HashSet::new();
+    };
     system.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
     system
         .processes()

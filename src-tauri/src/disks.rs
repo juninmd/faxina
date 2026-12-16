@@ -15,9 +15,11 @@ pub struct DiskInfo {
 /// Mounted volumes worth scanning: one entry per mount point, zero-size pseudo filesystems dropped.
 #[tauri::command]
 pub fn list_disks() -> Vec<DiskInfo> {
-    let disks = sysinfo::Disks::new_with_refreshed_list();
+    // sysinfo answers `Err` only on a platform it does not support; there is nothing to list then.
+    let Ok(disks) = sysinfo::Disks::new_with_refreshed_list() else {
+        return Vec::new();
+    };
     let mut out: Vec<DiskInfo> = disks
-        .list()
         .iter()
         .filter(|d| d.total_space() > 0)
         .map(|d| DiskInfo {
