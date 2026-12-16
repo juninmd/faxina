@@ -24,6 +24,7 @@ import { createReport, isCleanupDue, recommended, recordsCleanup, totalSize } fr
 import { useCleanupLog } from "./hooks/useCleanupLog";
 import { useHole } from "./hooks/useHole";
 import { useJunkReview } from "./hooks/useJunkReview";
+import { useLowDiskAlerts } from "./hooks/useLowDiskAlerts";
 import { useMachine } from "./hooks/useMachine";
 import { useNavigation } from "./hooks/useNavigation";
 import { useNotice } from "./hooks/useNotice";
@@ -37,9 +38,10 @@ import { getMotionPref, MOTION_LABELS, type MotionPref, setMotionPref } from "./
 import { planOrbit, queuedOutsideMarks } from "./lib/orbit";
 import { PAGE_COMMANDS, spaceOf } from "./lib/spaces";
 import { runSwallow } from "./lib/swallow";
+import { undoNotice } from "./lib/undo";
 
 export default function App() {
-  const { notice, setNotice } = useNotice();
+  const { notice, action: noticeAction, setNotice } = useNotice();
   const { page, setPage, goSpace, palette, setPalette } = useNavigation();
   const { settings, setSettings, history, totals, storageError, record } = useCleanupLog();
   // Hook order is effect order: the scan listener, then home and disks, then the cache analysis.
@@ -67,6 +69,23 @@ export default function App() {
     if (page) main.current?.focus({ preventScroll: true });
   }, [page]);
 
+  // Brings back what the last removal to the trash took; the rescan shows it on the map again.
+  const undoLast = async () => {
+    setNotice("Restaurando da Lixeira…");
+    try {
+      const r = await api.restoreLast();
+      setNotice(undoNotice(r));
+      setEpoch((n) => n + 1);
+      if (r.restored.length && scan.root) scan.scan(scan.root);
+      refreshDisks();
+    } catch (e) {
+      setNotice(String(e));
+    }
+  };
+  const undo = { label: "Desfazer", run: () => void undoLast() };
+  // Caches, links and worktrees have no undo: the button names the part it brings back.
+  const undoFiles = { ...undo, label: "Desfazer arquivos" };
+
   // Deletions made outside the map still land in the history and refresh the map's totals.
   const recordDeleted = (r: DeleteReport) => {
     const failed = r.failed.length;
@@ -75,6 +94,7 @@ export default function App() {
       failed
         ? `${formatBytes(r.freed)} enviados à Lixeira, ${countOf(failed, "item mantido", "itens mantidos")}: ${r.failed[0].error}.`
         : `${formatBytes(r.freed)} enviados à Lixeira.`,
+      r.deleted.length ? undo : null,
     );
     scan.refresh();
     refreshDisks();
@@ -101,7 +121,7 @@ export default function App() {
         record(report);
         // The report page shows the latest recorded cleanup; with nothing removed it would show an older one.
         if (ids.length && recordsCleanup(report)) setPage("report");
-        setNotice(done);
+        setNotice(done, result.undoable ? (result.partialUndo ? undoFiles : undo) : null);
         return result;
       },
       async () => {
@@ -123,6 +143,13 @@ export default function App() {
   const commands: PaletteCommand[] = [
     ...PAGE_COMMANDS.map((c) => ({ ...c, run: () => setPage(c.page) })),
     { id: "scan-junk", label: "Analisar caches de novo", hint: "ação", keywords: "varrer escanear", run: junk.load },
+    {
+      id: "undo-last",
+      label: "Desfazer a última remoção de arquivos para a Lixeira",
+      hint: "ação",
+      keywords: "restaurar voltar lixeira",
+      run: () => void undoLast(),
+    },
     ...(home
       ? [
           {
@@ -169,6 +196,7 @@ export default function App() {
   // The routine is local: the app opens, looks at the history and nudges; with the login start on,
   // `useRoutineAlerts` also sends a system notification while the window is closed.
   const cleanupDue = settings.reminder && isCleanupDue(settings, history);
+  useLowDiskAlerts(settings.lowDisk, reclaimableAmount);
   const routine = useRoutineAlerts({
     settings,
     setSettings,
@@ -408,6 +436,18 @@ export default function App() {
               <Icon name="check" size={14} />
             </span>
             <span>{notice}</span>
+            {noticeAction && (
+              <button
+                type="button"
+                onClick={() => {
+                  setNotice("");
+                  noticeAction.run();
+                }}
+                className="cursor-pointer rounded-lg border border-amber-400/40 px-2.5 py-1 text-xs font-semibold text-amber-200 hover:bg-amber-400/10"
+              >
+                {noticeAction.label}
+              </button>
+            )}
             <button
               type="button"
               aria-label="Dispensar aviso"

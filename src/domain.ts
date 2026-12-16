@@ -1,5 +1,6 @@
 import type { JunkItem, JunkLocation, JunkSkip } from "./lib/api";
 import { formatBytes, formatCount } from "./lib/format";
+import { LOW_DISK_LIMITS } from "./lib/lowDisk";
 
 export type Page =
   | "overview"
@@ -405,6 +406,8 @@ export type Settings = {
   reminder: boolean;
   /** Start at login in the tray and send a system notification when the routine is due. */
   background: boolean;
+  /** Notify when a disk has less than this percent free; 0 turns it off. */
+  lowDisk: number;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -414,6 +417,7 @@ export const DEFAULT_SETTINGS: Settings = {
   time: "18:00",
   reminder: true,
   background: false,
+  lowDisk: 10,
 };
 
 export const SETTINGS_KEY = "faxina-settings-v1";
@@ -475,6 +479,7 @@ export function readSettings(): Settings {
       time: typeof value.time === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(value.time) ? value.time : "18:00",
       reminder: value.reminder !== false,
       background: value.background === true,
+      lowDisk: LOW_DISK_LIMITS.includes(value.lowDisk) ? value.lowDisk : DEFAULT_SETTINGS.lowDisk,
     };
   } catch {
     return DEFAULT_SETTINGS;

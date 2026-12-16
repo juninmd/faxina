@@ -21,6 +21,8 @@ pub mod insight_cmd;
 pub mod junk_cmd;
 pub mod scan_cmd;
 pub mod system;
+pub mod undo_cmd;
+pub mod vdisk_cmd;
 pub mod worktrees_cmd;
 
 struct ScanData {
@@ -56,6 +58,12 @@ pub struct AppState {
     junk_ticket: AtomicU64,
     /// The running cache analysis: Cancel, or a newer analysis, stops it.
     junk_progress: Mutex<Arc<crate::junk::JunkProgress>>,
+    /// What the last `delete_paths` to the trash removed, so it can be put back.
+    last_trashed: Mutex<Option<crate::undo::Trashed>>,
+    /// Virtual disks last shown: only these can be compacted.
+    vdisks: Mutex<Vec<String>>,
+    /// One compaction at a time: each one shuts WSL down and runs diskpart.
+    compacting: AtomicBool,
 }
 
 #[derive(Serialize)]

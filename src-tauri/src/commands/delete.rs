@@ -58,6 +58,7 @@ async fn delete(
     }
     let refused = dupes::refused_selection(&lock(&state.dup_groups), &paths);
     let shown_empty = lock(&state.empty_folders).clone();
+    let since = super::now() as i64;
     let outcomes = tauri::async_runtime::spawn_blocking(move || {
         let sized: Vec<Result<(PathBuf, u64), String>> = paths
             .iter()
@@ -83,10 +84,12 @@ async fn delete(
             .into_iter()
             .zip(sized)
             .map(|(raw, s)| match s {
-                Err(e) => (raw, 0, Err(e)),
-                Ok((_, size)) => {
+                Err(e) => (raw, 0, None, Err(e)),
+                Ok((canon, size)) => {
                     let r = removals.next().expect("one removal per guarded path");
-                    (raw, if r.nested { 0 } else { size }, r.result)
+                    // A nested target went inside its parent: restoring the parent brings it back.
+                    let own = (!r.nested).then_some(canon);
+                    (raw, if r.nested { 0 } else { size }, own, r.result)
                 }
             })
             .collect::<Vec<_>>()
@@ -96,9 +99,13 @@ async fn delete(
 
     let mut report = DeleteReport::default();
     let mut scan = lock(&state.scan);
-    for (raw, size, result) in outcomes {
+    let mut trashed = Vec::new();
+    for (raw, size, canon, result) in outcomes {
         match result {
             Ok(()) => {
+                if let (false, Some(c)) = (permanent, canon) {
+                    trashed.push((raw.clone(), c));
+                }
                 if let Some(d) = scan.as_mut() {
                     if let Some(segs) = view::relative(&d.root, Path::new(&raw)) {
                         view::remove(&mut d.tree, &segs);
@@ -111,6 +118,14 @@ async fn delete(
         }
     }
     dupes::forget_deleted(&mut lock(&state.dup_groups), &report.deleted);
+    // "The last cleanup" is the newest one that removed anything; a permanent one has no undo.
+    if !report.deleted.is_empty() {
+        *lock(&state.last_trashed) = (!trashed.is_empty()).then_some(crate::undo::Trashed {
+            since,
+            until: super::now() as i64,
+            entries: trashed,
+        });
+    }
     Ok(report)
 }
 
@@ -183,6 +198,8 @@ mod tests {
         assert!(!file_a.exists());
         assert!(file_outside.path().exists());
         assert_eq!(report.freed, 5);
+        // A permanent removal leaves nothing to undo.
+        assert!(lock(&state.last_trashed).is_none());
 
         // Verify state tree was updated in memory
         let scan = lock(&state.scan);

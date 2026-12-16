@@ -92,3 +92,9 @@ jobs:
           cargo fmt --check
           cargo clippy --all-targets -- -D warnings
           cargo test
+      # cargo alone never runs the Tauri CLI, so releases v1.38.0 to v1.39.3 broke on a npm/crate
+      # version mismatch with this job green. A debug build without bundling runs the same CLI
+      # checks and compile, with no signing key.
+      - name: Tauri build (no bundle)
+        if: runner.os == 'Linux'
+        run: bun tauri build --debug --no-bundle

@@ -8,6 +8,8 @@ pub struct DiskInfo {
     pub mount: String,
     pub total: u64,
     pub free: u64,
+    /// Snap images, recovery and other read-only mounts are always full: never a reason to warn.
+    pub read_only: bool,
 }
 
 /// Mounted volumes worth scanning: one entry per mount point, zero-size pseudo filesystems dropped.
@@ -22,6 +24,7 @@ pub fn list_disks() -> Vec<DiskInfo> {
             mount: d.mount_point().to_string_lossy().into_owned(),
             total: d.total_space(),
             free: d.available_space(),
+            read_only: d.is_read_only(),
         })
         .collect();
     out.sort_by(|a, b| a.mount.cmp(&b.mount));

@@ -267,9 +267,13 @@ describe("domain logic", () => {
       time: "20:30",
       reminder: false,
       background: true,
+      lowDisk: 15,
     };
     expect(saveSettings(s)).toBe(true);
     expect(readSettings()).toEqual(s);
+    // A stored limit the screen cannot show falls back to the default instead of a silent off.
+    expect(saveSettings({ ...s, lowDisk: 37 })).toBe(true);
+    expect(readSettings().lowDisk).toBe(10);
 
     const h = [
       {

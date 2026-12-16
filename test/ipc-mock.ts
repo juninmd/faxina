@@ -137,8 +137,11 @@ export function installIpcMock(options: IpcMockOptions = {}): void {
     ...extra,
   });
   const failing = new Set(options.failPaths ?? []);
-  const deleteReport = (paths: string[]) => {
+  // What the last `delete_paths` sent to the trash, which `restore_last` puts back once.
+  let lastTrashed: string[] = [];
+  const deleteReport = (paths: string[], permanent: boolean) => {
     const deleted = paths.filter((p) => !failing.has(p));
+    if (!permanent && deleted.length) lastTrashed = deleted;
     return {
       freed: deleted.length * 1e8,
       deleted,
@@ -149,8 +152,8 @@ export function installIpcMock(options: IpcMockOptions = {}): void {
   type Args = Record<string, unknown>;
   const handlers: Record<string, (a: Args) => unknown> = {
     home_dir: () => home,
-    list_disks: () => [{ mount: "/", total: 512e9, free: 83e9 }],
-    disk_info: () => ({ mount: "/", total: 512e9, free: 83e9 }),
+    list_disks: () => [{ mount: "/", total: 512e9, free: 83e9, readOnly: false }],
+    disk_info: () => ({ mount: "/", total: 512e9, free: 83e9, readOnly: false }),
     recycle_bin_info: () => ({ bytes: 3.2e9, items: 412 }),
     empty_recycle_bin: () => ({ bytes: 0, items: 0 }),
     start_scan: (a) => find(tree, String(a.path)) ?? tree,
@@ -207,7 +210,17 @@ export function installIpcMock(options: IpcMockOptions = {}): void {
       worktree(`${home}/repo-wt3`, "definitive", "HEAD destacado com commits sem branch"),
       worktree(`${home}/repo-wt4`, "never", "Worktree travado"),
     ],
-    delete_paths: (a) => deleteReport(a.paths as string[]),
+    delete_paths: (a) => deleteReport(a.paths as string[], Boolean(a.permanent)),
+    find_vdisks: () => [
+      { path: "C:/Users/demo/AppData/Local/Docker/wsl/disk/docker_data.vhdx", label: "Docker Desktop", size: 64e9 },
+    ],
+    compact_vdisk: () => ({ before: 64e9, after: 23e9 }),
+    restore_last: () => {
+      if (!lastTrashed.length) throw "Nada para desfazer: a última limpeza não foi para a Lixeira.";
+      const restored = lastTrashed;
+      lastTrashed = [];
+      return { restored, failed: [] };
+    },
     delete_broken_links: (a) => ({ freed: 0, deleted: a.paths, failed: [] }),
     delete_worktrees: (a) => ({ freed: 3e8, removed: a.paths, failed: [], warnings: [] }),
     "plugin:dialog|message": (a) => {

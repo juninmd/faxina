@@ -29,6 +29,9 @@ interface DupTick {
   stage: number;
   done: number;
   total: number;
+  /** Bytes the full-hash stage read, and will read: it moves inside a big file too. */
+  bytes: number;
+  bytesTotal: number;
 }
 
 const MIN_SIZES = [
@@ -121,7 +124,7 @@ export function DupesPanel({
     setGroups(null);
     setDupMeta(NO_META);
     setShown(PAGE);
-    setTick({ stage: 0, done: 0, total: 0 });
+    setTick({ stage: 0, done: 0, total: 0, bytes: 0, bytesTotal: 0 });
     const run = ++runs.current;
     searching.current = run;
     try {
@@ -276,7 +279,11 @@ export function DupesPanel({
             className="cursor-pointer rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-750"
           >
             Cancelar (
-            {tick.total ? `etapa ${tick.stage}: ${formatCount(tick.done)} de ${formatCount(tick.total)}` : "preparando"}
+            {tick.bytesTotal
+              ? `etapa ${tick.stage}: ${formatBytes(tick.bytes)} de ${formatBytes(tick.bytesTotal)}`
+              : tick.total
+                ? `etapa ${tick.stage}: ${formatCount(tick.done)} de ${formatCount(tick.total)}`
+                : "preparando"}
             )
           </button>
         )}

@@ -33,10 +33,13 @@ mod listing;
 mod lockers;
 mod model;
 mod query;
+mod recycle_bin;
 mod remove;
 mod scan;
 mod scan_gate;
 mod trend;
+mod undo;
+mod vdisk;
 mod view;
 mod worktrees;
 
@@ -88,6 +91,9 @@ pub fn run() {
             commands::system::home_dir,
             commands::system::recycle_bin_info,
             commands::system::empty_recycle_bin,
+            commands::undo_cmd::restore_last,
+            commands::vdisk_cmd::find_vdisks,
+            commands::vdisk_cmd::compact_vdisk,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

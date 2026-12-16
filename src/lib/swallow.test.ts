@@ -102,6 +102,21 @@ describe("runSwallow", () => {
     expect(out.reason).toContain("deleteBrokenLinks falhou");
   });
 
+  test("only map marks sent to the trash can be undone", async () => {
+    const { remover } = fakeRemover();
+    const trash = await runSwallow(input({ marks: [mark("/m")] }), remover);
+    expect(trash.undoable).toBe(true);
+    expect(trash.partialUndo).toBe(false);
+    // With caches in the same swallow, the undo only covers the files.
+    const mixed = await runSwallow(input({ marks: [mark("/m")], batch: [cache] }), remover);
+    expect(mixed.partialUndo).toBe(true);
+    const permanent = await runSwallow(input({ marks: [mark("/m")], destination: "permanent" }), remover);
+    expect(permanent.undoable).toBe(false);
+    // Links and worktrees have no undo: their removal is not what `restore_last` remembers.
+    const links = await runSwallow(input({ items: [item("/l", "link")] }), remover);
+    expect(links.undoable).toBe(false);
+  });
+
   test("caches are refused without a current analysis, before anything is removed", async () => {
     const { remover, calls } = fakeRemover();
     const run = runSwallow(input({ marks: [mark("/m")], batch: [cache], scanId: () => null }), remover);
