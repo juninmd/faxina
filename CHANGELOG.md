@@ -1,5 +1,12 @@
 # Changelog
 
+# [1.41.0](https://github.com/juninmd/faxina/compare/v1.40.1...v1.41.0) (2026-12-16)
+
+
+### Features
+
+* undo to trash, low-disk alert, WSL/Docker disk compaction and trash on every OS ([#209](https://github.com/juninmd/faxina/issues/209)) ([0c40313](https://github.com/juninmd/faxina/commit/0c403139e518cfddd41b7339c576f9299e39a5e2))
+
 ## [1.40.1](https://github.com/juninmd/faxina/compare/v1.40.0...v1.40.1) (2026-12-15)
 
 
