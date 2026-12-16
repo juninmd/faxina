@@ -1,4 +1,5 @@
 import { nextCleanup, type Report, type Rule, type Settings } from "../domain";
+import { LOW_DISK_LIMITS } from "../lib/lowDisk";
 import { MOTION_LABELS, type MotionPref } from "../lib/motion";
 import Icon from "./Icon";
 import PageHeading from "./PageHeading";
@@ -100,12 +101,32 @@ export default function Routine({
             onChange={(on) => update({ ...settings, reminder: on })}
           />
 
+          <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-300">
+            <span>Disco quase cheio</span>
+            <select
+              id="routine-low-disk"
+              aria-label="Avisar quando um disco ficar com pouco espaço"
+              value={settings.lowDisk}
+              onChange={(e) => update({ ...settings, lowDisk: Number(e.target.value) })}
+              className="rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs text-slate-200 outline-none focus:border-amber-500"
+            >
+              {LOW_DISK_LIMITS.map((n) => (
+                <option key={n} value={n}>
+                  {n ? `Avisar quando sobrar menos de ${n}%` : "Não avisar"}
+                </option>
+              ))}
+            </select>
+            <span className="font-normal text-slate-500">
+              Uma notificação quando um disco cruza o limite; volta a avisar só depois que ele se recuperar.
+            </span>
+          </label>
+
           <RoutineSwitch
             title="Avisar mesmo com o Faxina fechado"
-            hint="Abre com o sistema, fica na bandeja e manda uma notificação no horário com o tamanho dos caches. Só mede: nada é apagado sem você."
+            hint="Abre com o sistema, fica na bandeja e manda as notificações da rotina e do disco quase cheio. Só mede: nada é apagado sem você."
             label="Avisar mesmo com o Faxina fechado"
             checked={settings.background}
-            disabled={!settings.schedule}
+            disabled={!settings.schedule && !settings.lowDisk}
             onChange={(on) => void onBackground(on)}
           />
           {backgroundError && (

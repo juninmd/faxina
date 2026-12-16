@@ -17,6 +17,13 @@ const PARTIAL: usize = 64 * 1024;
 /// `update_mmap_rayon` is only worth its overhead above this size (blake3 docs put the
 /// crossover around 128 KiB; files reaching a full hash are already past it).
 const MMAP_MIN: u64 = 256 * 1024;
+/// Past this size a file is read in chunks of this size, so the progress moves inside it: a 40 GB
+/// image hashed in one call looked frozen for minutes.
+#[cfg(not(test))]
+const CHUNK: u64 = 64 * 1024 * 1024;
+/// Small in tests, so the chunked path runs without writing 64 MB files.
+#[cfg(test)]
+const CHUNK: u64 = 1024 * 1024;
 /// Upper bound on persisted hashes, so re-scanning many different folders cannot grow the cache
 /// file forever. Past this, the oldest entries are evicted.
 const CACHE_CAP: usize = 300_000;
@@ -150,12 +157,17 @@ pub struct DupTick {
     pub stage: u64,
     pub done: u64,
     pub total: u64,
+    /// Bytes read by the full-hash stage so far, and the bytes it will read (0 in other stages).
+    pub bytes: u64,
+    pub bytes_total: u64,
 }
 
 pub struct DupProgress<'a> {
     stage: AtomicU64,
     done: AtomicU64,
     total: AtomicU64,
+    bytes: AtomicU64,
+    bytes_total: AtomicU64,
     pub cancel: &'a AtomicBool,
 }
 
@@ -165,6 +177,8 @@ impl<'a> DupProgress<'a> {
             stage: AtomicU64::new(0),
             done: AtomicU64::new(0),
             total: AtomicU64::new(0),
+            bytes: AtomicU64::new(0),
+            bytes_total: AtomicU64::new(0),
             cancel,
         }
     }
@@ -174,18 +188,22 @@ impl<'a> DupProgress<'a> {
             stage: self.stage.load(Ordering::Relaxed),
             done: self.done.load(Ordering::Relaxed),
             total: self.total.load(Ordering::Relaxed),
+            bytes: self.bytes.load(Ordering::Relaxed),
+            bytes_total: self.bytes_total.load(Ordering::Relaxed),
         }
     }
 
     /// Each stage hashes a different set of files, so its total is only known when it starts.
     /// A stage with nothing left to hash is not a stage, so it leaves the counter alone.
-    fn begin_stage(&self, total: usize) {
+    fn begin_stage(&self, total: usize, bytes_total: u64) {
         if total == 0 {
             return;
         }
         self.stage.fetch_add(1, Ordering::Relaxed);
         self.done.store(0, Ordering::Relaxed);
         self.total.store(total as u64, Ordering::Relaxed);
+        self.bytes.store(0, Ordering::Relaxed);
+        self.bytes_total.store(bytes_total, Ordering::Relaxed);
     }
 }
 
@@ -484,22 +502,38 @@ fn hash_file(
     size: u64,
     modified: u64,
     cache: &HashCache,
+    read: &AtomicU64,
 ) -> io::Result<String> {
     if matches!(mode, Mode::Full) {
         if let Some(hash) = cache.get(path, size, modified) {
+            read.fetch_add(size, Ordering::Relaxed);
             return Ok(hash);
         }
     }
     let mut hasher = blake3::Hasher::new();
     match mode {
+        Mode::Full if size > CHUNK => {
+            let mut file = File::open(path)?;
+            let mut buf = vec![0u8; CHUNK as usize];
+            loop {
+                let n = file.read(&mut buf)?;
+                if n == 0 {
+                    break;
+                }
+                hasher.update_rayon(&buf[..n]);
+                read.fetch_add(n as u64, Ordering::Relaxed);
+            }
+        }
         Mode::Full if size >= MMAP_MIN => {
             if hasher.update_mmap_rayon(path).is_err() {
                 hasher = blake3::Hasher::new();
                 hasher.update_reader(File::open(path)?)?;
             }
+            read.fetch_add(size, Ordering::Relaxed);
         }
         Mode::Full => {
             hasher.update_reader(File::open(path)?)?;
+            read.fetch_add(size, Ordering::Relaxed);
         }
         Mode::Prefix(n) => {
             let mut file = File::open(path)?;
@@ -531,7 +565,11 @@ fn refine(
     p: &DupProgress,
     cache: &HashCache,
 ) -> Vec<(String, Vec<Candidate>)> {
-    p.begin_stage(buckets.iter().map(Vec::len).sum());
+    let bytes = match mode {
+        Mode::Full => buckets.iter().flatten().map(|c| c.1).sum(),
+        _ => 0,
+    };
+    p.begin_stage(buckets.iter().map(Vec::len).sum(), bytes);
     buckets
         .into_par_iter()
         .flat_map(|bucket| {
@@ -540,7 +578,7 @@ fn refine(
                 if p.cancel.load(Ordering::Relaxed) {
                     break;
                 }
-                if let Ok(h) = hash_file(&c.0, mode, c.1, c.2, cache) {
+                if let Ok(h) = hash_file(&c.0, mode, c.1, c.2, cache, &p.bytes) {
                     if unchanged(&c.0, c.1, c.2) {
                         by_hash.entry(h).or_default().push(c);
                     }
@@ -930,6 +968,22 @@ mod tests {
         a[PARTIAL] = 9; // after the prefix, before the suffix
         fs::write(tmp.path().join("b.bin"), &a).unwrap();
         assert!(run(tmp.path(), 1).is_empty());
+    }
+
+    #[test]
+    fn the_full_hash_reports_bytes_read_inside_files_larger_than_a_chunk() {
+        let tmp = tempfile::tempdir().unwrap();
+        let big = vec![5u8; CHUNK as usize * 3 + 17];
+        fs::write(tmp.path().join("a.iso"), &big).unwrap();
+        fs::write(tmp.path().join("b.iso"), &big).unwrap();
+        let cancel = AtomicBool::new(false);
+        let p = DupProgress::new(&cancel);
+        let cache = HashCache::at(tmp.path().join("cache.json"));
+        let (groups, _) = find_impl(tmp.path(), 1, &p, &cache, &ExcludedNames::default());
+        assert_eq!(groups.len(), 1);
+        let t = p.tick();
+        assert_eq!(t.bytes_total, 2 * big.len() as u64);
+        assert_eq!(t.bytes, t.bytes_total);
     }
 
     #[test]

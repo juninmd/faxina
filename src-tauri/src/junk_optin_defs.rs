@@ -150,7 +150,7 @@ fn platform() -> Vec<JunkDef> {
                 Base::Local,
                 vec![matching("Docker/wsl", &["docker_data.vhdx", "ext4.vhdx"], true)],
             ),
-            "APAGA todas as imagens, containers e VOLUMES (bancos de dados incluídos) do Docker. Feche o Docker antes; não há como recuperar os volumes.",
+            "APAGA todas as imagens, containers e VOLUMES (bancos de dados incluídos) do Docker. Feche o Docker antes; não há como recuperar os volumes. Para só devolver o espaço vazio sem apagar nada, use Compactar em Discos virtuais.",
         ),
         opt_in(
             caches("office-upload", "Cache de arquivos do Office", PRODUTIVIDADE, Base::Local, &["Microsoft/Office/16.0/OfficeFileCache"]),
@@ -204,7 +204,7 @@ fn platform() -> Vec<JunkDef> {
                     true,
                 )],
             ),
-            "APAGA todas as imagens, containers e VOLUMES (bancos de dados incluídos) do Docker. Feche o Docker antes; não há como recuperar os volumes.",
+            "APAGA todas as imagens, containers e VOLUMES (bancos de dados incluídos) do Docker. Feche o Docker antes; não há como recuperar os volumes. Para só devolver o espaço vazio sem apagar nada, use Compactar em Discos virtuais.",
         ),
         opt_in(
             caches("iphone-backups", "Backups do iPhone/iPad", SISTEMA, Base::Home, &["Library/Application Support/MobileSync/Backup"]),

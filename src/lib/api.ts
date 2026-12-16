@@ -53,6 +53,22 @@ export interface DeleteReport {
   failed: { path: string; error: string }[];
 }
 
+export interface RestoreReport {
+  restored: string[];
+  failed: { path: string; error: string }[];
+}
+
+export interface VDisk {
+  path: string;
+  label: string;
+  size: number;
+}
+
+export interface Compacted {
+  before: number;
+  after: number;
+}
+
 export interface JunkLocation {
   path: string;
   size: number;
@@ -188,6 +204,8 @@ export interface DiskInfo {
   mount: string;
   total: number;
   free: number;
+  /** Always full by design (snap images, recovery): never a reason to warn. */
+  readOnly: boolean;
 }
 
 export const api = {
@@ -204,6 +222,9 @@ export const api = {
   exportReport: (query: SearchQuery, format: ExportFormat, path: string) =>
     invoke<number>("export_report", { query, format, path }),
   deletePaths: (paths: string[], permanent: boolean) => invoke<DeleteReport>("delete_paths", { paths, permanent }),
+  restoreLast: () => invoke<RestoreReport>("restore_last"),
+  findVdisks: () => invoke<VDisk[]>("find_vdisks"),
+  compactVdisk: (path: string) => invoke<Compacted>("compact_vdisk", { path }),
   junkScan: () => invoke<{ scanId: number; items: JunkItem[]; groups: string[] }>("junk_scan"),
   cancelJunkScan: () => invoke<void>("cancel_junk_scan"),
   junkClean: (ids: string[], skip: JunkSkip[], permanent: boolean, scanId: number) =>

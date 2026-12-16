@@ -4,6 +4,10 @@ import { formatBytes, formatCount } from "../lib/format";
 import { platformName } from "../lib/platform";
 import Icon from "./Icon";
 
+/** Windows reads every drive's bin; Linux and macOS read the trash of the user's home. */
+const windows = platformName() === "Windows";
+const title = windows ? "Lixeira do Windows" : "Lixeira";
+
 export default function RecycleBinCard() {
   const dialog = useRef<HTMLDialogElement>(null);
   const [info, setInfo] = useState<RecycleBinInfo | null>(null);
@@ -26,7 +30,7 @@ export default function RecycleBinCard() {
   }, []);
 
   useEffect(() => {
-    if (platformName() === "Windows") void refresh();
+    void refresh();
   }, [refresh]);
 
   useEffect(() => {
@@ -37,8 +41,6 @@ export default function RecycleBinCard() {
     }
     current?.close();
   }, [confirm]);
-
-  if (platformName() !== "Windows") return null;
 
   const empty = async () => {
     if (!info || info.items === 0) return;
@@ -62,7 +64,7 @@ export default function RecycleBinCard() {
   return (
     <>
       <section
-        aria-label="Lixeira do Windows"
+        aria-label={title}
         className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-800/80 bg-slate-900/60 p-5 shadow-lg"
       >
         <div className="flex min-w-0 items-center gap-4">
@@ -70,14 +72,18 @@ export default function RecycleBinCard() {
             <Icon name="trash" size={21} />
           </span>
           <div className="min-w-0">
-            <h2 className="text-sm font-bold text-white">Lixeira do Windows</h2>
+            <h2 className="text-sm font-bold text-white">{title}</h2>
             <p className="mt-1 text-xs text-slate-400">
               {loading
-                ? "Consultando todas as unidades…"
+                ? windows
+                  ? "Consultando todas as unidades…"
+                  : "Medindo a Lixeira…"
                 : info
                   ? info.items
                     ? `${formatCount(info.items)} itens · ${formatBytes(info.bytes)}`
-                    : "Vazia em todas as unidades."
+                    : windows
+                      ? "Vazia em todas as unidades."
+                      : "Vazia."
                   : "Não foi possível consultar a Lixeira."}
             </p>
             {error && (
@@ -126,7 +132,7 @@ export default function RecycleBinCard() {
           <Icon name="trash" size={24} />
         </span>
         <h2 id="recycle-bin-title" className="mt-4 text-xl font-bold text-white">
-          Esvaziar a Lixeira em todas as unidades?
+          {windows ? "Esvaziar a Lixeira em todas as unidades?" : "Esvaziar a Lixeira?"}
         </h2>
         <p className="mt-2 text-sm leading-relaxed text-slate-300">
           {info && `${formatCount(info.items)} itens (${formatBytes(info.bytes)}) serão apagados permanentemente.`} Você

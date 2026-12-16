@@ -27,6 +27,10 @@ export interface SwallowOutcome {
   freed: number;
   /** The part of `freed` that went to the trash and still takes disk space. */
   trashed: number;
+  /** Paths went to the trash through `delete_paths`, so `restore_last` can bring them back. */
+  undoable: boolean;
+  /** Something else left too (caches, links, worktrees), which the undo does not bring back. */
+  partialUndo: boolean;
   failed: number;
   reason?: string;
   report: Report;
@@ -50,6 +54,7 @@ export async function runSwallow(input: SwallowInput, remover: Remover): Promise
   for (const m of marked.values()) filesOf.set(m.path, m.files);
   for (const q of queued.values()) filesOf.set(q.path, q.files);
   let reason: string | undefined;
+  let undoable = false;
   // Links and worktrees always go to the trash, whatever the dialog says.
   let alwaysTrashed = 0;
   const gone = new Set<string>();
@@ -74,6 +79,7 @@ export async function runSwallow(input: SwallowInput, remover: Remover): Promise
     await step(async () => {
       const r = await remover.deletePaths(plan.paths, permanent);
       tally(r, r.deleted);
+      undoable = !permanent && r.deleted.length > 0;
     });
   }
   // Dangling links and worktrees have their own commands and checks; both always use the trash.
@@ -118,5 +124,6 @@ export async function runSwallow(input: SwallowInput, remover: Remover): Promise
     : `${where}.`;
   // Only a permanent removal frees space at once; links and worktrees take the trash either way.
   const trashed = permanent ? alwaysTrashed : freed;
-  return { freed, trashed, failed, reason, report, notice };
+  const partialUndo = undoable && (plan.links.length > 0 || plan.worktrees.length > 0 || ids.length > 0);
+  return { freed, trashed, undoable, partialUndo, failed, reason, report, notice };
 }

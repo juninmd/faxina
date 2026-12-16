@@ -36,13 +36,17 @@ describe("Routine", () => {
   });
 
   // The login start only makes sense for a routine that exists; it must never turn on by itself.
-  test("offers the closed-app notice only once the routine is on, and off by default", () => {
-    const off = render("system");
+  test("offers the closed-app notice only when the routine or the disk warning is on, and off by default", () => {
+    const off = render("system", false, { ...DEFAULT_SETTINGS, lowDisk: 0 });
     expect(off).toMatch(/aria-label="Avisar mesmo com o Faxina fechado"[^>]*disabled=""/);
     expect(off).toContain("o lembrete aparece quando você abrir o Faxina");
     const on = render("system", false, { ...DEFAULT_SETTINGS, schedule: true, background: true });
     expect(on).toContain("a notificação chega no horário escolhido");
     expect(on).not.toMatch(/aria-label="Avisar mesmo com o Faxina fechado"[^>]*disabled=""/);
+    // The low-disk warning is on by default and also needs the app running to reach the user.
+    const disk = render("system");
+    expect(disk).not.toMatch(/aria-label="Avisar mesmo com o Faxina fechado"[^>]*disabled=""/);
+    expect(disk).toMatch(/<option value="10" selected="">Avisar quando sobrar menos de 10%/);
   });
 
   test("says why the login start could not change", () => {
