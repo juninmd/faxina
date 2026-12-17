@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.41.1](https://github.com/juninmd/faxina/compare/v1.41.0...v1.41.1) (2026-12-17)
+
+### Performance Improvements
+
+* **ui:** escala tipográfica única, CSS legado removido e páginas sob demanda ([#211](https://github.com/juninmd/faxina/issues/211)) ([43307b2](https://github.com/juninmd/faxina/commit/43307b23e74733cc9431fc89d4c950db8696ce1e)), references [#0e1626](https://github.com/juninmd/faxina/issues/0e1626) [#6b7a99](https://github.com/juninmd/faxina/issues/6b7a99)
+
 # [1.41.0](https://github.com/juninmd/faxina/compare/v1.40.1...v1.41.0) (2026-12-16)
 
 
