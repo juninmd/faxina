@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { useScan } from "../hooks/useScan";
 import type { ViewNode } from "../lib/api";
-import { formatBytes, formatCount } from "../lib/format";
+import { formatBytes, formatCount, formatNumber } from "../lib/format";
 import { KIND_ORDER, KINDS } from "../lib/kinds";
 import type { Mark, Marks } from "../lib/marks";
 import { reresolveSelection } from "../lib/treemapNav";
@@ -176,15 +176,13 @@ export function MapView({ scan, marked, onToggleMark }: Props) {
         <footer className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400">
           {KEYS.map(([k, label]) => (
             <span key={k} className="flex items-center gap-1">
-              <kbd className="rounded-md border border-slate-700/80 bg-slate-800/80 px-1.5 py-0.5 font-mono text-[10px] text-slate-200">
+              <kbd className="rounded-md border border-slate-700/80 bg-slate-800/80 px-1.5 py-0.5 font-mono text-2xs text-slate-200">
                 {k}
               </kbd>
-              <span className="text-[11px] text-slate-400">{label}</span>
+              <span className="text-2xs text-slate-400">{label}</span>
             </span>
           ))}
-          <span className="ml-auto font-mono text-[11px] text-slate-400">
-            análise em {elapsed.toLocaleString("pt-BR", { maximumFractionDigits: 2 })} s
-          </span>
+          <span className="ml-auto font-mono text-2xs text-slate-400">análise em {formatNumber(elapsed, 2)} s</span>
         </footer>
       </div>
       <Sidebar

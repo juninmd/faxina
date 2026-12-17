@@ -1,25 +1,14 @@
-import { useEffect, useRef, useState } from "react";
-import { BigFiles } from "./components/BigFiles";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { BlackHole } from "./components/BlackHole";
-import CommandPalette, { type PaletteCommand } from "./components/CommandPalette";
+import type { PaletteCommand } from "./components/CommandPalette";
 import ConfirmDialog from "./components/ConfirmDialog";
-import Coverage from "./components/Coverage";
 import DiskMap from "./components/DiskMap";
-import { DupesPanel } from "./components/DupesPanel";
-import { EmptyPanel } from "./components/EmptyPanel";
-import Growth from "./components/Growth";
 import Icon from "./components/Icon";
 import Orbit from "./components/Orbit";
 import Overview from "./components/Overview";
 import Rail from "./components/Rail";
 import RecycleBinCard from "./components/RecycleBinCard";
-import ReportPanel from "./components/ReportPanel";
-import Review from "./components/Review";
-import Routine from "./components/Routine";
-import { Search } from "./components/Search";
 import SpaceTabs from "./components/SpaceTabs";
-import Updates from "./components/Updates";
-import { WorktreesPanel } from "./components/WorktreesPanel";
 import { createReport, isCleanupDue, recommended, recordsCleanup, totalSize } from "./domain";
 import { useCleanupLog } from "./hooks/useCleanupLog";
 import { useHole } from "./hooks/useHole";
@@ -34,11 +23,48 @@ import { useScan } from "./hooks/useScan";
 import { api, type DeleteReport } from "./lib/api";
 import { trackPointer } from "./lib/fly";
 import { countOf, formatBytes } from "./lib/format";
+import { lazyPage, whenIdle } from "./lib/lazyPage";
 import { getMotionPref, MOTION_LABELS, type MotionPref, setMotionPref } from "./lib/motion";
 import { planOrbit, queuedOutsideMarks } from "./lib/orbit";
 import { PAGE_COMMANDS, spaceOf } from "./lib/spaces";
 import { runSwallow } from "./lib/swallow";
 import { undoNotice } from "./lib/undo";
+
+// Every page but the overview and the map ships in its own chunk; all of them load once the window is idle.
+const BigFiles = lazyPage(() => import("./components/BigFiles").then((m) => m.BigFiles));
+const Search = lazyPage(() => import("./components/Search").then((m) => m.Search));
+const Growth = lazyPage(() => import("./components/Growth").then((m) => m.default));
+const Review = lazyPage(() => import("./components/Review").then((m) => m.default));
+const ReportPanel = lazyPage(() => import("./components/ReportPanel").then((m) => m.default));
+const DupesPanel = lazyPage(() => import("./components/DupesPanel").then((m) => m.DupesPanel));
+const EmptyPanel = lazyPage(() => import("./components/EmptyPanel").then((m) => m.EmptyPanel));
+const WorktreesPanel = lazyPage(() => import("./components/WorktreesPanel").then((m) => m.WorktreesPanel));
+const Coverage = lazyPage(() => import("./components/Coverage").then((m) => m.default));
+const Routine = lazyPage(() => import("./components/Routine").then((m) => m.default));
+const Updates = lazyPage(() => import("./components/Updates").then((m) => m.default));
+const CommandPalette = lazyPage(() => import("./components/CommandPalette").then((m) => m.default));
+const LAZY_PAGES = [
+  BigFiles,
+  Search,
+  Growth,
+  Review,
+  ReportPanel,
+  DupesPanel,
+  EmptyPanel,
+  WorktreesPanel,
+  Coverage,
+  Routine,
+  Updates,
+  CommandPalette,
+];
+
+function PageLoading() {
+  return (
+    <p role="status" className="py-16 text-center text-sm text-slate-400">
+      Carregando…
+    </p>
+  );
+}
 
 export default function App() {
   const { notice, action: noticeAction, setNotice } = useNotice();
@@ -65,6 +91,7 @@ export default function App() {
   const cycleMotion = () => chooseMotion(motion === "system" ? "always" : motion === "always" ? "never" : "system");
 
   useEffect(() => trackPointer(), []);
+  useEffect(() => whenIdle(() => LAZY_PAGES.forEach((p) => void p.preload())), []);
   useEffect(() => {
     if (page) main.current?.focus({ preventScroll: true });
   }, [page]);
@@ -241,7 +268,7 @@ export default function App() {
 
         <main id="main" ref={main} tabIndex={-1} className="stage">
           <div
-            className={`mx-auto flex w-full max-w-7xl flex-1 flex-col p-6 sm:p-8 ${page === "map" ? "max-w-none p-0 sm:p-0" : ""}`}
+            className={`mx-auto flex w-full max-w-7xl flex-1 flex-col p-4 sm:p-8 ${page === "map" ? "max-w-none p-0 sm:p-0" : ""}`}
           >
             {storageError && (
               <div
@@ -307,101 +334,103 @@ export default function App() {
               onClearMarked={orbit.clearMarks}
             />
 
-            {page === "bigfiles" && (
-              <BigFiles
-                key={epoch}
-                swallow={swallow}
-                root={scan.root}
-                onAnalyze={() => setPage("map")}
-                onDeleted={recordDeleted}
-                onOrbit={orbit.addToOrbit}
-              />
-            )}
+            <Suspense fallback={<PageLoading />}>
+              {page === "bigfiles" && (
+                <BigFiles
+                  key={epoch}
+                  swallow={swallow}
+                  root={scan.root}
+                  onAnalyze={() => setPage("map")}
+                  onDeleted={recordDeleted}
+                  onOrbit={orbit.addToOrbit}
+                />
+              )}
 
-            {page === "search" && (
-              <Search
-                key={epoch}
-                swallow={swallow}
-                root={scan.root}
-                onAnalyze={() => setPage("map")}
-                onDeleted={recordDeleted}
-                onOrbit={orbit.addToOrbit}
-              />
-            )}
+              {page === "search" && (
+                <Search
+                  key={epoch}
+                  swallow={swallow}
+                  root={scan.root}
+                  onAnalyze={() => setPage("map")}
+                  onDeleted={recordDeleted}
+                  onOrbit={orbit.addToOrbit}
+                />
+              )}
 
-            {page === "growth" && <Growth root={scan.root} onAnalyze={() => setPage("map")} />}
+              {page === "growth" && <Growth root={scan.root} onAnalyze={() => setPage("map")} />}
 
-            {page === "review" && (
-              <Review
-                rules={rules}
-                groups={groups}
-                scanned={scanned}
-                selected={junk.selected}
-                skipped={junk.leftOut}
-                excluded={settings.excluded}
-                detail={junk.detail}
-                onSelect={junk.toggleRule}
-                onSelectMany={junk.selectRules}
-                onLocation={junk.toggleLocation}
-                onDetail={junk.setDetail}
-                onExclude={junk.exclude}
-                onConfirm={() => setConfirm(true)}
-                onScan={junk.load}
-                loading={junk.loading}
-              />
-            )}
+              {page === "review" && (
+                <Review
+                  rules={rules}
+                  groups={groups}
+                  scanned={scanned}
+                  selected={junk.selected}
+                  skipped={junk.leftOut}
+                  excluded={settings.excluded}
+                  detail={junk.detail}
+                  onSelect={junk.toggleRule}
+                  onSelectMany={junk.selectRules}
+                  onLocation={junk.toggleLocation}
+                  onDetail={junk.setDetail}
+                  onExclude={junk.exclude}
+                  onConfirm={() => setConfirm(true)}
+                  onScan={junk.load}
+                  loading={junk.loading}
+                />
+              )}
 
-            {page === "report" && (
-              <ReportPanel report={history[0] ?? null} history={history} totals={totals} navigate={setPage} />
-            )}
+              {page === "report" && (
+                <ReportPanel report={history[0] ?? null} history={history} totals={totals} navigate={setPage} />
+              )}
 
-            {page === "dupes" && (
-              <DupesPanel
-                key={epoch}
-                swallow={swallow}
-                defaultRoot={scan.root || home}
-                onOrbit={orbit.addToOrbit}
-                onDeleted={recordDeleted}
-              />
-            )}
-            {page === "empty" && (
-              <EmptyPanel
-                key={epoch}
-                swallow={swallow}
-                defaultRoot={scan.root || home}
-                onOrbit={orbit.addToOrbit}
-                onDeleted={recordDeleted}
-              />
-            )}
-            {page === "worktrees" && (
-              <WorktreesPanel
-                key={epoch}
-                swallow={swallow}
-                defaultRoot={scan.root || home}
-                onOrbit={orbit.addToOrbit}
-                onDeleted={recordDeleted}
-              />
-            )}
+              {page === "dupes" && (
+                <DupesPanel
+                  key={epoch}
+                  swallow={swallow}
+                  defaultRoot={scan.root || home}
+                  onOrbit={orbit.addToOrbit}
+                  onDeleted={recordDeleted}
+                />
+              )}
+              {page === "empty" && (
+                <EmptyPanel
+                  key={epoch}
+                  swallow={swallow}
+                  defaultRoot={scan.root || home}
+                  onOrbit={orbit.addToOrbit}
+                  onDeleted={recordDeleted}
+                />
+              )}
+              {page === "worktrees" && (
+                <WorktreesPanel
+                  key={epoch}
+                  swallow={swallow}
+                  defaultRoot={scan.root || home}
+                  onOrbit={orbit.addToOrbit}
+                  onDeleted={recordDeleted}
+                />
+              )}
 
-            {page === "coverage" && (
-              <Coverage rules={rules} groups={groups} excluded={settings.excluded} onExclude={junk.exclude} />
-            )}
+              {page === "coverage" && (
+                <Coverage rules={rules} groups={groups} excluded={settings.excluded} onExclude={junk.exclude} />
+              )}
 
-            {page === "routine" && (
-              <Routine
-                settings={settings}
-                rules={rules}
-                history={history}
-                update={setSettings}
-                onBackground={routine.setBackground}
-                backgroundError={routine.backgroundError}
-                storageError={storageError}
-                motion={motion}
-                onMotion={chooseMotion}
-              />
-            )}
+              {page === "routine" && (
+                <Routine
+                  settings={settings}
+                  rules={rules}
+                  history={history}
+                  update={setSettings}
+                  onBackground={routine.setBackground}
+                  backgroundError={routine.backgroundError}
+                  storageError={storageError}
+                  motion={motion}
+                  onMotion={chooseMotion}
+                />
+              )}
 
-            {page === "updates" && <Updates />}
+              {page === "updates" && <Updates />}
+            </Suspense>
           </div>
         </main>
       </div>
@@ -422,10 +451,14 @@ export default function App() {
         onSwallow={() => setConfirm(true)}
       />
 
-      {palette && <CommandPalette commands={commands} onClose={() => setPalette(false)} />}
+      {palette && (
+        <Suspense fallback={null}>
+          <CommandPalette commands={commands} onClose={() => setPalette(false)} />
+        </Suspense>
+      )}
 
       <div
-        className={`fixed top-20 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 rounded-2xl border border-slate-700/80 bg-slate-900/95 px-5 py-3 text-sm font-medium text-slate-100 shadow-2xl backdrop-blur-xl transition-all duration-300 ${
+        className={`fixed top-20 left-1/2 -translate-x-1/2 z-50 flex w-max max-w-[calc(100vw-2rem)] items-center gap-3 rounded-2xl border border-slate-700/80 bg-slate-900/95 px-5 py-3 text-sm font-medium text-slate-100 shadow-2xl backdrop-blur-xl transition-all duration-300 ${
           notice ? "translate-y-0 opacity-100" : "pointer-events-none -translate-y-4 opacity-0"
         }`}
         role="status"

@@ -69,7 +69,7 @@ export default function VirtualDisksCard() {
           >
             <div className="min-w-0">
               <p className="text-sm font-semibold text-white">{d.label}</p>
-              <p className="truncate font-mono text-xs text-slate-500" title={d.path}>
+              <p className="truncate font-mono text-xs text-slate-400" title={d.path}>
                 {d.path}
               </p>
               {row.done && (

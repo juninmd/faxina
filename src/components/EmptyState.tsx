@@ -23,7 +23,7 @@ export default function EmptyState({
   return (
     <section
       role="status"
-      className="flex flex-col items-center justify-center gap-4 rounded-3xl border border-slate-800/80 bg-slate-900/60 p-12 text-center shadow-lg backdrop-blur-md"
+      className="flex flex-col items-center justify-center gap-4 rounded-3xl border border-slate-800/80 bg-slate-900/60 p-8 text-center sm:p-12 shadow-lg backdrop-blur-md"
     >
       <span className={`flex h-16 w-16 items-center justify-center rounded-2xl border ${iconTone}`}>
         <Icon name={icon} size={30} />

@@ -129,7 +129,7 @@ export default function Overview({
       )}
 
       <section
-        className="grain aurora relative flex flex-col items-center gap-10 overflow-hidden rounded-3xl border border-slate-800/80 bg-gradient-to-br from-slate-900/90 via-[#120f1f] to-slate-950 p-8 shadow-2xl backdrop-blur-xl sm:p-10 md:flex-row md:items-stretch"
+        className="grain aurora relative flex flex-col items-center gap-10 overflow-hidden rounded-3xl border border-slate-800/80 bg-gradient-to-br from-slate-900/90 via-panel-deep to-slate-950 p-5 shadow-2xl backdrop-blur-xl sm:p-10 md:flex-row md:items-stretch"
         aria-label="Diagnóstico do disco"
       >
         <div className="flex w-full max-w-72 shrink-0 flex-col items-center justify-center">
@@ -143,8 +143,8 @@ export default function Overview({
               }
             />
             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-              <span className="text-[10px] font-bold tracking-widest text-slate-400 uppercase">
-                DISCO {disk?.mount ? `· ${disk.mount}` : "LOCAL"}
+              <span className="text-xs font-semibold text-slate-400">
+                Disco {disk?.mount ? `· ${disk.mount}` : "local"}
               </span>
               <span className="mt-1 font-display text-3xl font-extrabold tracking-tight text-white tabular-nums">
                 {known ? <CountUp value={free} format={gb} /> : "—"}
@@ -154,7 +154,7 @@ export default function Overview({
               </span>
             </div>
           </div>
-          <ul className="mt-3 grid w-full grid-cols-2 gap-x-4 gap-y-1 text-[11px] text-slate-400">
+          <ul className="mt-3 grid w-full grid-cols-2 gap-x-4 gap-y-1 text-2xs text-slate-400">
             {rings.map((r) => (
               <li key={r.label} className="flex min-w-0 items-center gap-1.5">
                 <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: r.color }} />
@@ -219,7 +219,7 @@ export default function Overview({
               <div className="font-display text-5xl font-extrabold tracking-tight text-amber-400 tabular-nums sm:text-6xl">
                 {loading ? "…" : scanned ? <CountUp value={reclaimable} format={gb} /> : "—"}
               </div>
-              <span className="mt-1 text-xs font-semibold tracking-wider text-slate-400 uppercase">
+              <span className="mt-1 text-xs font-semibold text-slate-400">
                 {loading
                   ? folders > 0
                     ? `procurando caches · ${countOf(folders, "pasta", "pastas")}`
@@ -234,11 +234,7 @@ export default function Overview({
           <div className="mt-6 flex flex-col gap-4">
             {loading ? (
               <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  className="cursor-pointer rounded-xl border border-slate-700 bg-slate-800/80 px-5 py-3 text-sm font-semibold text-slate-200 transition-colors hover:bg-slate-700"
-                  onClick={onCancel}
-                >
+                <button type="button" className="btn px-5 py-3 text-sm" onClick={onCancel}>
                   Cancelar análise
                 </button>
               </div>

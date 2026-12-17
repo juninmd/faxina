@@ -227,13 +227,13 @@ export function EmptyPanel({
                 className="h-4 w-4 cursor-pointer rounded border-slate-700 accent-amber-500"
               />
               <span
-                className="min-w-0 flex-1 truncate font-mono text-[11px] text-slate-300 group-hover:text-white"
+                className="min-w-0 flex-1 truncate font-mono text-2xs text-slate-300 group-hover:text-white"
                 title={i.path}
               >
                 {i.path}
               </span>
               <span
-                className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                className={`rounded-full px-2 py-0.5 text-2xs font-semibold ${
                   i.kind === "folder"
                     ? "border border-amber-500/30 bg-amber-500/10 text-amber-400"
                     : "border border-rose-500/30 bg-rose-500/10 text-rose-400"

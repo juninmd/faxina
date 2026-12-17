@@ -243,7 +243,7 @@ export function Search({
                     type="button"
                     disabled={!list.length}
                     onClick={() => exportAs(f.value)}
-                    className="cursor-pointer rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-[11px] font-semibold text-slate-200 hover:bg-slate-750 disabled:opacity-40"
+                    className="cursor-pointer rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-2xs font-semibold text-slate-200 hover:bg-slate-750 disabled:opacity-40"
                   >
                     {f.label}
                   </button>
@@ -298,7 +298,7 @@ export function Search({
                       {h.isDir ? "📁 " : ""}
                       {baseName(h.path)}
                     </span>
-                    <span className="block truncate font-mono text-[11px] text-slate-400" title={h.path}>
+                    <span className="block truncate font-mono text-2xs text-slate-400" title={h.path}>
                       {h.path}
                     </span>
                   </div>

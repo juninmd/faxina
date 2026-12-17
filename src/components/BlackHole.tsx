@@ -224,7 +224,7 @@ export function BlackHole({ sources, freed, trashed, failed, reason, onDone }: P
     <div className="fixed inset-0 z-50" role="status" aria-live="polite">
       <canvas ref={canvas} className="absolute inset-0 h-full w-full" />
       {phase === "pull" && (
-        <p className="absolute inset-x-0 bottom-16 text-center text-sm tracking-widest text-white/60 uppercase">
+        <p className="absolute inset-x-0 bottom-16 text-center text-sm text-white/60">
           {freed === null ? "Engolindo arquivos…" : "Quase lá…"}
         </p>
       )}

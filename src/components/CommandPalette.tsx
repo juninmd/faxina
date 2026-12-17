@@ -70,7 +70,7 @@ export default function CommandPalette({ commands, onClose }: { commands: Palett
             aria-label="Buscar comando"
             aria-controls="palette-list"
             aria-activedescendant={list[active] ? `cmd-${list[active].id}` : undefined}
-            className="w-full bg-transparent py-4 text-base text-white outline-none placeholder:text-slate-500"
+            className="w-full bg-transparent py-4 text-base text-white outline-none placeholder:text-slate-400"
           />
           <kbd className="kbd">Esc</kbd>
         </div>
