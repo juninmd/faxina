@@ -1,9 +1,27 @@
-import { type ComponentType, lazy, useState } from "react";
+import { Component, type ComponentType, createElement, lazy, type ReactNode } from "react";
 
 export type LazyPage<P extends object> = ComponentType<P> & {
   /** Fetches the page's chunk; the next mount then renders without suspending. */
   preload: () => Promise<unknown>;
 };
+
+type LazySlot<P extends object> = {
+  component: () => ComponentType<P>;
+};
+
+/**
+ * Renders the component picked by the page's slot on mount. Kept at module level so React sees
+ * one stable component type; each concrete page is an empty subclass carrying its slot.
+ */
+class LazyPageHost<P extends object> extends Component<P> {
+  private picked?: ComponentType<P>;
+
+  override render(): ReactNode {
+    const slot = (this.constructor as unknown as { slot: LazySlot<P> }).slot;
+    this.picked ??= slot.component();
+    return createElement(this.picked, this.props);
+  }
+}
 
 /**
  * A page that ships in its own chunk, so the first screen parses only what it shows. Once the chunk
@@ -21,11 +39,11 @@ export function lazyPage<P extends object>(load: () => Promise<ComponentType<P>>
     });
     return pending;
   };
-  const Suspending = lazy(async () => ({ default: await preload() }));
-  function Page(props: P) {
-    const [Component] = useState<ComponentType<P>>(() => loaded ?? (Suspending as unknown as ComponentType<P>));
-    return <Component {...props} />;
-  }
+  const Suspending = lazy(async () => ({ default: await preload() })) as unknown as ComponentType<P>;
+  // Anonymous class expression: one distinct component type per page, while the renderer stays
+  // at module level.
+  const Page = class extends LazyPageHost<P> {};
+  (Page as unknown as { slot: LazySlot<P> }).slot = { component: () => loaded ?? Suspending };
   return Object.assign(Page, { preload });
 }
 
