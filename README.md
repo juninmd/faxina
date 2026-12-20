@@ -269,13 +269,16 @@ $ bun run typecheck
 
 | Workflow | Job | O que checa |
 |---|---|---|
-| `ci.yml` | Conventional commits (só em PR) | Mensagens de commit no padrão Conventional Commits (commitlint, workflow reutilizável de `juninmd/base-actions`) |
-| `ci.yml` | Frontend | Validação de PR pelo workflow reutilizável `reusable-validate.yml` de `juninmd/base-actions` (instalação e checagens do projeto, mais auditoria de dependências) |
+| `ci.yml` | Changed paths | Em PRs (o CI roda só em PR, sem duplicar no push para `main`), decide por arquivo alterado se rodam os jobs de frontend, de Rust ou ambos; mudanças só de docs/markdown são ignoradas |
+| `ci.yml` | Conventional commits (só em PR) | Mensagens de commit no padrão Conventional Commits (`bunx commitlint`) |
+| `ci.yml` | Frontend | Validação de PR pelo workflow reutilizável `reusable-validate.yml` de `juninmd/base-actions` (instalação e checagens do projeto) |
 | `ci.yml` | UI smoke (Chromium) | `bun run test:e2e`: Playwright sobe o Vite e percorre escolher, confirmar e excluir (caches, duplicatas, Órbita, repositórios) com o backend simulado por `test/ipc-mock.ts` |
-| `ci.yml` | Rust (Ubuntu, Windows, macOS) | `bun run build`, depois `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` e `cargo test` em cada sistema |
-| `ci.yml` | Dependency audit | Informativo, não bloqueia: `bun audit` e `cargo audit`; achados abertos ficam registrados em [SECURITY.md](SECURITY.md) |
-| `security.yml` | Security Scan | Varredura de segurança (workflow reutilizável de `juninmd/base-actions`) no push para `main` e semanalmente |
-| `release.yml` | Release | Só roda depois de CI verde na `main`: semantic-release, build assinado por plataforma e publicação do `latest.json` |
+| `ci.yml` | Rust (Ubuntu) | `bun run build`, depois `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` e `bun tauri build --debug --no-bundle` |
+| `ci.yml` | Rust (Windows, macOS) | Testes cross-platform só em `workflow_dispatch` manual (macOS custa 10x e Windows 2x) |
+| `security.yml` | Security Scan + SAST | Varreduras de segurança (workflows reutilizáveis de `juninmd/base-actions`) semanais e em `workflow_dispatch` |
+| `security.yml` | Dependency audit | Informativo, não bloqueia: `bun audit` e `cargo audit` semanais; achados abertos ficam registrados em [SECURITY.md](SECURITY.md) |
+| `version.yml` | Version | Roda no push para `main`: semantic-release cria bump, tag e draft |
+| `release.yml` | Release | Empacota e publica só em tag `v*` ou `workflow_dispatch` manual: build assinado por plataforma e publicação do `latest.json` |
 
 ### Releases e auto-update
 
@@ -290,15 +293,15 @@ O versionamento é 100% automático a partir de [Conventional Commits](https://w
 
 ```mermaid
 flowchart LR
-  P["push na main"] --> CI["CI verde<br/>lint · tipos · testes · clippy"]
-  CI --> SR["semantic-release<br/>tag vX.Y.Z + CHANGELOG + draft"]
-  SR --> B["tauri-action<br/>Windows · macOS arm/x64 · Linux"]
+  P["merge na main (CI já verde no PR)"] --> SR["version.yml<br/>semantic-release: tag vX.Y.Z + CHANGELOG + draft"]
+  SR --> M["release.yml<br/>workflow_dispatch na tag vX.Y.Z"]
+  M --> B["tauri-action<br/>Windows · macOS arm/x64 · Linux"]
   B --> S["bundles assinados + latest.json"]
   S --> PUB["release publicada"]
   PUB --> APP["app detecta e se atualiza"]
 ```
 
-PRs têm os commits validados pelo commitlint. Para publicar, o repositório precisa dos secrets `TAURI_SIGNING_PRIVATE_KEY` e `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (gerados com `bun tauri signer generate`); a chave pública fica em `src-tauri/tauri.conf.json`.
+PRs têm os commits validados pelo commitlint. Para publicar, o repositório precisa dos secrets `TAURI_SIGNING_PRIVATE_KEY` e `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (gerados com `bun tauri signer generate`); a chave pública fica em `src-tauri/tauri.conf.json`. O empacotamento não roda a cada push: depois de o `version.yml` criar a tag e o draft, dispare o workflow `Release` em `workflow_dispatch` apontando para a tag `vX.Y.Z`.
 
 ## ⚠ Limitações conhecidas
 

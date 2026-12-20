@@ -1,73 +1,72 @@
 name: Release
 
-# Runs only after CI is green on main. Conventional commits decide the next version:
-# fix -> patch, feat -> minor, BREAKING CHANGE -> major. No releasable commit, no release.
+# Packaging runs only for an explicit v* tag push or a manual dispatch, never for every push/PR.
+# Version bumps, tags and draft releases are created by version.yml after green CI on main.
 on:
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
-    branches: [main]
+  push:
+    tags:
+      - 'v*'
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version without leading v (defaults to the checked-out v* tag)"
+        required: false
+        type: string
+      release_id:
+        description: "Draft release id (looked up from the tag when empty)"
+        required: false
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: release
+  group: release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  version:
-    # Only a green CI run from a push to this repo's main may release (never a fork PR named "main").
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.conclusion == 'success' &&
-       github.event.workflow_run.event == 'push' &&
-       github.event.workflow_run.head_repository.full_name == github.repository)
+  prepare:
+    name: Resolve release
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      issues: write
-      pull-requests: write
+    timeout-minutes: 10
     outputs:
-      version: ${{ steps.release.outputs.version }}
-      release_id: ${{ steps.draft.outputs.id }}
+      version: ${{ steps.meta.outputs.version }}
+      release_id: ${{ steps.meta.outputs.release_id }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # The commit CI just passed, not whatever main points at now: a newer push may still be
-          # red. semantic-release then sees a branch behind the remote and skips; the next green
-          # run releases it.
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
-          fetch-depth: 0
-      # Named branch at that commit: semantic-release pushes the release commit to main.
-      - if: github.event_name == 'workflow_run'
-        run: git checkout -B main
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: "26.13"
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-      - run: bun install --frozen-lockfile
-      - id: release
-        run: npx semantic-release
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      # The releases list is eventually consistent: a draft created a moment ago may not be listed yet.
-      - id: draft
-        if: steps.release.outputs.version != ''
-        run: |
-          for attempt in $(seq 1 10); do
-            id=$(gh api "repos/${{ github.repository }}/releases" --jq '.[] | select(.tag_name == "v${{ steps.release.outputs.version }}") | .id')
-            if [ -n "$id" ]; then echo "id=$id" >> "$GITHUB_OUTPUT"; exit 0; fi
-            echo "draft not listed yet (attempt $attempt)"; sleep 3
-          done
-          echo "::error::draft release for v${{ steps.release.outputs.version }} not found"; exit 1
+      - name: Resolve version and draft release
+        id: meta
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_RELEASE_ID: ${{ inputs.release_id }}
+        run: |
+          version="$INPUT_VERSION"
+          if [ -z "$version" ] && [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            version="${GITHUB_REF_NAME#v}"
+          fi
+          if [ -z "$version" ]; then
+            echo "::error::provide inputs.version or run from a v* tag"
+            exit 1
+          fi
+          release_id="$INPUT_RELEASE_ID"
+          if [ -z "$release_id" ]; then
+            for attempt in $(seq 1 10); do
+              release_id=$(gh api "repos/$GITHUB_REPOSITORY/releases" \
+                --jq --arg tag "v$version" '.[] | select(.tag_name == $tag) | .id' | head -n 1)
+              if [ -n "$release_id" ]; then break; fi
+              echo "draft not listed yet (attempt $attempt)"; sleep 3
+            done
+          fi
+          if [ -z "$release_id" ]; then
+            echo "::error::draft release for v$version not found"; exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "release_id=$release_id" >> "$GITHUB_OUTPUT"
 
   build:
-    needs: version
-    if: needs.version.outputs.version != ''
+    needs: prepare
+    if: needs.prepare.outputs.version != ''
     permissions:
       contents: write
     strategy:
@@ -83,16 +82,23 @@ jobs:
           - os: ubuntu-22.04
             args: ""
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: v${{ needs.version.outputs.version }}
+          ref: v${{ needs.prepare.outputs.version }}
       - name: System deps (Linux)
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
       - run: bun install --frozen-lockfile
       - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
         with:
@@ -115,11 +121,6 @@ jobs:
           AZURE_SIGNING_ENDPOINT: ${{ vars.AZURE_SIGNING_ENDPOINT }}
           AZURE_SIGNING_ACCOUNT: ${{ vars.AZURE_SIGNING_ACCOUNT }}
           AZURE_SIGNING_PROFILE: ${{ vars.AZURE_SIGNING_PROFILE }}
-      - name: Require a target release
-        if: needs.version.outputs.release_id == ''
-        run: |
-          echo "::error::no release id; refusing to build without uploading"
-          exit 1
       - uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -130,27 +131,28 @@ jobs:
           AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
           AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
         with:
-          releaseId: ${{ needs.version.outputs.release_id }}
+          releaseId: ${{ needs.prepare.outputs.release_id }}
           tauriScript: bun tauri
           args: ${{ matrix.args }} ${{ steps.signing.outputs.args }}
           # Parallel jobs would race on one latest.json; publish writes it once.
           uploadUpdaterJson: false
 
   publish:
-    needs: [version, build]
+    needs: [prepare, build]
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: v${{ needs.version.outputs.version }}
+          ref: v${{ needs.prepare.outputs.version }}
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
       # The updater reads releases/latest/download/latest.json, so the draft goes live
       # only after every platform's signed bundle is in the manifest (the script fails otherwise).
       - run: |
-          tag="v${{ needs.version.outputs.version }}"
-          bun scripts/updater-manifest.ts "${{ needs.version.outputs.release_id }}" "${{ github.repository }}" > latest.json
+          tag="v${{ needs.prepare.outputs.version }}"
+          bun scripts/updater-manifest.ts "${{ needs.prepare.outputs.release_id }}" "${{ github.repository }}" > latest.json
           gh release upload "$tag" latest.json --clobber --repo "${{ github.repository }}"
           gh release edit "$tag" --repo "${{ github.repository }}" --draft=false --latest
         env:
@@ -159,7 +161,7 @@ jobs:
       # every update silently, so the run fails loudly instead.
       - name: Check the updater manifest points at this version
         run: |
-          want="${{ needs.version.outputs.version }}"
+          want="${{ needs.prepare.outputs.version }}"
           url="https://github.com/${{ github.repository }}/releases/latest/download/latest.json"
           got=$(curl -fsSL --retry 5 --retry-delay 15 --retry-all-errors "$url" | jq -r .version)
           if [ "$got" != "$want" ]; then
@@ -172,9 +174,10 @@ jobs:
     # once WINGET_PACKAGE_ID, WINGETCREATE_VERSION, WINGETCREATE_SHA256 (variables) and
     # WINGET_TOKEN (secret) exist; the first version is submitted by hand (docs/release-signing.md).
     # The tool is a pinned release checked against its SHA-256 before it sees the token.
-    needs: [version, publish]
+    needs: [prepare, publish]
     if: vars.WINGET_PACKAGE_ID != ''
     runs-on: windows-latest
+    timeout-minutes: 15
     permissions: {}
     steps:
       - shell: pwsh
@@ -188,7 +191,7 @@ jobs:
           .\wingetcreate.exe update $env:PACKAGE_ID --version $env:VERSION --urls $url --submit --no-open
         env:
           REPO: ${{ github.repository }}
-          VERSION: ${{ needs.version.outputs.version }}
+          VERSION: ${{ needs.prepare.outputs.version }}
           PACKAGE_ID: ${{ vars.WINGET_PACKAGE_ID }}
           TOOL_VERSION: ${{ vars.WINGETCREATE_VERSION }}
           TOOL_SHA256: ${{ vars.WINGETCREATE_SHA256 }}
