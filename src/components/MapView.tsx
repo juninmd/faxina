@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { useScan } from "../hooks/useScan";
 import type { ViewNode } from "../lib/api";
 import { formatBytes, formatCount, formatNumber } from "../lib/format";
@@ -75,6 +75,9 @@ export function MapView({ scan, marked, onToggleMark }: Props) {
     return () => window.removeEventListener("keydown", onKey);
   }, [selected, open, up, setDepth, scan, root, onToggleMark]);
 
+  // Stable, so hovering the map only renders the tiles whose look changes.
+  const openNode = useCallback((n: ViewNode) => open(n.path), [open]);
+
   if (!view) return null;
   const focus = selected ?? view;
   const mapProps = {
@@ -82,7 +85,7 @@ export function MapView({ scan, marked, onToggleMark }: Props) {
     selected: selected?.path ?? null,
     marked,
     onSelect: setSelected,
-    onOpen: (n: ViewNode) => open(n.path),
+    onOpen: openNode,
     onToggleMark,
   };
 
@@ -192,7 +195,6 @@ export function MapView({ scan, marked, onToggleMark }: Props) {
         disk={disk}
         marked={marked}
         onToggleMark={onToggleMark}
-        onReveal={(p) => navigator.clipboard.writeText(p)}
       />
     </div>
   );

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { button, callsOf, click, instantSwallow, mockIpc, render, rowBox, withDom } from "../../test/dom";
+import { button, callsOf, click, instantSwallow, mockIpc, render, rowBox, shiftClick, withDom } from "../../test/dom";
 import { WorktreesPanel } from "./WorktreesPanel";
 
 withDom();
@@ -56,6 +56,17 @@ describe("WorktreesPanel", () => {
     expect(rowBox(host, DEFINITIVE).checked).toBe(false);
     expect(rowBox(host, DEFINITIVE).disabled).toBe(true);
     expect(rowBox(host, SYNCED).checked).toBe(true);
+  });
+
+  test("a Shift range over locked and definitive rows leaves them out: it grants nothing new", async () => {
+    const { host } = await searched();
+    await click(damageSwitch(host));
+    await click(rowBox(host, DEFINITIVE));
+    await click(damageSwitch(host));
+    // The anchor is now a row that can no longer be picked: only the clicked row changes.
+    await shiftClick(rowBox(host, LOCAL));
+    expect(rowBox(host, LOCAL).checked).toBe(true);
+    for (const path of [DEFINITIVE, LOCKED]) expect(rowBox(host, path).checked).toBe(false);
   });
 
   test("each row is removed with its own opt-in, never one widened for the batch", async () => {

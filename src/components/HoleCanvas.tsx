@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
+import { canvasLoop } from "../lib/canvasLoop";
 import { needsResize } from "../lib/canvasSize";
 import { type MotionPref, shouldAnimate } from "../lib/motion";
-import { watchOnScreen } from "../lib/onScreen";
 
 interface Star {
   a: number;
@@ -54,10 +54,7 @@ export default function HoleCanvas({
       a: Math.random() * Math.PI * 2,
       r: 18 + Math.random() * 120,
     }));
-    let raf = 0;
-    let onScreen = true;
-
-    const frame = () => {
+    const loop = canvasLoop(el, () => {
       const animate = shouldAnimate(motionRef.current);
       const s = state.current;
       const dpr = window.devicePixelRatio || 1;
@@ -106,27 +103,13 @@ export default function HoleCanvas({
       ctx.beginPath();
       ctx.arc(cx, cy, core + 1, 0, Math.PI * 2);
       ctx.stroke();
-      if (animate && onScreen && !document.hidden) raf = requestAnimationFrame(frame);
-    };
-    const wake = () => {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(frame);
-    };
-    redraw.current = wake;
-    wake();
-    document.addEventListener("visibilitychange", wake);
-    window.addEventListener("resize", wake);
-    const unwatch = watchOnScreen(el, (visible) => {
-      onScreen = visible;
-      if (visible) wake();
+      return animate;
     });
+    redraw.current = loop.wake;
     return () => {
       // A later effect calling the old wake would restart a loop nobody can stop.
       redraw.current = () => {};
-      unwatch();
-      cancelAnimationFrame(raf);
-      document.removeEventListener("visibilitychange", wake);
-      window.removeEventListener("resize", wake);
+      loop.stop();
     };
   }, []);
 

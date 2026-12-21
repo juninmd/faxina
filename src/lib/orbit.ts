@@ -1,4 +1,5 @@
-import type { WorktreeOptIn } from "./api";
+import type { Kind, WorktreeOptIn } from "./api";
+import { kindColor } from "./kinds";
 import { isChildOf } from "./marks";
 
 /** How an item leaves the disk: each route keeps its own backend command and checks. */
@@ -18,6 +19,11 @@ export interface OrbitItem {
   files?: number;
   /** Worktree route only: how far the removal may override git's verdict. */
   optIn?: WorktreeOptIn;
+}
+
+/** A plain file of a list, removed through `delete_paths`. */
+export function fileItem(f: { path: string; name: string; size: number; kind: Kind }, source: string): OrbitItem {
+  return { path: f.path, name: f.name, size: f.size, color: kindColor(f.kind), route: "path", source };
 }
 
 export interface OrbitPlan {

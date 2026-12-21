@@ -1,15 +1,23 @@
 import { listen } from "@tauri-apps/api/event";
 import { confirm } from "@tauri-apps/plugin-dialog";
 import { useEffect, useRef, useState } from "react";
+import { usePicks } from "../hooks/usePicks";
 import { api, type DeleteReport, type Worktree, type WorktreeTick } from "../lib/api";
-import { countOf, formatAge, formatBytes, formatCount } from "../lib/format";
+import { baseName, countOf, formatAge, formatBytes, formatCount } from "../lib/format";
 import type { OrbitItem } from "../lib/orbit";
 import { withoutGone } from "../lib/pending";
+import { trashedResult } from "../lib/trashPaths";
 import { byOptIn, canPick, isCurrentTick, optInFor } from "../lib/worktrees";
+import { PRIMARY_BUTTON, SECONDARY_BUTTON, TOOLBAR } from "./controls";
+import EmptyState from "./EmptyState";
+import ErrorAlert from "./ErrorAlert";
 import FolderPicker from "./FolderPicker";
 import Icon from "./Icon";
-import OrbitButton from "./OrbitButton";
 import PageHeading from "./PageHeading";
+import PickActions from "./PickActions";
+import PickBox, { keepTextUnselected } from "./PickBox";
+import RangeHint from "./RangeHint";
+import ShowMore from "./ShowMore";
 import type { Swallow } from "./types";
 
 const PAGE = 50;
@@ -37,7 +45,7 @@ export function WorktreesPanel({
 }) {
   const [root, setRoot] = useState(defaultRoot);
   const [items, setItems] = useState<Worktree[] | null>(null);
-  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const { picked, setPicked, toggle, clear } = usePicks();
   const [damage, setDamage] = useState(false);
   const [shown, setShown] = useState(PAGE);
   const [busy, setBusy] = useState(false);
@@ -72,7 +80,7 @@ export function WorktreesPanel({
   const reset = () => {
     epoch.current += 1;
     setItems(null);
-    setPicked(new Set());
+    clear();
     setDamage(false);
     setBusy(false);
     setError("");
@@ -85,7 +93,7 @@ export function WorktreesPanel({
     setError("");
     setNotice("");
     setItems(null);
-    setPicked(new Set());
+    clear();
     setDamage(false);
     setTick(null);
     setBusy(true);
@@ -105,12 +113,9 @@ export function WorktreesPanel({
     }
   };
 
-  const toggle = (path: string) =>
-    setPicked((p) => {
-      const next = new Set(p);
-      if (!next.delete(path)) next.add(path);
-      return next;
-    });
+  const rows = (items ?? []).slice(0, shown);
+  // A range skips the rows that cannot be picked: it must never grant what the switch has not.
+  const order = rows.filter((w) => canPick(w, damage)).map((w) => w.path);
 
   const toggleAll = () => setPicked(picked.size === pickable.length ? new Set() : new Set(pickable.map((w) => w.path)));
 
@@ -128,7 +133,7 @@ export function WorktreesPanel({
     onOrbit?.(
       chosen.map((w) => ({
         path: w.path,
-        name: `${w.path.split(/[\\/]/).filter(Boolean).pop() ?? w.path}${w.branch ? ` · ${w.branch}` : ""}`,
+        name: `${baseName(w.path)}${w.branch ? ` · ${w.branch}` : ""}`,
         size: w.size,
         files: w.files,
         color: "#5fd3b5",
@@ -137,7 +142,7 @@ export function WorktreesPanel({
         optIn: optInFor([w]),
       })),
     );
-    setPicked(new Set());
+    clear();
   };
 
   const remove = async () => {
@@ -192,7 +197,7 @@ export function WorktreesPanel({
         onDeleted?.({ freed, deleted: removed, failed });
         setNotice(warnings.join(" "));
         // Worktrees always go to the trash.
-        return { freed, trashed: freed, failed: failed.length, reason: failed[0]?.error };
+        return trashedResult(freed, failed);
       },
       () => {
         setItems((list) => (list ?? []).filter((w) => !removed.includes(w.path)));
@@ -208,7 +213,7 @@ export function WorktreesPanel({
         lead="Entram na seleção os que já estão inteiros no remoto. O resto mostra o motivo e pede sua confirmação."
       />
 
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-800/80 bg-slate-900/60 p-4 shadow-md backdrop-blur-md">
+      <div className={TOOLBAR}>
         <FolderPicker
           root={root}
           onPick={(dir) => {
@@ -218,21 +223,12 @@ export function WorktreesPanel({
           onError={setError}
         />
 
-        <button
-          type="button"
-          disabled={!root || busy}
-          onClick={search}
-          className="cursor-pointer rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 px-5 py-2 text-xs font-bold text-slate-950 shadow-lg shadow-amber-500/20 hover:brightness-110 disabled:opacity-50"
-        >
+        <button type="button" disabled={!root || busy} onClick={search} className={PRIMARY_BUTTON}>
           {busy ? "Verificando com o git…" : "Procurar repositórios"}
         </button>
 
         {!!pickable.length && (
-          <button
-            type="button"
-            onClick={toggleAll}
-            className="cursor-pointer rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 text-xs font-semibold text-slate-200 transition-colors hover:bg-slate-750"
-          >
+          <button type="button" onClick={toggleAll} className={SECONDARY_BUTTON}>
             {picked.size === pickable.length ? "Desmarcar todos" : "Marcar todos os elegíveis"}
           </button>
         )}
@@ -252,23 +248,9 @@ export function WorktreesPanel({
           </label>
         )}
 
-        {!!picked.size && onOrbit && (
-          <span className="ml-auto">
-            <OrbitButton count={picked.size} onClick={toOrbit} />
-          </span>
-        )}
-        {!!picked.size && (
-          <button
-            type="button"
-            onClick={remove}
-            className=" inline-flex cursor-pointer items-center gap-2 rounded-xl bg-gradient-to-r from-rose-500 to-rose-600 px-5 py-2 text-xs font-bold text-white shadow-lg shadow-rose-500/25 transition-all hover:brightness-110 active:scale-[0.98]"
-          >
-            <span aria-hidden="true">🕳️</span>
-            <span>
-              Remover {formatCount(picked.size)} ({formatBytes(chosenSize)})
-            </span>
-          </button>
-        )}
+        <PickActions count={picked.size} size={chosenSize} onOrbit={onOrbit && toOrbit} onRemove={remove}>
+          Remover {formatCount(picked.size)} ({formatBytes(chosenSize)})
+        </PickActions>
       </div>
 
       <p className="flex items-start gap-2 rounded-xl border border-slate-800/70 bg-slate-950/40 p-3 text-xs leading-relaxed text-slate-400">
@@ -285,14 +267,7 @@ export function WorktreesPanel({
 
       {busy && <SearchProgress tick={tick} />}
 
-      {error && (
-        <div
-          role="alert"
-          className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs font-semibold text-rose-300"
-        >
-          {error}
-        </div>
-      )}
+      <ErrorAlert message={error} />
 
       {notice && (
         <div
@@ -304,35 +279,30 @@ export function WorktreesPanel({
       )}
 
       {items?.length === 0 && (
-        <div
-          role="status"
-          className="flex flex-col items-center justify-center gap-3 rounded-3xl border border-slate-800/80 bg-slate-900/60 p-12 text-center shadow-lg backdrop-blur-md"
-        >
-          <span className="text-4xl" aria-hidden="true">
-            🎉
-          </span>
-          <h2 className="text-sm font-semibold text-white">Nenhum repositório ou worktree nesta pasta.</h2>
-          <p className="max-w-md text-xs text-slate-400">
-            Só aparecem repositórios Git e worktrees <em>dentro</em> da pasta escolhida.
-          </p>
-        </div>
+        <EmptyState icon="check" tone="emerald" title="Nenhum repositório ou worktree nesta pasta.">
+          Só aparecem repositórios Git e worktrees <em>dentro</em> da pasta escolhida.
+        </EmptyState>
       )}
 
       {!!items?.length && (
-        <p className="text-xs font-medium text-slate-400" role="status">
-          {countOf(items.length, "item", "itens")} · {formatBytes(found)} no total ·{" "}
-          {countOf(synced, "sincronizado", "sincronizados")} · {formatCount(local)} com trabalho local
-        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="text-xs font-medium text-slate-400" role="status">
+            {countOf(items.length, "item", "itens")} · {formatBytes(found)} no total ·{" "}
+            {countOf(synced, "sincronizado", "sincronizados")} · {formatCount(local)} com trabalho local
+          </p>
+          <RangeHint rows={order.length} />
+        </div>
       )}
 
       <ul className="flex flex-col gap-2">
-        {items?.slice(0, shown).map((w) => {
+        {rows.map((w) => {
           const disabled = !canPick(w, damage);
           return (
             <li key={w.path}>
               <label
                 data-path={w.path}
                 data-color={w.allowance === "never" ? "#8b5cd6" : w.allowance === "definitive" ? "#f0647a" : "#e3b341"}
+                onMouseDown={keepTextUnselected}
                 className={`group flex cursor-pointer items-start gap-3.5 rounded-xl border p-3 shadow-xs transition-colors ${
                   disabled
                     ? "cursor-not-allowed border-slate-800/60 bg-slate-950/30 opacity-70"
@@ -341,12 +311,11 @@ export function WorktreesPanel({
                       : "border-slate-800/70 bg-slate-900/50 hover:border-slate-700 hover:bg-slate-850/60"
                 }`}
               >
-                <input
-                  type="checkbox"
+                <PickBox
                   checked={picked.has(w.path)}
                   disabled={disabled}
-                  onChange={() => toggle(w.path)}
-                  className="mt-0.5 h-4 w-4 cursor-pointer rounded border-slate-700 accent-amber-500 disabled:cursor-not-allowed"
+                  onToggle={(shift) => toggle(w.path, shift ? order : undefined)}
+                  className="mt-0.5"
                 />
                 <span className="flex min-w-0 flex-1 flex-col gap-1.5">
                   <code className="truncate font-mono text-2xs text-slate-300 group-hover:text-white" title={w.path}>
@@ -411,15 +380,7 @@ export function WorktreesPanel({
         })}
       </ul>
 
-      {items && items.length > shown && (
-        <button
-          type="button"
-          onClick={() => setShown((n) => n + PAGE)}
-          className="self-center cursor-pointer rounded-xl border border-slate-700 bg-slate-800/80 px-5 py-2.5 text-xs font-semibold text-slate-200 transition-colors hover:bg-slate-750"
-        >
-          Mostrar mais {Math.min(PAGE, items.length - shown)} (faltam {formatCount(items.length - shown)})
-        </button>
-      )}
+      <ShowMore total={items?.length ?? 0} shown={shown} page={PAGE} onMore={setShown} />
     </div>
   );
 }
