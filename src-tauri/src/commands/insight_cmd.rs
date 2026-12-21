@@ -1,9 +1,9 @@
 //! Read-only views over data the app already keeps: forgotten downloads in the current scan and
 //! the size trend of the scanned folder across the saved history.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
-use super::{lock, now, AppState};
+use super::{from_scan, lock, months_in_secs, now, AppState};
 use crate::model::BigFile;
 use crate::trend::{self, Trend};
 use crate::{downloads, guard, history};
@@ -22,15 +22,11 @@ fn downloads_dirs() -> Vec<PathBuf> {
 /// Empty until a scan covering Downloads has run. Never reads the disk.
 #[tauri::command(async)]
 pub fn forgotten_downloads(state: tauri::State<'_, AppState>, months: u32) -> Vec<BigFile> {
-    let min_secs = u64::from(months.clamp(1, 120)) * 30 * 24 * 3600;
     let dirs = downloads_dirs();
-    lock(&state.scan).as_ref().map_or_else(Vec::new, |d| {
-        let protection = guard::Protection::new();
+    from_scan(&state, |d, keep| {
         dirs.iter()
             .map(|dl| {
-                downloads::forgotten(&d.tree, &d.root, dl, now(), min_secs, |p: &Path| {
-                    !protection.is_protected(p)
-                })
+                downloads::forgotten(&d.tree, &d.root, dl, now(), months_in_secs(months), keep)
             })
             .find(|found| !found.is_empty())
             .unwrap_or_default()

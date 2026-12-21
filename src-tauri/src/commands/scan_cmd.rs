@@ -8,7 +8,7 @@ use std::time::Duration;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, State};
 
-use super::{lock, now, AppState, ScanData};
+use super::{existing_dir, from_scan, lock, months_in_secs, now, AppState, ScanData};
 use crate::export::{self, Format};
 use crate::history::{self, Growth};
 use crate::model::{BigFile, Suggestion, ViewNode};
@@ -51,10 +51,7 @@ pub async fn start_scan(
     path: String,
     depth: u8,
 ) -> Result<ViewNode, String> {
-    let root = PathBuf::from(&path);
-    if !root.is_dir() {
-        return Err("pasta não encontrada".into());
-    }
+    let root = existing_dir(&path)?;
     let _slot = state.scan_gate.try_enter().ok_or(SCAN_BUSY)?;
     // A scan of another root must not let the previous root keep authorising removals.
     {
@@ -128,10 +125,10 @@ pub fn get_view(state: State<'_, AppState>, path: String, depth: u8) -> Result<V
 
 #[tauri::command(async)]
 pub fn get_suggestions(state: State<'_, AppState>) -> Vec<Suggestion> {
-    lock(&state.scan).as_ref().map_or_else(Vec::new, |d| {
+    from_scan(&state, |d, keep| {
         let mut s = view::suggestions(&d.tree, &d.root, now(), 24);
         // A stale hiberfil.sys is huge and old, and still never ours to offer.
-        s.retain(|x| !guard::is_protected(Path::new(&x.path)));
+        s.retain(|x| keep(Path::new(&x.path)));
         s.truncate(12);
         s
     })
@@ -140,10 +137,9 @@ pub fn get_suggestions(state: State<'_, AppState>) -> Vec<Suggestion> {
 /// `node_modules` of projects untouched for `months`, biggest first. Empty until a scan has run.
 #[tauri::command(async)]
 pub fn get_stale_deps(state: State<'_, AppState>, months: u32) -> Vec<Suggestion> {
-    let min_secs = u64::from(months.clamp(1, 120)) * 30 * 24 * 3600;
-    lock(&state.scan).as_ref().map_or_else(Vec::new, |d| {
-        let mut s = view::stale_deps(&d.tree, &d.root, now(), min_secs, 50);
-        s.retain(|x| !guard::is_protected(Path::new(&x.path)));
+    from_scan(&state, |d, keep| {
+        let mut s = view::stale_deps(&d.tree, &d.root, now(), months_in_secs(months), 50);
+        s.retain(|x| keep(Path::new(&x.path)));
         s
     })
 }
@@ -157,25 +153,17 @@ pub fn get_growth(state: State<'_, AppState>) -> Option<Growth> {
 /// Biggest files of the current scan, largest first. Empty until a scan has run.
 #[tauri::command(async)]
 pub fn largest_files(state: State<'_, AppState>, limit: usize) -> Vec<BigFile> {
-    lock(&state.scan).as_ref().map_or_else(Vec::new, |d| {
-        // Same rule as the suggestions: OS-owned entries are never ours to offer. The filter runs
-        // before the cut, so a whole-drive scan still fills the list, and the protection lookups
-        // are computed once for the whole walk.
-        let protection = guard::Protection::new();
-        view::biggest_files(&d.tree, &d.root, limit.clamp(1, 1000), |p| {
-            !protection.is_protected(p)
-        })
+    // The filter runs before the cut, so a whole-drive scan still fills the list.
+    from_scan(&state, |d, keep| {
+        view::biggest_files(&d.tree, &d.root, limit.clamp(1, 1000), keep)
     })
 }
 
 /// Search over the current scan (name, size, kind, age). Empty until a scan has run.
 #[tauri::command(async)]
 pub fn search_files(state: State<'_, AppState>, query: Query) -> Vec<Hit> {
-    lock(&state.scan).as_ref().map_or_else(Vec::new, |d| {
-        let protection = guard::Protection::new();
-        query::search(&d.tree, &d.root, &query, now(), |p| {
-            !protection.is_protected(p)
-        })
+    from_scan(&state, |d, keep| {
+        query::search(&d.tree, &d.root, &query, now(), keep)
     })
 }
 

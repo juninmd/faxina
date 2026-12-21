@@ -2,10 +2,10 @@
 //! in-memory scan; nothing here touches the disk or deletes. These are the user's own files, so
 //! the UI never pre-selects them and removal goes through `delete_paths` and its guard.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use crate::model::{BigFile, Kind, Node};
-use crate::view;
+use crate::{tree, view};
 
 /// Upper bound on the rows sent to the webview.
 const MAX_ROWS: usize = 500;
@@ -32,47 +32,20 @@ pub fn forgotten(
         return Vec::new();
     };
     let mut out = Vec::new();
-    collect(
-        node,
-        downloads.to_path_buf(),
-        now,
-        min_secs,
-        &keep,
-        &mut out,
-    );
+    tree::walk(node, downloads, |file, trail| {
+        // An unknown mtime (0) is not "old": it must never put a file on the list.
+        let old = file.modified > 0 && now.saturating_sub(file.modified) >= min_secs;
+        if !file.is_dir && old && forgettable(file.kind) {
+            let path = trail.path();
+            if keep(&path) {
+                out.push(BigFile::of(file, &path));
+            }
+        }
+        file.is_dir
+    });
     out.sort_unstable_by(|a, b| b.size.cmp(&a.size).then_with(|| a.path.cmp(&b.path)));
     out.truncate(MAX_ROWS);
     out
-}
-
-fn collect(
-    node: &Node,
-    path: PathBuf,
-    now: u64,
-    min_secs: u64,
-    keep: &dyn Fn(&Path) -> bool,
-    out: &mut Vec<BigFile>,
-) {
-    if node.grouped {
-        return;
-    }
-    if !node.is_dir {
-        // An unknown mtime (0) is not "old": it must never put a file on the list.
-        let old = node.modified > 0 && now.saturating_sub(node.modified) >= min_secs;
-        if old && forgettable(node.kind) && keep(&path) {
-            out.push(BigFile {
-                path: path.to_string_lossy().into_owned(),
-                name: node.name.clone(),
-                size: node.size,
-                modified: node.modified,
-                kind: node.kind,
-            });
-        }
-        return;
-    }
-    for c in &node.children {
-        collect(c, path.join(&c.name), now, min_secs, keep, out);
-    }
 }
 
 #[cfg(test)]

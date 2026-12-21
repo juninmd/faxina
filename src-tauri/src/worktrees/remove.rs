@@ -31,11 +31,7 @@ pub fn remove(path: &Path, opt_in: OptIn) -> Result<Outcome, String> {
         state.block.as_ref().map(Block::text),
     )?;
     let (size, _) = crate::junk::dir_size(path);
-    let targets = [path.to_path_buf()];
-    let removal = crate::remove::remove_all(&targets, false)
-        .pop()
-        .ok_or("nada para remover")?;
-    removal.result?;
+    trash(path)?;
 
     // The checkout is gone, so git can no longer describe the admin dir; the path was validated
     // above and is checked once more (cheaply) before it moves.
@@ -50,11 +46,7 @@ pub fn remove(path: &Path, opt_in: OptIn) -> Result<Outcome, String> {
             warnings,
         });
     }
-    let admin_targets = [admin.clone()];
-    let admin_removal = crate::remove::remove_all(&admin_targets, false)
-        .pop()
-        .ok_or("nada para remover")?;
-    if let Err(error) = admin_removal.result {
+    if let Err(error) = trash(&admin) {
         warnings.push(format!(
             "checkout removido, mas os metadados do git ficaram em {} ({error}); rode `git worktree prune`",
             admin.display()
@@ -78,13 +70,16 @@ fn remove_repository(path: &Path, opt_in: OptIn) -> Result<Outcome, String> {
         state.block.as_ref().map(Block::text),
     )?;
     let (size, _) = crate::junk::dir_size(path);
-    let targets = [path.to_path_buf()];
-    crate::remove::remove_all(&targets, false)
-        .pop()
-        .ok_or("nada para remover")?
-        .result?;
+    trash(path)?;
     Ok(Outcome {
         freed: size,
         warnings: Vec::new(),
     })
+}
+
+fn trash(path: &Path) -> Result<(), String> {
+    crate::remove::remove_all(&[path.to_path_buf()], false)
+        .pop()
+        .ok_or("nada para remover")?
+        .result
 }

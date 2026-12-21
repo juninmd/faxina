@@ -225,7 +225,7 @@ pub fn classify_dir(name: &str, hints: DirHints) -> Option<Kind> {
     None
 }
 
-fn ends_with_ignore_ascii_case(s: &str, suffix: &str) -> bool {
+pub fn ends_with_ignore_ascii_case(s: &str, suffix: &str) -> bool {
     s.len() >= suffix.len()
         && s.as_bytes()[s.len() - suffix.len()..].eq_ignore_ascii_case(suffix.as_bytes())
 }

@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use serde::{Deserialize, Serialize};
 
 /// Semantic bucket used for coloring and for deciding what is safe to reclaim.
@@ -92,4 +94,16 @@ pub struct BigFile {
     pub size: u64,
     pub modified: u64,
     pub kind: Kind,
+}
+
+impl BigFile {
+    pub fn of(node: &Node, path: &Path) -> Self {
+        BigFile {
+            path: path.to_string_lossy().into_owned(),
+            name: node.name.clone(),
+            size: node.size,
+            modified: node.modified,
+            kind: node.kind,
+        }
+    }
 }

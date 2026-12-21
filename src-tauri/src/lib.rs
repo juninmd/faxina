@@ -25,6 +25,7 @@ mod junk_native_defs;
 mod junk_optin_defs;
 mod junk_projects;
 mod junk_tools_defs;
+mod junk_volumes;
 #[cfg(windows)]
 mod junk_windows_apps_defs;
 #[cfg(windows)]
@@ -37,6 +38,7 @@ mod recycle_bin;
 mod remove;
 mod scan;
 mod scan_gate;
+mod tree;
 mod trend;
 mod undo;
 mod vdisk;

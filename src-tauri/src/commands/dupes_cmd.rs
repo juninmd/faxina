@@ -1,15 +1,13 @@
 //! Duplicate search. The groups last shown bound what `delete_paths` may take.
 
-use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, State};
 
-use super::{lock, AppState};
+use super::{deletion_root, lock, AppState};
 use crate::dupes::{self, DupGroup, DupProgress};
-use crate::guard;
 
 const MAX_DUP_GROUPS: usize = 500;
 
@@ -30,14 +28,7 @@ pub async fn find_duplicates(
     exclude_names: Option<Vec<String>>,
 ) -> Result<DupResult, String> {
     let excluded = dupes::ExcludedNames::compile(&exclude_names.unwrap_or_default())?;
-    let root = PathBuf::from(&path);
-    if !root.is_dir() {
-        return Err("pasta não encontrada".into());
-    }
-    // This root becomes a deletion root, so it must not be a protected folder itself.
-    if guard::is_protected(&root) {
-        return Err("pasta protegida do sistema".into());
-    }
+    let root = deletion_root(&path)?;
     let mine = state.dup_epoch.fetch_add(1, Ordering::SeqCst) + 1;
     {
         // Nothing from an older search stays deletable while this one runs.

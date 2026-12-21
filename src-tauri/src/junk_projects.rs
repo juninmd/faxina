@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 
 use rayon::prelude::*;
 
+use crate::category::ends_with_ignore_ascii_case;
 use crate::{guard::Protection, junk::JunkProgress, junk_defs::Base, scan::is_link};
 
 /// Ecosystems recognised by a manifest file in the project root. Each owns a few folders that
@@ -21,11 +22,6 @@ pub enum Marker {
     Haskell,
     Elixir,
     Zig,
-}
-
-fn ends_with_ignore_ascii_case(s: &str, suffix: &str) -> bool {
-    s.len() >= suffix.len()
-        && s.as_bytes()[s.len() - suffix.len()..].eq_ignore_ascii_case(suffix.as_bytes())
 }
 
 /// Manifest names are matched exactly (case-sensitive); .NET project files by extension.

@@ -5,7 +5,7 @@ use std::sync::atomic::Ordering;
 
 use tauri::State;
 
-use super::{lock, AppState, DeleteReport, Failure};
+use super::{deletion_root, lock, AppState, DeleteReport, Failure};
 use crate::empty::{self, EmptyItem};
 use crate::{guard, remove};
 
@@ -14,14 +14,7 @@ pub async fn find_empty(
     state: State<'_, AppState>,
     path: String,
 ) -> Result<Vec<EmptyItem>, String> {
-    let root = PathBuf::from(&path);
-    if !root.is_dir() {
-        return Err("pasta não encontrada".into());
-    }
-    // This root becomes a deletion root, so it must not be a protected folder itself.
-    if guard::is_protected(&root) {
-        return Err("pasta protegida do sistema".into());
-    }
+    let root = deletion_root(&path)?;
     let mine = state.empty_epoch.fetch_add(1, Ordering::SeqCst) + 1;
     let root_shown = root.clone();
     let found = tauri::async_runtime::spawn_blocking(move || empty::find(&root))

@@ -8,13 +8,9 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use rayon::prelude::*;
-
-use crate::junk_models::SKIP_VOLUME_NAMES;
+use crate::junk_volumes;
 use crate::scan::is_link;
 
-/// How deep below a volume root a store may live.
-const MAX_DEPTH: usize = 3;
 /// How deep inside a candidate folder its Cargo markers may sit (`cargo-build-cache/15/...`).
 const MARKER_DEPTH: usize = 2;
 
@@ -39,60 +35,27 @@ pub struct Stores {
     pub packages: Vec<PathBuf>,
 }
 
-pub fn discover(volumes: &[PathBuf]) -> Stores {
-    let mut stores = volumes
-        .par_iter()
-        .map(|volume| {
-            let mut found = Stores::default();
-            walk(volume, 0, &mut found);
-            found
-        })
-        .reduce(Stores::default, |mut a, b| {
-            a.build.extend(b.build);
-            a.packages.extend(b.packages);
-            a
-        });
-    for paths in [&mut stores.build, &mut stores.packages] {
-        paths.sort();
-        paths.dedup();
-    }
-    stores
+enum Store {
+    Build,
+    Packages,
 }
 
-fn walk(dir: &Path, depth: usize, out: &mut Stores) {
-    if depth >= MAX_DEPTH {
-        return;
+pub fn discover(volumes: &[PathBuf]) -> Stores {
+    let mut stores = Stores::default();
+    let found = junk_volumes::discover(volumes, |path, name| {
+        if PACKAGE_STORE_NAMES.contains(&name) {
+            Some(Store::Packages)
+        } else {
+            is_build_cache(path, name).then_some(Store::Build)
+        }
+    });
+    for (path, store) in found {
+        match store {
+            Store::Build => stores.build.push(path),
+            Store::Packages => stores.packages.push(path),
+        }
     }
-    let Ok(entries) = fs::read_dir(dir) else {
-        return;
-    };
-    let mut subdirs = Vec::new();
-    for entry in entries.flatten() {
-        let Ok(meta) = entry.metadata() else {
-            continue;
-        };
-        if is_link(&meta) || !meta.is_dir() {
-            continue;
-        }
-        let name = entry.file_name().to_string_lossy().to_lowercase();
-        if SKIP_VOLUME_NAMES.contains(&name.as_str()) {
-            continue;
-        }
-        let path = entry.path();
-        if PACKAGE_STORE_NAMES.contains(&name.as_str()) {
-            out.packages.push(path);
-            continue;
-        }
-        if is_build_cache(&path, &name) {
-            out.build.push(path);
-            // A cache owns everything below it; nested folders are not separate stores.
-            continue;
-        }
-        subdirs.push(path);
-    }
-    for subdir in subdirs {
-        walk(&subdir, depth + 1, out);
-    }
+    stores
 }
 
 fn is_build_cache(dir: &Path, name: &str) -> bool {

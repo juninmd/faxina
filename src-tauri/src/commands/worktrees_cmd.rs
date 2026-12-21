@@ -7,7 +7,7 @@ use std::sync::Mutex;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, State};
 
-use super::{lock, AppState};
+use super::{existing_dir, lock, AppState};
 use crate::{guard, worktrees};
 
 /// A worktree search tick tagged with the search the webview started, so a tick still arriving
@@ -30,10 +30,7 @@ pub async fn find_worktrees(
     path: String,
     search: u64,
 ) -> Result<Vec<worktrees::Worktree>, String> {
-    let root = PathBuf::from(&path);
-    if !root.is_dir() {
-        return Err("pasta não encontrada".into());
-    }
+    let root = existing_dir(&path)?;
     let mine = state.worktree_epoch.fetch_add(1, Ordering::SeqCst) + 1;
     *lock(&state.worktree_list) = None;
     let store_root = root.clone();

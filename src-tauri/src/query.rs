@@ -2,11 +2,12 @@
 //! "untouched for N months". It reads only the in-memory tree, so it never touches the disk and
 //! never offers anything the scan did not track (small files stay folded into their folder).
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
 use crate::model::{Kind, Node};
+use crate::tree;
 
 pub const MAX_LIMIT: usize = 5000;
 
@@ -152,60 +153,44 @@ pub fn search(
         text,
         cutoff: (q.older_than_secs > 0).then(|| now.saturating_sub(q.older_than_secs)),
     };
-    let mut state = WalkState::default();
-    walk(tree, root.to_path_buf(), true, &m, &keep, limit, &mut state);
-    sort_and_cut(&mut state.hits, limit);
-    state.hits
-}
-
-#[derive(Default)]
-struct WalkState {
-    scratch: Vec<char>,
-    hits: Vec<Hit>,
-    /// Size of the last hit kept by a full cut: a smaller subtree cannot enter the result.
-    floor: u64,
+    let mut scratch = Vec::new();
+    let mut hits: Vec<Hit> = Vec::new();
+    // Size of the last hit kept by a full cut: a smaller subtree cannot enter the result.
+    let mut floor = 0;
+    tree::walk(tree, root, |node, trail| {
+        if !trail.is_root() {
+            // A folder's size bounds everything below it, so whole subtrees are skipped unvisited.
+            if node.size < q.min_size || node.size < floor {
+                return false;
+            }
+            if (!node.is_dir || q.include_dirs) && m.accepts(node, &mut scratch) {
+                let path = trail.path();
+                if keep(&path) {
+                    hits.push(Hit {
+                        path: path.to_string_lossy().into_owned(),
+                        name: node.name.clone(),
+                        size: node.size,
+                        modified: node.modified,
+                        kind: node.kind,
+                        is_dir: node.is_dir,
+                    });
+                }
+            }
+            // Amortized bound: memory stays O(limit) on a multi-million-file scan.
+            if hits.len() >= limit * 4 {
+                sort_and_cut(&mut hits, limit);
+                floor = hits.last().map_or(0, |h| h.size);
+            }
+        }
+        true
+    });
+    sort_and_cut(&mut hits, limit);
+    hits
 }
 
 fn sort_and_cut(hits: &mut Vec<Hit>, limit: usize) {
     hits.sort_by(|a, b| b.size.cmp(&a.size).then_with(|| a.path.cmp(&b.path)));
     hits.truncate(limit);
-}
-
-fn walk(
-    node: &Node,
-    path: PathBuf,
-    is_root: bool,
-    m: &Matcher,
-    keep: &dyn Fn(&Path) -> bool,
-    limit: usize,
-    state: &mut WalkState,
-) {
-    if node.grouped {
-        return;
-    }
-    let listed = !is_root && (!node.is_dir || m.q.include_dirs);
-    if listed && m.accepts(node, &mut state.scratch) && keep(&path) {
-        state.hits.push(Hit {
-            path: path.to_string_lossy().into_owned(),
-            name: node.name.clone(),
-            size: node.size,
-            modified: node.modified,
-            kind: node.kind,
-            is_dir: node.is_dir,
-        });
-        // Amortized bound: memory stays O(limit) on a multi-million-file scan.
-        if state.hits.len() >= limit * 4 {
-            sort_and_cut(&mut state.hits, limit);
-            state.floor = state.hits.last().map_or(0, |h| h.size);
-        }
-    }
-    for c in &node.children {
-        // A folder's size bounds everything below it, so whole subtrees are skipped unvisited.
-        if c.size < m.q.min_size || c.size < state.floor {
-            continue;
-        }
-        walk(c, path.join(&c.name), false, m, keep, limit, state);
-    }
 }
 
 #[cfg(test)]
