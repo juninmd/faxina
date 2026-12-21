@@ -323,7 +323,7 @@ export default function Review({
                                 onClick={() => onSelectMany(eligible, !allSelected)}
                                 className="cursor-pointer rounded-lg border border-slate-700/80 px-2 py-0.5 text-2xs font-semibold text-slate-300 transition-colors hover:border-slate-500 hover:bg-slate-800 hover:text-white"
                               >
-                                {allSelected ? "Limpar" : "Selecionar"}
+                                {allSelected ? "Desmarcar" : "Selecionar"}
                               </button>
                             )}
                           </div>
@@ -518,7 +518,9 @@ export default function Review({
 
           <div className="orbit-clear sticky bottom-4 z-20 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-700/80 bg-slate-950/95 p-4 shadow-2xl backdrop-blur-xl">
             <div className="flex items-center gap-4">
-              <span className="font-mono text-2xl font-extrabold text-amber-400">{gb(totalSize(picked))}</span>
+              <span className="font-display text-2xl font-extrabold tabular-nums text-amber-400">
+                {gb(totalSize(picked))}
+              </span>
               <span className="text-xs text-slate-400 font-medium">
                 {picked.length} {picked.length === 1 ? "item selecionado" : "itens selecionados"}
               </span>

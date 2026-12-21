@@ -375,7 +375,7 @@ export function DupesPanel({
                   onClick={() => toggleGroup(g)}
                   className="cursor-pointer text-2xs font-semibold text-slate-400 underline-offset-2 hover:text-white hover:underline"
                 >
-                  {g.files.some((f) => picked.has(f.path)) ? "Limpar seleção" : "Selecionar cópias"}
+                  {g.files.some((f) => picked.has(f.path)) ? "Desmarcar cópias" : "Selecionar cópias"}
                 </button>
                 <span className="font-mono text-amber-400">
                   {g.files.length} cópias × {formatBytes(g.size)}

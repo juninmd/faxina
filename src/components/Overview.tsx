@@ -26,6 +26,8 @@ export default function Overview({
   navigate,
   rules,
   onOrbit,
+  queued,
+  onSwallow,
   root,
 }: {
   disk: DiskInfo | null;
@@ -44,6 +46,10 @@ export default function Overview({
   rules: Rule[];
   /** Puts the recommended cache categories in the Órbita. */
   onOrbit: () => void;
+  /** The recommended caches are already in the Órbita: the next step is swallowing it. */
+  queued: boolean;
+  /** Opens the Órbita's confirmation. */
+  onSwallow: () => void;
   /** Last mapped folder; growth is compared against its previous scan. */
   root: string;
 }) {
@@ -242,9 +248,14 @@ export default function Overview({
               <div className="flex flex-wrap items-center gap-3">
                 {scanned && reclaimable > 0 ? (
                   <>
-                    <button type="button" className="btn btn-hot glow-button px-6 py-3.5 text-sm" onClick={onOrbit}>
+                    {/* The analysis already queues the recommended caches; adding them again did nothing. */}
+                    <button
+                      type="button"
+                      className="btn btn-hot glow-button px-6 py-3.5 text-sm"
+                      onClick={queued ? onSwallow : onOrbit}
+                    >
                       <Icon name="orbit" size={16} />
-                      <span>Pôr {gb(reclaimable)} na Órbita</span>
+                      <span>{queued ? "Engolir a Órbita" : `Pôr ${gb(reclaimable)} na Órbita`}</span>
                     </button>
                     <button type="button" className="btn px-4 py-3 text-sm" onClick={() => navigate("review")}>
                       Revisar item a item

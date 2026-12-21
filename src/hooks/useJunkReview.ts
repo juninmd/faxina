@@ -168,10 +168,13 @@ export function useJunkReview({ settings, setSettings, setNotice }: Deps) {
     setSelected((s) => s.filter((id) => !wanted.has(id)));
   };
 
+  const recommendedIds = recommended(rules, settings).map((r) => r.id);
+  /** Every recommended cache already sits in the Órbita (the analysis puts them there itself). */
+  const recommendedQueued = recommendedIds.length > 0 && recommendedIds.every((id) => selected.includes(id));
+
   const orbitRecommended = () => {
-    const rec = recommended(rules, settings).map((r) => r.id);
-    if (rec.some((id) => !selected.includes(id))) flyToOrbit("#ffae4a");
-    setSelected((s) => [...new Set([...s, ...rec])]);
+    if (recommendedIds.some((id) => !selected.includes(id))) flyToOrbit("#ffae4a");
+    setSelected((s) => [...new Set([...s, ...recommendedIds])]);
   };
 
   const unpick = (id: string) => setSelected((s) => s.filter((x) => x !== id));
@@ -203,6 +206,7 @@ export function useJunkReview({ settings, setSettings, setNotice }: Deps) {
     toggleLocation,
     selectRules,
     orbitRecommended,
+    recommendedQueued,
     unpick,
     clearPicks,
     skipsFor,

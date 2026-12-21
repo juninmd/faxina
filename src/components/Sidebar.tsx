@@ -87,7 +87,7 @@ export function Sidebar({ selection, scanTotal, suggestions, disk, marked, onTog
             {selection.name}
           </span>
         </div>
-        <div className="mt-2 font-mono text-4xl font-extrabold tracking-tight text-white">
+        <div className="mt-2 font-display text-4xl font-extrabold tabular-nums tracking-tight text-white">
           {num}
           <span className="ml-2 text-lg text-slate-400">{unit}</span>
         </div>

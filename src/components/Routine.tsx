@@ -213,7 +213,7 @@ export default function Routine({
           </div>
         ) : (
           <p className="text-xs text-slate-400">
-            Você ainda não excluiu nenhum item. Adicione exclusões em Revisar limpeza ou Aplicativos.
+            Você ainda não excluiu nenhum item. Adicione exclusões em Limpar › Caches ou em Ajustes › Aplicativos.
           </p>
         )}
       </section>
