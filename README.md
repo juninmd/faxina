@@ -274,7 +274,9 @@ $ bun run typecheck
 | `ci.yml` | UI smoke (Chromium) | `bun run test:e2e`: Playwright sobe o Vite e percorre escolher, confirmar e excluir (caches, duplicatas, Órbita, repositórios) com o backend simulado por `test/ipc-mock.ts` |
 | `ci.yml` | Rust (Ubuntu, Windows, macOS) | `bun run build`, depois `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` e `cargo test` em cada sistema |
 | `ci.yml` | Dependency audit | Informativo, não bloqueia: `bun audit` e `cargo audit`; achados abertos ficam registrados em [SECURITY.md](SECURITY.md) |
-| `security.yml` | Security Scan | Varredura de segurança (workflow reutilizável de `juninmd/base-actions`) no push para `main` e semanalmente |
+| `security.yml` | Security Scan | Varredura de segurança (workflow reutilizável de `juninmd/base-actions`) no push para `main` e sob demanda |
+| `sast.yml` | SAST | Varredura SAST (workflow reutilizável de `juninmd/base-actions`) no push para `main` e sob demanda |
+| `comments-scan.yml` | Comments Scan | Varredura de segredos em issues, PRs, comentários e reviews (workflow reutilizável de `juninmd/base-actions`) |
 | `release.yml` | Release | Só roda depois de CI verde na `main`: semantic-release, build assinado por plataforma e publicação do `latest.json` |
 
 ### Releases e auto-update
