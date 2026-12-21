@@ -318,6 +318,8 @@ export default function App() {
                 navigate={setPage}
                 rules={rules}
                 onOrbit={junk.orbitRecommended}
+                queued={junk.recommendedQueued}
+                onSwallow={() => setConfirm(true)}
                 root={scan.root}
               />
             )}

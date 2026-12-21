@@ -97,7 +97,7 @@ export default function Growth({ root, onAnalyze }: { root: string; onAnalyze: (
                   {grew ? "Cresceu" : "Diminuiu"}
                 </span>
                 <strong
-                  className={`mt-2 font-mono text-4xl font-extrabold ${grew ? "text-amber-400" : "text-emerald-400"}`}
+                  className={`mt-2 font-display text-4xl font-extrabold tabular-nums ${grew ? "text-amber-400" : "text-emerald-400"}`}
                 >
                   {grew ? "+" : "−"}
                   {formatBytes(Math.abs(growth.delta))}

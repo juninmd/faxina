@@ -197,8 +197,9 @@ export default function Orbit({
             Lixeira por padrão. Você confirma o destino antes.
           </p>
           <div className="grid grid-cols-[auto_1fr] gap-2">
-            <button type="button" className="btn" disabled={!count} onClick={onClear}>
-              Esvaziar
+            {/* Not "Esvaziar": the trash card's "Esvaziar" sits on the same screen and deletes for good. */}
+            <button type="button" className="btn" disabled={!count} onClick={onClear} aria-label="Tirar tudo da Órbita">
+              Tirar tudo
             </button>
             <button type="button" className="btn btn-hot" disabled={!count} onClick={onSwallow}>
               Engolir {count > 0 && formatBytes(total)}

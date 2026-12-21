@@ -107,7 +107,7 @@ export default function ReportPanel({
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div className="flex flex-col rounded-2xl border border-slate-800/80 bg-slate-900/60 p-5 shadow-lg backdrop-blur-md">
               <span className="text-xs font-medium text-slate-400">Selecionado</span>
-              <strong className="mt-2 font-mono text-3xl font-extrabold text-white">
+              <strong className="mt-2 font-display text-3xl font-extrabold tabular-nums text-white">
                 <CountUp value={report.selected} format={gb} />
               </strong>
               <small className="mt-1 text-xs text-slate-400">Tamanho aparente estimado</small>
@@ -115,7 +115,7 @@ export default function ReportPanel({
 
             <div className="flex flex-col rounded-2xl border border-slate-800/80 bg-slate-900/60 p-5 shadow-lg backdrop-blur-md">
               <span className="text-xs font-medium text-slate-400">Enviado à Lixeira</span>
-              <strong className="mt-2 font-mono text-3xl font-extrabold text-white">
+              <strong className="mt-2 font-display text-3xl font-extrabold tabular-nums text-white">
                 <CountUp value={report.trashed} format={gb} />
               </strong>
               <small className="mt-1 text-xs text-slate-400">Ainda ocupa espaço no disco</small>
@@ -123,7 +123,7 @@ export default function ReportPanel({
 
             <div className="flex flex-col rounded-2xl border border-slate-800/80 bg-slate-900/60 p-5 shadow-lg backdrop-blur-md">
               <span className="text-xs font-medium text-slate-400">Excluído definitivamente</span>
-              <strong className="mt-2 font-mono text-3xl font-extrabold text-white">
+              <strong className="mt-2 font-display text-3xl font-extrabold tabular-nums text-white">
                 <CountUp value={report.permanent} format={gb} />
               </strong>
               <small className="mt-1 text-xs text-slate-400">Sem recuperação pela Lixeira</small>
@@ -131,7 +131,7 @@ export default function ReportPanel({
 
             <div className="flex flex-col rounded-2xl border border-amber-500/40 bg-gradient-to-br from-amber-500/10 via-slate-900/80 to-slate-950 p-5 shadow-xl backdrop-blur-md">
               <span className="text-xs font-semibold text-amber-300">Espaço liberado no disco</span>
-              <strong className="mt-2 font-mono text-3xl font-extrabold text-amber-400">
+              <strong className="mt-2 font-display text-3xl font-extrabold tabular-nums text-amber-400">
                 +<CountUp value={report.observed} format={gb} />
               </strong>
               <small className="mt-1 text-xs text-amber-300/80">Espaço liberado imediatamente</small>
@@ -216,7 +216,7 @@ export default function ReportPanel({
             ].map(([label, value]) => (
               <div key={label} className="flex flex-col">
                 <dt className="text-xs font-medium text-slate-400">{label}</dt>
-                <dd className="mt-1 font-mono text-2xl font-extrabold text-emerald-300">{value}</dd>
+                <dd className="mt-1 font-display text-2xl font-extrabold tabular-nums text-emerald-300">{value}</dd>
               </div>
             ))}
           </dl>
