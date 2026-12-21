@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.41.2](https://github.com/juninmd/faxina/compare/v1.41.1...v1.41.2) (2026-12-21)
+
+### Bug Fixes
+
+* **ui:** home button that did nothing and ambiguous cleanup labels ([#215](https://github.com/juninmd/faxina/issues/215)) ([e3b5feb](https://github.com/juninmd/faxina/commit/e3b5feb805fe0400362c9a3322d5714788baeda5))
+
 ## [1.41.1](https://github.com/juninmd/faxina/compare/v1.41.0...v1.41.1) (2026-12-17)
 
 ### Performance Improvements
