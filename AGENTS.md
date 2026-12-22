@@ -2,6 +2,8 @@
 
 Faxina: Tauri 2 desktop disk cleaner. Rust backend (`src-tauri/`) scans, classifies and deletes; React 19 + Tailwind v4 frontend (`src/`) renders the treemap/rings, the cleaners and the black-hole delete animation. UI copy is pt-BR; code, comments and commits are English.
 
+Read "How it fits together", find your screen in "Feature map", then open only those files. Most Rust modules start with a `//!` header that holds the detail left out here.
+
 ## Commands
 
 | Task | Command |
@@ -10,62 +12,177 @@ Faxina: Tauri 2 desktop disk cleaner. Rust backend (`src-tauri/`) scans, classif
 | Run app | `bun tauri dev` |
 | Lint / format | `bun run lint` / `bun run format` (Biome) |
 | Types | `bun run typecheck` |
-| Frontend tests | `bun run test` (happy-dom is preloaded from `bunfig.toml`) |
+| Frontend tests | `bun run test`; one file: `bun test src/lib/orbit.test.ts` |
 | UI e2e | `bun run test:e2e` (Playwright starts Vite; `PW_CHROMIUM=<path>` reuses a local Chromium) |
-| Rust gates | `cd src-tauri && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test` |
+| Rust gates | `cd src-tauri && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test`; one test: `cargo test <name>` |
 | Demo data | `bun scripts/demo-fixture.ts <new-dir>` (refuses existing paths) |
 | Release bundle | `bun tauri build` (needs `TAURI_SIGNING_PRIVATE_KEY[_PASSWORD]` because `createUpdaterArtifacts` is on) |
 
 `cargo` needs `../dist` to exist (`tauri::generate_context!` embeds it): run `bun run build` once before `cargo test` on a clean checkout.
 
-CI gates (`.github/workflows/ci.yml`): commitlint (PRs), reusable `validate` (frontend), `e2e` (Playwright, headless Chromium), `cargo fmt --check` + `clippy -D warnings` + `cargo test` on Ubuntu/Windows/macOS plus `bun tauri build --debug --no-bundle` on Ubuntu (catches npm/crate Tauri mismatches before a release does), and an informational `bun audit`/`cargo audit` job (`continue-on-error`; open advisories live in `SECURITY.md`). `security.yml` runs the shared security scan; `release.yml` only runs after green CI on `main`, and fails if `releases/latest/download/latest.json` does not name the version it just published.
+## How it fits together
 
-## Layout
+```
+component / hook → src/lib/api.ts → commands/*.rs → feature module → guard.rs → remove.rs
+                   (typed invoke)   (AppState)      (scan, junk…)    (checks)   (trash or permanent)
+```
 
-- `src-tauri/src/listing.rs`: directory listing with file ids (Windows: one `FileIdBothDirectoryInfo` call per 64 KB of entries, NTFS only), so hard links count once.
-- `lockers.rs`: asks Windows' Restart Manager which programs hold a file open, so a refused removal (trash or permanent) names the one to close; a trash refusal of a folder reports the entry inside that stayed.
-- `scan.rs`: parallel walk. `category.rs`: name and extension rules. `view.rs`: pruning, suggestions, biggest files, in-memory removal. `guard.rs`: deletion checks. `tree.rs`: the one walk over the scanned tree (search, biggest files, downloads, suggestions); it builds a path only for the nodes that ask for it, so filter by size or name before calling `Trail::path`.
-- `junk.rs`: cleaning. `preview` is the dry run behind the dialog's "Simular" (same plan as `clean`, removes nothing). `junk_defs.rs`: known caches (globs, file patterns, exclusions) and the rule builders; the Windows list lives in `junk_windows_defs.rs` (OS caches, dev tools) and `junk_windows_apps_defs.rs` (browsers, desktop apps), in that order. `junk_groups.rs`: the review categories and their display order; a definition names exactly one and `JunkScan.groups` carries the order to the frontend. Tests: `every_definition_names_a_known_group`, `every_group_has_at_least_one_definition`.
-- `junk_desktop_defs.rs`: cache, log and crash folders of Windows desktop apps, hand-picked from the Winapp2.ini that FluentCleaner ships (CC BY-SA 4.0, attributed in the module and README). Never copy entries wholesale.
-- `junk_desktop_extra_defs.rs` (more Windows apps: peripherals, media servers, launchers) and `junk_browsers_defs.rs` (minor Chromium/Gecko browsers, reusing `chromium_caches!`) follow the same Winapp2 rules. `junk_electron_defs.rs`: more Electron apps on every OS through `junk_apps_defs::electron!` (cache, GPU, crash and log folders only).
-- `junk_leftovers_defs.rs`: setup and update logs, kernel dumps, Windows Update downloads, `Windows.old`, installer payloads. The big ones are opt-in. Never `Windows\Installer`, `Package Cache` or `WinSxS`.
-- `junk_projects.rs`: finds project roots on every volume by manifest (Gradle, Maven, Flutter, Composer, Terraform, .NET, Haskell, Elixir, Zig, plus Node, Rust, Python). Their build folders are opt-in in `junk_optin_defs.rs`. Editor extensions (`.vscode/extensions`), global bun/Yarn/pnpm installs and `.app` bundles are installed software, never projects. `junk_models.rs`: finds model stores on every volume by naming plus layout (`models`, `checkpoints`, `hub`, `huggingface` with Ollama's `blobs`/`manifests`, Hugging Face's `hub/models--*`, or files like `.gguf`/`.safetensors`); never descends into `Users`, personal libraries or OS trees, and the `model-stores` definition is opt-in. `junk_builds.rs`: finds Cargo target directories (`CACHEDIR.TAG` + `.rustc_info.json`, names like `cargo-build-cache`) and package stores (`.pnpm-store`) on every volume; a project's own `target/` stays with the project discovery, and both definitions are opt-in.
-- `junk_volumes.rs`: the shallow walk (depth, skipped names, links) that `junk_models` and `junk_builds` share; each one only says which folder it claims.
-- `dupes.rs`: duplicate finder. Skips dot-folders below the root, OS and credential trees, `.DS_Store`, `Thumbs.db`. Drops a file whose size or mtime changed while hashing. `ExcludedNames` skips exact names the user typed, never paths or wildcards.
-- `empty.rs`: empty folders and dangling links. Links are removed only via `guard::check_dangling_link`, never through `delete_paths`.
-- `worktrees/`: linked git worktrees (`find` walks, `layout` reads `.git` pointers, `state` asks git for the verdict, `remove`, `git` runs the bounded call) with the verdict git itself gives (cleared environment, `core.fsmonitor` off, only `.git` files pointing into `worktrees/`, never submodules, a repository declaring its own `filter.*` refused because `git status` would execute it), reported as an `Allowance`: `synced`, `recoverable` (local work that stays in the trash/repository), `definitive` (exists nowhere else) or `never`.
-- `history.rs`: per-root scan snapshots in the app data dir (`history.json`) and the read-only "what grew" comparison. `trend.rs`: every kept snapshot of the scanned root as points plus the growth of each neighbouring pair (`get_trend`, read-only). `downloads.rs`: installers, disk images and archives in Downloads older than N months, from the in-memory scan (`forgotten_downloads`); never pre-selected, removed only through `delete_paths`.
-- `background.rs`: launch at login (`tauri-plugin-autostart` with `--background`): the window starts hidden (`visible: false` in `tauri.conf.json`, shown in `setup` for normal launches), a tray icon brings it back and closing hides it. `src/hooks/useRoutineAlerts.ts` + `src/lib/routineAlert.ts` re-run the read-only junk scan when the routine is due and send one system notification per due date; `useLowDiskAlerts` + `src/lib/lowDisk.ts` notify once per crossing when a disk drops below `Settings.lowDisk` percent free (read-only and tiny mounts skipped, re-armed past the limit plus a margin). Nothing is removed without the user.
-- `undo.rs` + `commands/undo_cmd.rs`: `restore_last` puts back what the last `delete_paths` to the trash removed (`AppState.last_trashed`, top-level targets only), matched by original path and deletion time so an older namesake in the trash stays; takes no paths, consumes the batch, Windows/Linux only (macOS answers "Colocar de Volta"). Links, worktrees and caches have no undo.
-- `recycle_bin.rs`: trash size and emptying per OS (Windows shell, freedesktop via `trash::os_limited`, macOS `~/.Trash`); emptying refuses when items/bytes differ from what the user confirmed, and Linux/macOS purge only the entries measured.
-- `vdisk.rs` + `commands/vdisk_cmd.rs`: WSL/Docker `.vhdx` in their known `%LOCALAPPDATA%` folders; `compact_vdisk` only takes a path from the list last shown, refuses while Docker Desktop runs, runs `wsl --shutdown` then an elevated `diskpart compact vdisk` (read-only attach). Never deletes.
-- `query.rs`: instant search over the in-memory scan (name substring or `*`/`?` glob, size, kind, untouched-for-N-months; files only when an age is set). Never reads the disk. `export.rs`: CSV, JSON and HTML rendering. CSV cells starting with `=+-@` get a leading `'`; HTML is escaped.
-- `cli.rs` and `src/bin/faxina-cli.rs`: read-only CLI (`search`, `scan`, `junk`) that never deletes.
-- `commands/`: the only Tauri surface, one file per feature (`scan_cmd`, `insight_cmd`, `delete`, `junk_cmd`, `dupes_cmd`, `empty_cmd`, `worktrees_cmd`, `system`, `undo_cmd`, `vdisk_cmd`); `AppState` lives in `mod.rs`, with the shared entry checks (`existing_dir`, `deletion_root`) and `from_scan`, which hands every scan reader the OS-owned filter. `export_report` recomputes the rows from the scan; the webview never sends them.
-- UI shell ("Órbita"): `Rail.tsx` switches four spaces; `src/lib/spaces.ts` maps every `Page` (including Buscar, `Search.tsx`) to Agora, Explorar, Limpar and Ajustes, and feeds the Ctrl K `CommandPalette`. `src/lib/grouping.ts` buckets the review by category (`GROUP_ORDER` mirrors `junk_groups.rs` and is only the pre-scan fallback). `src/lib/review.ts` owns the review filters and ordering (search, category, status, size/name/folder); opt-in items are never included in a "select all".
-- `Orbit.tsx`: the one tray for map marks and picked cache categories. Its "Engolir" goes through `ConfirmDialog`, then `swallowOrbit` in `App.tsx`, which runs `src/lib/swallow.ts` `runSwallow` (backend commands injected, tested without Tauri). `src/lib/orbit.ts` `planOrbit` routes each item to the command allowed to remove it: map marks, big files, duplicates and empty folders via `delete_paths` (chosen destination); dangling links via `delete_broken_links` and worktrees via `delete_worktrees` carrying the `optIn` the item was picked with (both always trash); caches via `junk_clean` by ID.
-- List panels share their parts: `usePicks` (ticks, Shift range through `lib/picks.ts`), `useFilePicks` (picks of a file list, Órbita and trash), `trashPaths`, and the components `FileRow`, `PickBox`, `PickActions`, `ShowMore`, `ErrorAlert`, `FilterChip`, `EmptyState`; class strings of plain controls live in `controls.ts`. A range only covers rows on screen that can be picked. Duplicatas keeps its own toggle, because one copy of each group must stay.
-- Panels keep their own delete buttons. After a swallow they remount (`epoch`), so no removed row stays listed.
-- Palette colors come from overriding Tailwind's slate and amber scales in `styles.css`. Shell styles live in `orbit.css`; avoid class names already in `theme.css` (e.g. `.orbit`, `.app-shell`).
-- `src/lib/api.ts`: typed `invoke` wrappers, kept in sync with the `commands/` serde shapes. `test/ipc-mock.ts` stands in for the backend in tests (one fixture for Playwright and component tests); a command it does not answer fails the e2e run, so add new commands there too. `src/components/*`: one component per file. `src/hooks/useHole.ts`: delete animation. `App.tsx` only wires the hooks that own its state: `useNavigation` (page, palette), `useCleanupLog` (settings, history, totals), `useMachine` (home, disks, update check), `useJunkReview` (cache analysis, picks, left-out locations), `useOrbitPicks` (map marks, queued items), `useNotice`.
-- Tests: `src/**/*.test.ts(x)` run under `bun test` (component tests render through `test/dom.ts`); `e2e/*.e2e.ts` run under Playwright and assert what reaches the IPC (`delete_paths`, `junk_clean`, `delete_worktrees` and their destination/opt-in), not just what the screen shows.
+- **State.** `AppState` (`commands/mod.rs`) keeps the last scan tree and what each search last showed. Removals are checked against that, never against what the webview claims. Searches carry an epoch or ticket: only the newest one may publish its result.
+- **Scan once, read many.** `scan.rs` builds one `Node` tree (`model.rs`). Map, suggestions, biggest files, search, downloads, growth and export read it in memory through `from_scan`; they never go back to the disk.
+- **Two ways to delete.** Panels have their own delete button and send files only to the trash. The Órbita tray collects marks, panel items and caches and runs them together:
+  `Orbit.tsx` → `ConfirmDialog` → `swallowOrbit` (`App.tsx`) → `planOrbit` (`lib/orbit.ts`) → `runSwallow` (`lib/swallow.ts`, commands injected, tested without Tauri).
+- **Each item has one command allowed to remove it:**
+
+| Item | Command | Destination |
+|---|---|---|
+| map marks, big files, search hits, downloads, duplicates, empty folders | `delete_paths` | the one chosen in the dialog (panel buttons: always the trash) |
+| dangling links | `delete_broken_links` | the link itself is removed, not trashed |
+| worktrees | `delete_worktrees` with the `optIn` the item was picked with | always the trash |
+| caches | `junk_clean`, by ID | the one chosen in the dialog |
+
+- **After a swallow** panels remount (`epoch` in `App.tsx`), so no removed row stays listed.
+- **Progress events:** `scan-progress`, `junk-progress`, `dupes-progress`, `worktrees-progress`.
+- **`App.tsx` only wires** the hooks that own its state: `useScan` (tree, view), `useNavigation` (page, palette), `useCleanupLog` (settings, history, totals), `useMachine` (home, disks, update check), `useJunkReview` (cache analysis, picks, left-out locations), `useOrbitPicks` (map marks, queued items), `useHole` (delete animation), `useNotice`.
+
+## Feature map
+
+Paths: components in `src/components/`, commands in `src-tauri/src/commands/`, Rust in `src-tauri/src/`. Four spaces (`Rail.tsx`) hold every `Page`; `src/lib/spaces.ts` is the source for tabs and the Ctrl K `CommandPalette`.
+
+| Space · tab (`Page`) | Component | Command file | Rust |
+|---|---|---|---|
+| Agora (`overview`) | `Overview`, `RecycleBinCard` | `system`, `scan_cmd` | `recycle_bin`, `history`, `disks` |
+| Explorar · Mapa (`map`) | `DiskMap` → `MapView` → `Treemap` / `Sunburst`, `Sidebar` | `scan_cmd` | `scan`, `view` |
+| Explorar · Grandes (`bigfiles`) | `BigFiles`, `ForgottenDownloads` | `scan_cmd`, `insight_cmd` | `view`, `downloads` |
+| Explorar · Buscar (`search`) | `Search` | `scan_cmd` | `query`, `export` |
+| Explorar · Cresceu (`growth`) | `Growth`, `TrendChart` | `scan_cmd`, `insight_cmd` | `history`, `trend` |
+| Limpar · Caches (`review`) | `Review`, `VirtualDisksCard`, `RecycleBinCard` | `junk_cmd`, `vdisk_cmd`, `system` | `junk*`, `vdisk`, `recycle_bin` |
+| Limpar · Duplicatas (`dupes`) | `DupesPanel` | `dupes_cmd` | `dupes` |
+| Limpar · Vazios e links (`empty`) | `EmptyPanel` | `empty_cmd` | `empty` |
+| Limpar · Repositórios (`worktrees`) | `WorktreesPanel` | `worktrees_cmd` | `worktrees/` |
+| Ajustes (`coverage`, `routine`, `report`, `updates`) | `Coverage`, `Routine`, `ReportPanel`, `Updates` | none (local storage, updater plugin) | `background` |
+| Removal and undo | `Orbit`, `ConfirmDialog`, `BlackHole` | `delete`, `undo_cmd` | `guard`, `remove`, `undo` |
+
+### Recipes
+
+- **New command:** function in `commands/<feature>.rs` → register it in `lib.rs` (`generate_handler!`) → wrapper and types in `src/lib/api.ts` (match the serde shape) → answer in `test/ipc-mock.ts` (an unmocked command fails e2e). Only plugin APIs need `capabilities/default.json`.
+- **New page:** `Page` in `src/domain.ts` → `SPACES` in `spaces.ts` → `lazyPage` and render in `App.tsx`.
+- **New cache:** pick the `junk_*_defs.rs` below → `def(..)`/`caches(..)` with one group of `junk_groups.rs`; `opt_in(..)` if it is costly to get back, `needs_closed(..)` if a running program holds it. The frontend shows unknown IDs by itself; `BASE_RULES` (`domain.ts`) only adds pre-scan rows and nicer copy.
+- **New setting:** `Settings`, `DEFAULT_SETTINGS` and `readSettings` in `src/domain.ts` → `Routine.tsx`.
+
+## Backend (`src-tauri/src/`)
+
+**Scan and reads**
+- `listing.rs`: directory listing with file ids (Windows: one `FileIdBothDirectoryInfo` call per 64 KB of entries, NTFS only), so hard links count once. `scan.rs`: parallel walk. `scan_gate.rs`: one scan at a time. `category.rs`: name and extension rules.
+- `tree.rs`: the one walk over the scanned tree (search, biggest files, downloads, suggestions). It builds a path only for the nodes that ask for it, so filter by size or name before calling `Trail::path`.
+- `view.rs`: pruning, suggestions, stale dependencies, biggest files, in-memory removal.
+- `query.rs`: name substring or `*`/`?` glob, size, kind, untouched for N months (files only when an age is set). `export.rs`: CSV, JSON, HTML; CSV cells starting with `=+-@` get a leading `'`, HTML is escaped. `export_report` recomputes the rows from the scan; the webview never sends them.
+- `history.rs`: per-root snapshots in the app data dir (`history.json`) and "what grew". `trend.rs`: every kept snapshot as points plus the growth between neighbours. `downloads.rs`: installers, disk images and archives in Downloads older than N months; never pre-selected.
+- `cli.rs`, `bin/faxina-cli.rs`: CLI (`search`, `scan`, `junk`) that never deletes.
+
+**Removal**
+- `guard.rs`: deletion checks. `remove.rs`: trash batch or parallel permanent delete. `lockers.rs`: asks Windows' Restart Manager which programs hold a file open, so a refused removal names the one to close; a trash refusal of a folder reports the entry inside that stayed.
+- `undo.rs`: `restore_last` takes no paths and puts back what the last `delete_paths` to the trash removed (`AppState.last_trashed`, top-level targets), matched by original path and deletion time so an older namesake stays in the trash. Consumes the batch. Windows/Linux only (macOS answers "Colocar de Volta"). Links, worktrees and caches have no undo.
+- `recycle_bin.rs`: trash size and emptying per OS; refuses when items/bytes differ from what the user confirmed, and Linux/macOS purge only the entries measured.
+
+**Searches**
+- `dupes.rs`: skips dot-folders below the root, OS and credential trees, `.DS_Store`, `Thumbs.db`; drops a file whose size or mtime changed while hashing. `ExcludedNames` skips exact names the user typed, never paths or wildcards.
+- `empty.rs`: empty folders and dangling links. Links leave only via `guard::check_dangling_link`, never through `delete_paths`.
+- `worktrees/`: `find` walks, `layout` reads `.git` pointers, `state` asks git for the verdict, `remove`, `git` runs the bounded call. The verdict is an `Allowance`: `synced`, `recoverable`, `definitive` or `never` (see the invariants).
+
+**Caches (`junk*`)**
+- `junk.rs`: scan, `clean`, and `preview`, the dry run behind "Simular" (same plan, removes nothing). `junk_groups.rs`: the categories and their order, sent to the frontend as `JunkScan.groups`; `GROUP_ORDER` in `src/lib/grouping.ts` mirrors it as the pre-scan fallback. Tests: `every_definition_names_a_known_group`, `every_group_has_at_least_one_definition`.
+- `junk_defs.rs` holds the rule builders and the common list, and assembles the others:
+
+| File | Holds |
+|---|---|
+| `junk_windows_defs.rs`, then `junk_windows_apps_defs.rs` | Windows OS caches and dev tools; browsers and desktop apps |
+| `junk_desktop_defs.rs`, `junk_desktop_extra_defs.rs`, `junk_browsers_defs.rs` | more Windows apps; peripherals, media servers, launchers; minor browsers (`chromium_caches!`) |
+| `junk_apps_defs.rs`, `junk_electron_defs.rs` | Electron apps on every OS through `electron!`: cache, GPU, crash and log folders only |
+| `junk_tools_defs.rs`, `junk_native_defs.rs`, `junk_ai_defs.rs` | package managers and toolchains; native, mobile, JVM, infra, games; AI tooling |
+| `junk_leftovers_defs.rs` | setup and update logs, kernel dumps, Windows Update downloads, `Windows.old`, installer payloads; the big ones are opt-in |
+| `junk_optin_defs.rs` | most opt-in entries: project build folders, model stores, emulators, backups, Docker disks (AI tools and leftovers keep their own in their files) |
+
+- The desktop and browser lists are hand-picked from Winapp2.ini (CC BY-SA 4.0, attributed in the modules and README). Never copy entries wholesale.
+- Discovery on every volume, all opt-in except the regenerable Node/Python caches of a project:
+  - `junk_projects.rs`: project roots by manifest. Editor extensions (`.vscode/extensions`), global bun/Yarn/pnpm installs and `.app` bundles are installed software, never projects.
+  - `junk_models.rs`: model stores by name plus layout (Ollama, Hugging Face, `.gguf`/`.safetensors`). Never descends into `Users`, personal libraries or OS trees.
+  - `junk_builds.rs`: Cargo target directories (`CACHEDIR.TAG` + `.rustc_info.json`) and package stores (`.pnpm-store`). A project's own `target/` stays with the project discovery.
+  - `junk_volumes.rs`: the shallow walk the last two share; each one only says which folder it claims.
+
+**System**
+- `background.rs`: launch at login (`--background`): the window starts hidden (`visible: false` in `tauri.conf.json`, shown in `setup` for normal launches), a tray icon brings it back and closing hides it. `disks.rs`: mounted volumes; its two commands are the only ones outside `commands/`.
+- `vdisk.rs`: WSL/Docker `.vhdx` in their known `%LOCALAPPDATA%` folders. `compact_vdisk` only takes a path from the list last shown, refuses while Docker Desktop runs, runs `wsl --shutdown` then an elevated `diskpart compact vdisk` (read-only attach). Never deletes.
+- `commands/`: one file per feature. Shared entry checks in `mod.rs`: `existing_dir`, `deletion_root`, and `from_scan`, which hands every scan reader the OS-owned filter.
+
+## Frontend (`src/`)
+
+Reuse before writing a new one:
+
+| Need | Use |
+|---|---|
+| Ticks with Shift range | `usePicks` (`lib/picks.ts`); a range only covers rows on screen that can be picked |
+| Picks of a file list, Órbita and trash | `useFilePicks`; `trashPaths` for the call alone |
+| List parts | `FileRow`, `PickBox`, `PickActions`, `RangeHint`, `ShowMore`, `FilterChip`, `FolderPicker` |
+| Page heading, empty and error states | `PageHeading`, `EmptyState`, `ErrorAlert` |
+| Button, select and toolbar classes | `components/controls.ts` |
+| Dialogs, copy, canvas loop | `useModalDialog`, `useCopy`, `lib/canvasLoop.ts` |
+| Sizes, counts, plurals | `lib/format.ts` |
+
+- One component per file. Duplicatas keeps its own toggle, because one copy of each group must stay.
+- `src/domain.ts`: pages, cache rules, settings, reports and what goes to local storage. `lib/review.ts`: review filters and ordering; opt-in items are never included in a "select all".
+- Alerts: `useRoutineAlerts` + `lib/routineAlert.ts` re-run the read-only junk scan when the routine is due and send one notification per due date. `useLowDiskAlerts` + `lib/lowDisk.ts` notify once per crossing below `Settings.lowDisk` percent free (read-only and tiny mounts skipped, re-armed past the limit plus a margin). Nothing is removed without the user.
+- Styles: palette colors come from overriding Tailwind's slate and amber scales in `styles.css`; shell styles live in `orbit.css`, resets and the map screen in `theme.css`. Do not reuse a class name across them.
+
+## Tests
+
+- `src/**/*.test.ts(x)` and `scripts/*.test.ts` run under `bun test`; component tests render through `test/dom.ts` (happy-dom is preloaded from `bunfig.toml`). Spy on `api` and restore it; `mock.module` leaks into other files.
+- `e2e/*.e2e.ts` run under Playwright and assert what reaches the IPC (`delete_paths`, `junk_clean`, `delete_worktrees` and their destination/opt-in), not just what the screen shows.
+- `test/ipc-mock.ts` is the one backend stand-in for both.
+- Rust tests live in each module; the tests named below guard the invariants.
 
 ## Safety invariants (do not weaken)
 
-- `Node.reclaimable` is set only by name rules or inheritance from a matching ancestor. Never derive it from the display `kind` (a folder *colored* Build still holds source code). Test: `dominant_color_does_not_make_a_folder_reclaimable`.
-- Every path from the webview goes through `guard::check` against the current scan/duplicate roots before removal. Reviewed junk caches living inside `%SystemRoot%`/`%ProgramData%` (Windows Update downloads, log and installer leftovers) go through `guard::check_reviewed_cache`, which relaxes only the OS-tree rule: links, drive-root OS entries, the user's known folders and paths outside the analysed root stay refused. `C:\Windows\Installer`, `ProgramData\Package Cache` and `WinSxS` are never targets. Test: `reviewed_caches_inside_os_trees_are_allowed_but_nothing_else_is`. `delete_paths` also checks the paths against the duplicate groups last shown (`dupes::refused_selection`): it refuses a request that takes every copy of a group and any file whose size or mtime changed since the search. Test: `a_request_can_never_take_every_copy_of_a_group`.
-- A worktree leaves the disk only after git confirms the state and the caller granted exactly that much: `delete_worktrees` takes an `OptIn` (`synced` | `local` | `definitive`, default `synced`), only accepts paths from the list last shown, re-runs the check per path (a local edit after the search is refused, never widened by an earlier opt-in) and removes only the admin dir of that one worktree, always to the OS trash. `synced` needs no confirmation; `local` covers uncommitted files, commits outside the remote, a stash and a repository without a remote, because the files land in the trash and the commits stay in the shared repository (or inside the trashed `.git`); `definitive` is reserved for a detached HEAD whose commits no branch names, submodule history kept in the admin dir and a main checkout with linked worktrees. A lock, a repository-declared `filter.*` and metadata that does not belong to the expected repository are `never`: no opt-in passes them. The git call has a deadline and a cleared `GIT_*` environment (machine config stays in play so filters like `filter.lfs` behave as usual), and the admin dir must canonically sit under the repository's common dir. Test: `a_removal_is_bound_to_the_worktrees_last_shown`, `removal_refuses_changes_made_after_the_search_then_cleans_the_git_metadata`, `each_reason_to_hold_a_checkout_back_gets_its_own_opt_in`.
-- Junk cleaning takes IDs, never paths; locations come only from `junk_defs.rs`. The review may leave single locations out: `junk_clean`/`junk_preview` take `skip` `(id, path)` pairs that only filter the reviewed snapshot and can never add a path. Test: `a_skipped_location_is_left_alone_and_unknown_paths_add_nothing`. Never list cookies, logins, history or profile data (a test scans for those words). The trash/permanent choice picked in the dialog travels down to `junk::clean` — never assume one of them.
-- Anything user-chosen or costly to get back (model stores, emulators, backups, Docker disks) lives in `junk_optin_defs.rs` through `opt_in(..)`: the UI leaves it unticked with the warning. Chat transcripts, cloud credential caches and profile data stay out entirely. Model weights (Hugging Face, Ollama, Unsloth, LiteRT-LM, Coqui TTS, discovered stores) are always opt-in; `junk_models` only offers folders whose layout says "downloaded weights", and locally trained checkpoints get the caution that they have no other copy.
-- Generic names (`cache`, `tmp`, `temp`) are Cache only under app data (`DirHints::under_app_data`); anywhere else they may be user work.
+**Paths**
+- Every path from the webview goes through `guard::check` against the current scan, duplicate and empty-folder roots before removal (worktrees: the root last searched). Reviewed junk caches inside `%SystemRoot%`/`%ProgramData%` (Windows Update downloads, log and installer leftovers) go through `guard::check_reviewed_cache`, which relaxes only the OS-tree rule: links, drive-root OS entries, the user's known folders and paths outside the analysed root stay refused. Test: `reviewed_caches_inside_os_trees_are_allowed_but_nothing_else_is`.
+- `C:\Windows\Installer`, `ProgramData\Package Cache` and `WinSxS` are never targets.
 - Drive-root OS entries (`pagefile.sys`, `hiberfil.sys`, `System Volume Information`, …) are protected in `guard.rs` and filtered out of suggestions and of the biggest-files list.
-- `JunkDef.procs` names programs that keep a cache open (browsers on Windows). `junk::clean` refuses those targets while the process runs and `JunkItem.running` lets the UI say which one to close. Test: `a_running_program_blocks_its_definition_only`.
-- Default delete target is the OS trash; permanent delete is an explicit opt-in. Every `Swallow` action reports `trashed` (the part of `freed` in the trash) so the black hole never calls trashed bytes "liberados" (`src/lib/holeLabel.ts`).
+- `delete_paths` also checks the duplicate groups last shown (`dupes::refused_selection`): it refuses a request that takes every copy of a group and any file whose size or mtime changed since the search. Test: `a_request_can_never_take_every_copy_of_a_group`.
+
+**Classification**
+- `Node.reclaimable` is set only by name rules or inheritance from a matching ancestor. Never derive it from the display `kind` (a folder *colored* Build still holds source code). Test: `dominant_color_does_not_make_a_folder_reclaimable`.
+- Generic names (`cache`, `tmp`, `temp`) are Cache only under app data (`DirHints::under_app_data`); anywhere else they may be user work.
 - The hard-link set belongs to one scan (`Links` is created inside `scan()`); keeping it on the long-lived `Progress` made every later scan report an empty tree. Test: `rescanning_with_the_same_progress_is_stable`.
 
-## Release flow
+**Caches**
+- Cleaning takes IDs, never paths; locations come only from the `junk_*_defs.rs` definitions. `junk_clean`/`junk_preview` take `skip` `(id, path)` pairs that only filter the reviewed snapshot and can never add a path. Test: `a_skipped_location_is_left_alone_and_unknown_paths_add_nothing`.
+- Never list cookies, logins, history or profile data (a test scans for those words). Chat transcripts and cloud credential caches stay out entirely.
+- Anything user-chosen or costly to get back (model stores, emulators, backups, Docker disks) goes through `opt_in(..)`: the UI leaves it unticked with the warning. Model weights (Hugging Face, Ollama, Unsloth, LiteRT-LM, Coqui TTS, discovered stores) are always opt-in; `junk_models` only offers folders whose layout says "downloaded weights", and locally trained checkpoints get the caution that they have no other copy.
+- `JunkDef.procs` names programs that keep a cache open. `junk::clean` refuses those targets while the process runs and `JunkItem.running` lets the UI say which one to close. Test: `a_running_program_blocks_its_definition_only`.
 
-Conventional Commits on `main` → CI green → `release.yml` runs semantic-release (bumps `package.json`, writes `CHANGELOG.md`, tags `vX.Y.Z`, creates a draft) → tauri-action builds and signs every platform into that draft (with `uploadUpdaterJson: false`) → `scripts/updater-manifest.ts` writes one `latest.json` from the signed assets (parallel jobs used to overwrite each other's entries) → the draft is published, which moves `releases/latest/download/latest.json` for the updater. Windows signing (Azure Artifact Signing) and the `winget` job switch on only when their repository variables exist; see `docs/release-signing.md`. The app version comes from `package.json` (`tauri.conf.json` → `"version": "../package.json"`); `Cargo.toml`'s version is not used. Never hand-edit `CHANGELOG.md` or the version.
+**Destination**
+- The default is the OS trash; permanent delete is an explicit opt-in. The choice picked in the dialog travels down to `junk::clean`; never assume one of them.
+- Every `Swallow` action reports `trashed` (the part of `freed` in the trash) so the black hole never calls trashed bytes "liberados" (`src/lib/holeLabel.ts`).
+
+**Worktrees**
+- A worktree leaves the disk only after git confirms the state and the caller granted exactly that much. `delete_worktrees` takes an `OptIn` (default `synced`), only accepts paths from the list last shown, re-runs the check per path (a local edit after the search is refused, never widened by an earlier opt-in) and removes only the admin dir of that one worktree, always to the OS trash.
+
+| `Allowance` → `OptIn` | Covers |
+|---|---|
+| `synced` → `synced` | git confirms everything is on the remote; no confirmation needed |
+| `recoverable` → `local` | uncommitted files, commits outside the remote, a stash, a repository without a remote: files land in the trash, commits stay in the shared repository (or inside the trashed `.git`) |
+| `definitive` → `definitive` | detached HEAD whose commits no branch names, submodule history kept in the admin dir, a main checkout with linked worktrees |
+| `never` → none | a lock, a repository-declared `filter.*`, metadata that does not belong to the expected repository |
+
+- Only `.git` files pointing into `worktrees/` count as linked worktrees, never submodules. A repository declaring its own `filter.*` is refused because `git status` would execute it.
+- The git call has a deadline, `core.fsmonitor` off and a cleared `GIT_*` environment (machine config stays in play so filters like `filter.lfs` behave as usual), and the admin dir must canonically sit under the repository's common dir.
+- Tests: `a_removal_is_bound_to_the_worktrees_last_shown`, `removal_refuses_changes_made_after_the_search_then_cleans_the_git_metadata`, `each_reason_to_hold_a_checkout_back_gets_its_own_opt_in`.
+
+## CI and release
+
+- `ci.yml` gates: commitlint (PRs), reusable `validate` (frontend), `e2e` (Playwright, headless Chromium), and `cargo fmt --check` + `clippy -D warnings` + `cargo test` on Ubuntu/Windows/macOS, plus `bun tauri build --debug --no-bundle` on Ubuntu (catches npm/crate Tauri mismatches before a release does). The `bun audit`/`cargo audit` job is informational (`continue-on-error`; open advisories live in `SECURITY.md`). `security.yml` and `sast.yml` run the shared scans on `main`; `comments-scan.yml` scans issue and PR comments.
+- Release: Conventional Commits on `main` → CI green → `release.yml` runs semantic-release (bumps `package.json`, writes `CHANGELOG.md`, tags `vX.Y.Z`, creates a draft) → tauri-action builds and signs every platform into that draft (`uploadUpdaterJson: false`) → `scripts/updater-manifest.ts` writes one `latest.json` from the signed assets (parallel jobs used to overwrite each other's entries) → the draft is published, which moves `releases/latest/download/latest.json` for the updater. The run fails if that file does not name the version it just published.
+- Windows signing (Azure Artifact Signing) and the `winget` job switch on only when their repository variables exist; see `docs/release-signing.md`.
+- The app version comes from `package.json` (`tauri.conf.json` → `"version": "../package.json"`); `Cargo.toml`'s version is not used. Never hand-edit `CHANGELOG.md` or the version.
 
 ## Gotchas
 
