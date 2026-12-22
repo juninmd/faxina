@@ -65,7 +65,7 @@ pub fn check_dangling_link(link: &Path, root: &Path) -> Result<(), String> {
     if !contains_path(&root, &parent) {
         return Err("fora da área analisada".into());
     }
-    if is_protected(&parent) {
+    if Protection::new().holds_os_links(&parent) {
         return Err("pasta protegida do sistema".into());
     }
     Ok(())
@@ -194,6 +194,22 @@ impl Protection {
         }
         // The known folders themselves, and anything that contains them (home, C:\).
         self.exact.iter().any(|d| contains_path(p, d))
+    }
+
+    /// Where a dangling link is not the user's to remove: OS and credential trees and the volume root.
+    /// Home, Documents and the like are fine: only the link goes, never the folder holding it.
+    pub fn holds_os_links(&self, parent: &Path) -> bool {
+        parent.parent().is_none() || self.is_system(parent)
+    }
+
+    /// Folders below a search root whose content belongs to programs: tool metadata (`.git`,
+    /// `.cache`), application data, OS and credential trees. Taking a "duplicate" library or a
+    /// browser's lock link out of them breaks the program, so the searches never enter.
+    pub fn is_program_owned(&self, dir: &Path) -> bool {
+        dir.file_name()
+            .is_some_and(|n| n.to_string_lossy().starts_with('.'))
+            || crate::category::app_data_below(false, dir)
+            || self.is_system(dir)
     }
 
     /// OS and credential trees must not be explored for project cleanup.

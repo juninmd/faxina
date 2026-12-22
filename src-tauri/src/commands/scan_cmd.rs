@@ -54,12 +54,10 @@ pub async fn start_scan(
     let root = existing_dir(&path)?;
     let _slot = state.scan_gate.try_enter().ok_or(SCAN_BUSY)?;
     // A scan of another root must not let the previous root keep authorising removals.
-    {
+    let previous = {
         let mut scan = lock(&state.scan);
-        if scan.as_ref().is_some_and(|d| d.root != root) {
-            *scan = None;
-        }
-    }
+        scan.take_if(|d| d.root != root)
+    };
     let progress = state.progress.clone();
     progress.files.store(0, Ordering::Relaxed);
     progress.bytes.store(0, Ordering::Relaxed);
@@ -87,6 +85,10 @@ pub async fn start_scan(
     done.store(true, Ordering::Relaxed);
     let tree = tree?;
     if state.progress.cancel.load(Ordering::Relaxed) {
+        // The previous map is what stays on screen, so it has to keep answering.
+        if let Some(data) = previous {
+            lock(&state.scan).get_or_insert(data);
+        }
         return Err("análise cancelada".into());
     }
 

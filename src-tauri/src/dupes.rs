@@ -272,14 +272,6 @@ fn is_noise_file(name: &str) -> bool {
     matches!(name, ".DS_Store" | "Thumbs.db" | "desktop.ini")
 }
 
-/// Folders below the scan root that hold tool metadata (`.git`, `.cache`, ...) or OS and
-/// credential data. Their files are not the user's to deduplicate: deleting one corrupts a
-/// repository or fails at the guard later, so they are not walked at all. The root itself is
-/// always scanned, even when the user picked a dot-folder on purpose.
-fn skip_dir(name: &str, path: &Path, w: &Walk) -> bool {
-    name.starts_with('.') || w.protection.is_system(path)
-}
-
 /// Parallel directory walk. Hard links share storage, so each file id is kept once; deleting a
 /// second link would free nothing.
 fn walk(dir: &Path, w: &Walk) -> Vec<Candidate> {
@@ -297,7 +289,8 @@ fn walk(dir: &Path, w: &Walk) -> Vec<Candidate> {
         }
         if e.is_dir {
             let path = dir.join(&e.name);
-            if !skip_dir(&e.name, &path, w) {
+            // The root itself is always scanned, even when the user picked a dot-folder on purpose.
+            if !w.protection.is_program_owned(&path) {
                 dirs.push(path);
             }
         } else if e.size >= w.min_size

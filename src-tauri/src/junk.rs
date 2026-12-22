@@ -58,6 +58,17 @@ pub struct Snapshot {
     targets: Vec<Target>,
 }
 
+impl Snapshot {
+    /// Where the reviewed definitions `ids` point.
+    pub fn locations(&self, ids: &[String]) -> Vec<PathBuf> {
+        self.targets
+            .iter()
+            .filter(|t| ids.iter().any(|id| id == t.id))
+            .map(|t| t.path.clone())
+            .collect()
+    }
+}
+
 struct Target {
     id: &'static str,
     path: PathBuf,

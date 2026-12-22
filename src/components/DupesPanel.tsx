@@ -189,7 +189,7 @@ export function DupesPanel({
   const remove = async () => {
     const paths = [...picked];
     const ok = await confirm(
-      `${formatCount(paths.length)} arquivos (${formatBytes(wasted)}) vão para a Lixeira. Uma cópia de cada grupo é mantida.`,
+      `${countOf(paths.length, "arquivo", "arquivos")} (${formatBytes(wasted)}) ${paths.length === 1 ? "vai" : "vão"} para a Lixeira. Uma cópia de cada grupo é mantida.`,
       {
         title: "Mandar duplicatas para a Lixeira?",
         kind: "warning",

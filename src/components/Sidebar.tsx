@@ -2,14 +2,17 @@ import { useEffect, useState } from "react";
 import { useCopy } from "../hooks/useCopy";
 import { api, type DiskInfo, type Suggestion, type ViewNode } from "../lib/api";
 import { assistantPrompt, explainFolder } from "../lib/folders";
-import { formatAge, formatBytes, formatCount, splitBytes } from "../lib/format";
+import { formatAge, formatBytes, formatCount, formatNumber, splitBytes } from "../lib/format";
 import { KINDS, kindColor } from "../lib/kinds";
 import type { Mark, Marks } from "../lib/marks";
 import { platformName } from "../lib/platform";
+import Icon from "./Icon";
 import ShowMore from "./ShowMore";
 
 interface Props {
   selection: ViewNode;
+  /** The mapped folder itself: the backend never removes it, so it cannot be marked. */
+  root: string;
   scanTotal: number;
   suggestions: Suggestion[];
   disk: DiskInfo | null;
@@ -74,7 +77,7 @@ function SuggestionRow({
 
 const PAGE = 20;
 
-export function Sidebar({ selection, scanTotal, suggestions, disk, marked, onToggleMark }: Props) {
+export function Sidebar({ selection, root, scanTotal, suggestions, disk, marked, onToggleMark }: Props) {
   const path = useCopy();
   const prompt = useCopy();
   const [months, setMonths] = useState(6);
@@ -136,20 +139,22 @@ export function Sidebar({ selection, scanTotal, suggestions, disk, marked, onTog
           />
         </div>
         <div className="mt-4 grid grid-cols-2 gap-2.5">
-          <Stat label="Da análise" value={`${share.toFixed(share < 10 ? 1 : 0)}%`} />
+          <Stat label="Da análise" value={`${formatNumber(share, share < 10 ? 1 : 0)}%`} />
           <Stat label="Arquivos" value={formatCount(selection.files)} />
           <Stat label="Última escrita" value={formatAge(selection.modified)} />
           <Stat label="Tipo" value={KINDS[selection.kind].label} />
         </div>
         {!selection.grouped && (
           <div className="mt-4 flex gap-2">
-            <button
-              type="button"
-              onClick={() => onToggleMark(selection)}
-              className="flex-1 cursor-pointer rounded-xl border border-slate-700 bg-slate-800/90 px-3 py-2 text-xs font-semibold text-slate-200 transition-colors hover:bg-slate-750"
-            >
-              {marked.has(selection.path) ? "Desmarcar" : "Marcar para excluir"}
-            </button>
+            {selection.path !== root && (
+              <button
+                type="button"
+                onClick={() => onToggleMark(selection)}
+                className="flex-1 cursor-pointer rounded-xl border border-slate-700 bg-slate-800/90 px-3 py-2 text-xs font-semibold text-slate-200 transition-colors hover:bg-slate-750"
+              >
+                {marked.has(selection.path) ? "Desmarcar" : "Marcar para excluir"}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => path.copy(selection.path, selection.path)}
@@ -157,7 +162,7 @@ export function Sidebar({ selection, scanTotal, suggestions, disk, marked, onTog
               title="Copiar caminho"
               aria-label="Copiar caminho"
             >
-              <span aria-hidden="true">{pathCopied === "ok" ? "✓" : pathCopied === "error" ? "✕" : "⧉"}</span>
+              <Icon name={pathCopied === "ok" ? "check" : pathCopied === "error" ? "close" : "copy"} size={14} />
             </button>
             <span className="sr-only" role="status">
               {pathCopied === "error" ? "Não foi possível copiar o caminho" : pathCopied === "ok" && "Caminho copiado"}
@@ -172,7 +177,7 @@ export function Sidebar({ selection, scanTotal, suggestions, disk, marked, onTog
             title="Copia o nome, o tamanho e os maiores itens da pasta para colar em um assistente de IA"
           >
             {promptCopied === "ok"
-              ? "Texto copiado ✓"
+              ? "Texto copiado"
               : promptCopied === "error"
                 ? "Não foi possível copiar"
                 : "Copiar para um assistente"}
@@ -194,7 +199,7 @@ export function Sidebar({ selection, scanTotal, suggestions, disk, marked, onTog
           <span className="text-sm text-[var(--color-accent)] tabular-nums">{formatBytes(worth)}</span>
         </div>
         {suggestions.length === 0 && (
-          <p className="mt-3 text-sm text-[var(--color-muted)]">Nada óbvio para limpar aqui. 🎉</p>
+          <p className="mt-3 text-sm text-[var(--color-muted)]">Nada óbvio para limpar aqui.</p>
         )}
         <ul className="mt-3 flex flex-col gap-1">
           {suggestions.slice(0, sugShown).map((s) => (

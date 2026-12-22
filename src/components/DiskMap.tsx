@@ -122,6 +122,11 @@ export default function DiskMap({
               }}
               className="cursor-pointer rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs text-slate-200 outline-none focus:border-amber-500 disabled:opacity-50"
             >
+              {!scan.root && (
+                <option value="" disabled>
+                  Escolha um disco
+                </option>
+              )}
               {!disks.some((d) => d.mount === scan.root) && scan.root && <option value={scan.root}>{scan.root}</option>}
               {disks.map((disk) => (
                 <option key={disk.mount} value={disk.mount}>

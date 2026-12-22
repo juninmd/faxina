@@ -107,9 +107,7 @@ async fn delete(
                     trashed.push((raw.clone(), c));
                 }
                 if let Some(d) = scan.as_mut() {
-                    if let Some(segs) = view::relative(&d.root, Path::new(&raw)) {
-                        view::remove(&mut d.tree, &segs);
-                    }
+                    d.forget(Path::new(&raw));
                 }
                 report.freed += size;
                 report.deleted.push(raw);

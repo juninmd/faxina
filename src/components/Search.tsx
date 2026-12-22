@@ -2,7 +2,7 @@ import { save } from "@tauri-apps/plugin-dialog";
 import { useEffect, useMemo, useState } from "react";
 import { useFilePicks } from "../hooks/useFilePicks";
 import { api, type DeleteReport, type ExportFormat, type SearchHit } from "../lib/api";
-import { countOf, formatBytes, formatCount } from "../lib/format";
+import { countOf, formatBytes } from "../lib/format";
 import { KIND_ORDER, KINDS } from "../lib/kinds";
 import type { OrbitItem } from "../lib/orbit";
 import {
@@ -65,6 +65,8 @@ export function Search({
 
   // Debounced: the backend answers from memory, so typing feels live without a request per key.
   useEffect(() => {
+    // The export note named the previous results.
+    setNote("");
     if (!root || blank) {
       setHits(null);
       setError("");
@@ -108,7 +110,7 @@ export function Search({
       });
       if (!path) return;
       const n = await api.exportReport(query, format, path);
-      setNote(`${formatCount(n)} itens salvos em ${path}`);
+      setNote(`${countOf(n, "item salvo", "itens salvos")} em ${path}`);
     } catch (e) {
       setError(String(e));
     }

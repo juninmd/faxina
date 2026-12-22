@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type RecycleBinInfo } from "../lib/api";
-import { formatBytes, formatCount } from "../lib/format";
+import { countOf, formatBytes } from "../lib/format";
 import { platformName } from "../lib/platform";
 import Icon from "./Icon";
 
@@ -80,7 +80,7 @@ export default function RecycleBinCard() {
                   : "Medindo a Lixeira…"
                 : info
                   ? info.items
-                    ? `${formatCount(info.items)} itens · ${formatBytes(info.bytes)}`
+                    ? `${countOf(info.items, "item", "itens")} · ${formatBytes(info.bytes)}`
                     : windows
                       ? "Vazia em todas as unidades."
                       : "Vazia."
@@ -135,8 +135,9 @@ export default function RecycleBinCard() {
           {windows ? "Esvaziar a Lixeira em todas as unidades?" : "Esvaziar a Lixeira?"}
         </h2>
         <p className="mt-2 text-sm leading-relaxed text-slate-300">
-          {info && `${formatCount(info.items)} itens (${formatBytes(info.bytes)}) serão apagados permanentemente.`} Você
-          não poderá restaurá-los pela Lixeira.
+          {info &&
+            `${countOf(info.items, "item", "itens")} (${formatBytes(info.bytes)}) ${info.items === 1 ? "será apagado" : "serão apagados"} permanentemente.`}{" "}
+          Você não poderá restaurar nada disso pela Lixeira.
         </p>
         <div className="mt-6 flex justify-end gap-3 border-t border-slate-800 pt-4">
           <button

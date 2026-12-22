@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { useScan } from "../hooks/useScan";
 import type { ViewNode } from "../lib/api";
-import { formatBytes, formatCount, formatNumber } from "../lib/format";
+import { countOf, formatBytes, formatNumber } from "../lib/format";
 import { KIND_ORDER, KINDS } from "../lib/kinds";
 import type { Mark, Marks } from "../lib/marks";
 import { reresolveSelection } from "../lib/treemapNav";
@@ -155,7 +155,7 @@ export function MapView({ scan, marked, onToggleMark }: Props) {
 
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-400">
           <span className="font-semibold text-slate-200">
-            {formatBytes(view.size)} · {formatCount(view.files)} arquivos
+            {formatBytes(view.size)} · {countOf(view.files, "arquivo", "arquivos")}
           </span>
           <span className="flex items-center gap-1.5">
             <span className="hatch inline-block h-2.5 w-2.5 rounded-xs bg-slate-800" />
@@ -190,6 +190,7 @@ export function MapView({ scan, marked, onToggleMark }: Props) {
       </div>
       <Sidebar
         selection={focus}
+        root={root}
         scanTotal={total}
         suggestions={suggestions}
         disk={disk}

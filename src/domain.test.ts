@@ -8,6 +8,7 @@ import {
   isCleanupDue,
   mergeRulesWithScan,
   nextCleanup,
+  optional,
   type Report,
   type Rule,
   readHistory,
@@ -15,6 +16,7 @@ import {
   readTotals,
   recommended,
   recordsCleanup,
+  ruleOwner,
   saveHistory,
   saveSettings,
   saveTotals,
@@ -79,6 +81,31 @@ describe("domain logic", () => {
     const custom = merged.find((r) => r.id === "custom_app");
     expect(custom).toBeDefined();
     expect(custom?.size).toBe(1024 * 500);
+  });
+
+  test("outside Windows, rules that point to AppData only show up when the scan found them", () => {
+    const npm: JunkItem = { id: "npm", label: "npm", group: "Desenvolvimento", size: 1, files: 1, paths: ["/h/.npm"] };
+    const linux = mergeRulesWithScan([npm], false);
+    expect(linux.some((r) => r.path.startsWith("AppData"))).toBe(false);
+    expect(linux.find((r) => r.id === "npm")?.path).toBe("/h/.npm");
+    expect(linux.some((r) => r.id === "cargo")).toBe(true);
+    expect(mergeRulesWithScan([npm], true)).toHaveLength(BASE_RULES.length);
+  });
+
+  test("what is optional is never part of what is recommended", () => {
+    const rules = [
+      { ...BASE_RULES[0], id: "a", size: 5 },
+      { ...BASE_RULES[0], id: "b", size: 7, caution: "baixa de novo" },
+      { ...BASE_RULES[0], id: "c", size: 9, caution: "baixa de novo" },
+    ];
+    const settings = { ...DEFAULT_SETTINGS, excluded: ["c"] };
+    expect(optional(rules, settings).map((r) => r.id)).toEqual(["b"]);
+    expect(recommended(rules, settings).map((r) => r.id)).toEqual(["a"]);
+  });
+
+  test("an item without a known program shows its category, not its own name twice", () => {
+    expect(ruleOwner({ ...BASE_RULES[0], app: "Miniaturas", name: "Miniaturas" })).toBe("Sistema");
+    expect(ruleOwner(BASE_RULES[0])).toBe("Windows");
   });
 
   test("opt-in items from the scan carry their warning and are never recommended", () => {

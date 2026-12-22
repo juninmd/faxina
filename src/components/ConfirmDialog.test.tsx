@@ -14,7 +14,8 @@ const setup = async (preview = async () => ({ freed: 1e9, removed: 10, skipped: 
       amount={2e9}
       caches={2}
       marks={{ count: 1, size: 5e8 }}
-      trashOnly={1}
+      links={2}
+      worktrees={1}
       onPreview={() => {
         previews += 1;
         return preview();
@@ -41,6 +42,8 @@ describe("ConfirmDialog", () => {
     const { host, confirmed, radio, ack } = await setup();
     expect(radio(/Enviar à Lixeira/).checked).toBe(true);
     expect(ack()).toBeNull();
+    // A dangling link has no trash to come back from: the dialog says so before the user confirms.
+    expect(host.textContent).toContain("2 links quebrados saem direto, sem passar pela Lixeira");
 
     await click(button(host, /Engolir agora/));
     expect(confirmed).toEqual(["trash"]);
@@ -52,7 +55,8 @@ describe("ConfirmDialog", () => {
 
     await click(radio(/Excluir permanentemente/));
     expect(go.disabled).toBe(true);
-    expect(host.textContent).toContain("1 link ou repositório vai para a Lixeira mesmo assim");
+    expect(host.textContent).toContain("1 repositório vai para a Lixeira mesmo assim");
+    expect(host.textContent).not.toContain("link quebrado");
 
     await click(ack());
     expect(go.disabled).toBe(false);

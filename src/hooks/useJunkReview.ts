@@ -1,14 +1,6 @@
 import { listen } from "@tauri-apps/api/event";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  BASE_RULES,
-  mergeRulesWithScan,
-  type Rule,
-  recommended,
-  type Settings,
-  skipPairs,
-  withoutSkipped,
-} from "../domain";
+import { mergeRulesWithScan, type Rule, recommended, type Settings, skipPairs, withoutSkipped } from "../domain";
 import { api } from "../lib/api";
 import { flyToOrbit } from "../lib/fly";
 import { GROUP_ORDER } from "../lib/grouping";
@@ -22,7 +14,7 @@ interface Deps {
 
 /** The cache review: the analysis, what is picked for the Órbita and which locations were left out. */
 export function useJunkReview({ settings, setSettings, setNotice }: Deps) {
-  const [rules, setRules] = useState<Rule[]>(BASE_RULES);
+  const [rules, setRules] = useState<Rule[]>(() => mergeRulesWithScan([]));
   const [groups, setGroups] = useState<string[]>(GROUP_ORDER);
   const [scanned, setScanned] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -30,7 +22,7 @@ export function useJunkReview({ settings, setSettings, setNotice }: Deps) {
   const [selected, setSelected] = useState<string[]>([]);
   /** Locations the review left out, per cache id. They belong to one scan. */
   const [leftOut, setLeftOut] = useState<Record<string, string[]>>({});
-  const [detail, setDetail] = useState<Rule>(BASE_RULES[0]);
+  const [detail, setDetail] = useState<Rule>(() => rules[0]);
   /** Folders the running analysis has looked at, so a long one visibly moves. */
   const [folders, setFolders] = useState(0);
 
@@ -77,7 +69,9 @@ export function useJunkReview({ settings, setSettings, setNotice }: Deps) {
         setDetail(firstActive);
         if (opts?.quiet !== true) {
           setNotice(
-            rec.length ? "Análise concluída. Revise os itens para liberar espaço." : "Análise concluída: tudo limpo!",
+            rec.length
+              ? "Análise concluída. Revise os itens para liberar espaço."
+              : "Análise concluída: nada recomendado para limpar.",
           );
         }
       } catch {

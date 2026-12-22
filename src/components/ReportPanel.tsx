@@ -11,11 +11,14 @@ export default function ReportPanel({
   history,
   totals,
   navigate,
+  onScan,
 }: {
   report: Report | null;
   history: Report[];
   totals: Totals;
   navigate: (p: Page) => void;
+  /** Starts an analysis from the empty history. */
+  onScan: () => void;
 }) {
   const { copy, of: copyState } = useCopy();
   const copied = copyState();
@@ -173,7 +176,7 @@ export default function ReportPanel({
           <button
             type="button"
             className="mt-2 inline-flex cursor-pointer items-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 px-6 py-3 text-sm font-bold text-slate-950 shadow-lg shadow-amber-500/20 hover:brightness-110"
-            onClick={() => navigate("overview")}
+            onClick={onScan}
           >
             <span>Analisar o computador</span>
             <Icon name="arrow" size={16} />

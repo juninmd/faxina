@@ -5,7 +5,13 @@ import ReportPanel from "./ReportPanel";
 
 const render = (report: ReturnType<typeof createReport>) =>
   renderToStaticMarkup(
-    <ReportPanel report={report} history={[report]} totals={EMPTY_TOTALS} navigate={() => undefined} />,
+    <ReportPanel
+      report={report}
+      history={[report]}
+      totals={EMPTY_TOTALS}
+      navigate={() => undefined}
+      onScan={() => undefined}
+    />,
   );
 
 describe("ReportPanel", () => {

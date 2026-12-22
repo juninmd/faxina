@@ -1,4 +1,5 @@
-import { nextCleanup, type Report, type Rule, type Settings } from "../domain";
+import { nextCleanup, type Report, type Rule, ruleOwner, type Settings } from "../domain";
+import { countOf } from "../lib/format";
 import { LOW_DISK_LIMITS } from "../lib/lowDisk";
 import { MOTION_LABELS, type MotionPref } from "../lib/motion";
 import Icon from "./Icon";
@@ -126,7 +127,7 @@ export default function Routine({
             hint="Abre com o sistema, fica na bandeja e manda as notificações da rotina e do disco quase cheio. Só mede: nada é apagado sem você."
             label="Avisar mesmo com o Faxina fechado"
             checked={settings.background}
-            disabled={!settings.schedule && !settings.lowDisk}
+            disabled={!settings.background && !settings.schedule && !settings.lowDisk}
             onChange={(on) => void onBackground(on)}
           />
           {backgroundError && (
@@ -138,16 +139,20 @@ export default function Routine({
           <div className="flex items-center gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs leading-relaxed text-amber-200">
             <Icon name="clock" size={18} />
             <span>
-              {!settings.schedule
-                ? "Lembrete desativado. "
-                : !settings.reminder
-                  ? "Aviso na tela inicial desativado — o prazo continua calculado aqui. "
-                  : next
+              {!settings.schedule ? (
+                "Lembrete desativado."
+              ) : (
+                <>
+                  {next
                     ? `Próximo lembrete: ${DATE.format(next)}. `
                     : "O primeiro lembrete será agendado após a sua próxima limpeza. "}
-              {settings.background
-                ? "Com o Faxina fechado, a notificação chega no horário escolhido."
-                : "Sem o aviso com o app fechado, o lembrete aparece quando você abrir o Faxina depois do horário."}
+                  {settings.background
+                    ? "Com o Faxina fechado, a notificação chega no horário escolhido."
+                    : settings.reminder
+                      ? "Sem o aviso com o app fechado, o lembrete aparece quando você abrir o Faxina depois do horário."
+                      : "Os dois avisos estão desligados: ligue um deles para ser lembrado."}
+                </>
+              )}
             </span>
           </div>
         </section>
@@ -183,7 +188,7 @@ export default function Routine({
             <p className="text-xs text-slate-400">Estes itens ficam fora da seleção recomendada.</p>
           </div>
           <span className="rounded-full border border-slate-700 bg-slate-800 px-3 py-1 text-xs font-semibold text-slate-300">
-            {settings.excluded.length} {settings.excluded.length === 1 ? "item" : "itens"}
+            {countOf(settings.excluded.length, "item", "itens")}
           </span>
         </div>
 
@@ -197,7 +202,9 @@ export default function Routine({
                   className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800/70 bg-slate-950/40 p-3 transition-colors hover:border-slate-700"
                 >
                   <span className="flex flex-col min-w-0">
-                    <strong className="text-sm font-semibold text-white">{r ? `${r.app} · ${r.name}` : id}</strong>
+                    <strong className="text-sm font-semibold text-white">
+                      {r ? `${ruleOwner(r)} · ${r.name}` : id}
+                    </strong>
                     {r && <code className="mt-0.5 font-mono text-xs text-slate-400 break-all">{r.path}</code>}
                   </span>
                   <button

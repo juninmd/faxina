@@ -1,5 +1,11 @@
 # Changelog
 
+# [1.42.0](https://github.com/juninmd/faxina/compare/v1.41.2...v1.42.0) (2026-12-22)
+
+### Features
+
+* **ui:** shift-click ranges, shared list panels and faster search ([#218](https://github.com/juninmd/faxina/issues/218)) ([d6622a9](https://github.com/juninmd/faxina/commit/d6622a9640edf5ddef1adaca33c8aacc87875aec))
+
 ## [1.41.2](https://github.com/juninmd/faxina/compare/v1.41.1...v1.41.2) (2026-12-21)
 
 ### Bug Fixes

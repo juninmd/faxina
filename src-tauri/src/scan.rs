@@ -169,7 +169,7 @@ fn scan_dir(
 
     if small_count > 0 {
         node.children.push(Node {
-            name: format!("{small_count} arquivos pequenos"),
+            name: bucket_name(small_count),
             size: small_size,
             files: small_count,
             modified: small_mtime,
@@ -193,6 +193,14 @@ fn scan_dir(
         node.modified = node.modified.max(c.modified);
     }
     node
+}
+
+/// How the "small files" bucket of a folder is listed.
+pub fn bucket_name(files: u64) -> String {
+    match files {
+        1 => "1 arquivo pequeno".into(),
+        n => format!("{n} arquivos pequenos"),
+    }
 }
 
 /// A plain folder takes the color of whatever fills most of it.

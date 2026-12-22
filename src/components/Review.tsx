@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { count, gb, type Rule, totalSize, withoutSkipped } from "../domain";
+import { gb, type Rule, ruleOwner, totalSize, withoutSkipped } from "../domain";
+import { countOf } from "../lib/format";
 import { groupRules } from "../lib/grouping";
 import { type ReviewSort, type ReviewStatus, reviewSections } from "../lib/review";
 import Icon from "./Icon";
@@ -23,6 +24,7 @@ export default function Review({
   onConfirm,
   onScan,
   loading = false,
+  epoch,
 }: {
   rules: Rule[];
   /** Category order from the last scan; items are listed under their category. */
@@ -42,6 +44,8 @@ export default function Review({
   onConfirm: () => void;
   onScan: () => void;
   loading?: boolean;
+  /** Changes when something was removed or restored, so the trash is measured again. */
+  epoch?: number;
 }) {
   const [query, setQuery] = useState("");
   const [group, setGroup] = useState("all");
@@ -110,7 +114,8 @@ export default function Review({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-2 rounded-2xl border border-slate-800/80 bg-slate-900/60 p-1.5 text-xs font-semibold backdrop-blur-md">
           <span className="flex items-center gap-1.5 rounded-xl bg-emerald-500/15 px-3 py-1.5 text-emerald-400">
-            ✓ Analisar
+            <Icon name="check" size={13} />
+            Analisar
           </span>
           <span className="h-0.5 w-4 bg-slate-700" />
           <span className="flex items-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/15 px-3 py-1.5 font-bold text-amber-300 shadow-xs">
@@ -133,7 +138,7 @@ export default function Review({
         )}
       </div>
 
-      <RecycleBinCard />
+      <RecycleBinCard key={epoch} />
       <VirtualDisksCard />
 
       {!scanned || (!displayRules.length && !loading) ? (
@@ -173,9 +178,9 @@ export default function Review({
                 <h2 className="text-base font-bold text-white">Itens encontrados</h2>
                 <span className="text-xs font-medium text-slate-400">
                   {visibleRules.length === displayRules.length
-                    ? `${displayRules.length} itens`
-                    : `${visibleRules.length} de ${displayRules.length} itens`}{" "}
-                  · {sections.length} categorias · {gb(visibleSize)}
+                    ? countOf(displayRules.length, "item", "itens")
+                    : `${visibleRules.length} de ${countOf(displayRules.length, "item", "itens")}`}{" "}
+                  · {countOf(sections.length, "categoria", "categorias")} · {gb(visibleSize)}
                 </span>
               </div>
 
@@ -256,8 +261,9 @@ export default function Review({
 
                 <div className="flex flex-wrap items-center justify-between gap-2 text-2xs text-slate-400">
                   <span>
-                    Mostrando <strong className="text-slate-200">{visibleRules.length}</strong> de {displayRules.length}{" "}
-                    itens · <span className="font-mono font-semibold text-amber-300">{gb(visibleSize)}</span>
+                    Mostrando <strong className="text-slate-200">{visibleRules.length}</strong> de{" "}
+                    {countOf(displayRules.length, "item", "itens")} ·{" "}
+                    <span className="font-mono font-semibold text-amber-300">{gb(visibleSize)}</span>
                   </span>
                   <div className="flex items-center gap-1">
                     {filtersActive && (
@@ -308,7 +314,7 @@ export default function Review({
                             onClick={() => toggleCollapsed(section.group)}
                             className="flex min-w-0 cursor-pointer items-center gap-1.5 text-left"
                           >
-                            <span className={`text-slate-400 transition-transform ${isCollapsed ? "-rotate-90" : ""}`}>
+                            <span className={`text-slate-400 transition-transform ${isCollapsed ? "" : "rotate-90"}`}>
                               <Icon name="chevron" size={13} />
                             </span>
                             <h3 className="truncate text-xs font-semibold text-slate-400">{section.group}</h3>
@@ -370,7 +376,7 @@ export default function Review({
                                       {r.name}
                                     </strong>
                                     <span className="text-xs text-slate-400">
-                                      {r.app} · {count(partial ? pick.files : r.files)} arquivos
+                                      {ruleOwner(r)} · {countOf(partial ? pick.files : r.files, "arquivo", "arquivos")}
                                       {partial && ` · ${pick.locations?.length} de ${r.locations?.length} locais`}
                                     </span>
                                     {maxSize > 0 && (
@@ -433,7 +439,7 @@ export default function Review({
                 <div className="flex flex-col min-w-0">
                   <h2 className="truncate text-lg font-bold text-white">{detail.name}</h2>
                   <span className="text-xs text-slate-400">
-                    {detail.app} · {detail.group}
+                    {ruleOwner(detail) === detail.group ? detail.group : `${detail.app} · ${detail.group}`}
                   </span>
                 </div>
               </div>
@@ -522,7 +528,7 @@ export default function Review({
                 {gb(totalSize(picked))}
               </span>
               <span className="text-xs text-slate-400 font-medium">
-                {picked.length} {picked.length === 1 ? "item selecionado" : "itens selecionados"}
+                {countOf(picked.length, "item selecionado", "itens selecionados")}
               </span>
             </div>
             <div className="flex items-center gap-2 rounded-full border border-slate-800 bg-slate-900 px-3 py-1 text-xs text-slate-300">
