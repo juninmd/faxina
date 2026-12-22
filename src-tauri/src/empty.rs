@@ -4,10 +4,11 @@ use std::path::{Path, PathBuf};
 use rayon::prelude::*;
 use serde::Serialize;
 
+use crate::guard::Protection;
 use crate::scan::is_link;
 
 /// Folders whose content is the tool's own business: never descended, so never reported empty.
-const SKIP_DIRS: &[&str] = &[".git", "node_modules"];
+const SKIP_DIRS: &[&str] = &["node_modules"];
 const MAX_ITEMS: usize = 5_000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -34,7 +35,16 @@ pub fn is_dangling(path: &Path) -> bool {
 /// Only the topmost empty folder of a chain is reported: removing it removes the rest.
 pub fn find(root: &Path) -> Vec<EmptyItem> {
     let mut found = Vec::new();
-    walk(root, true, &mut found);
+    let protection = Protection::new();
+    walk(root, true, &protection, &mut found);
+    // The guard refuses these later (an empty Music folder, a link of the OS): never offer them.
+    found.retain(|i| {
+        let path = Path::new(&i.path);
+        match i.kind {
+            EmptyKind::Folder => !protection.is_protected(path),
+            EmptyKind::Link => !path.parent().is_none_or(|p| protection.holds_os_links(p)),
+        }
+    });
     found.sort_unstable_by(|a, b| a.path.cmp(&b.path));
     found.truncate(MAX_ITEMS);
     found
@@ -44,12 +54,12 @@ pub fn find(root: &Path) -> Vec<EmptyItem> {
 /// after the search would go with it.
 pub fn still_empty(dir: &Path) -> bool {
     fs::symlink_metadata(dir).is_ok_and(|m| m.is_dir() && !is_link(&m))
-        && walk(dir, false, &mut Vec::new())
+        && walk(dir, false, &Protection::new(), &mut Vec::new())
 }
 
 /// True when `dir` is empty in the above sense; its empty subfolders are then left for the caller
 /// to report as part of it. Anything unreadable counts as not empty.
-fn walk(dir: &Path, is_root: bool, out: &mut Vec<EmptyItem>) -> bool {
+fn walk(dir: &Path, is_root: bool, protection: &Protection, out: &mut Vec<EmptyItem>) -> bool {
     let Ok(rd) = fs::read_dir(dir) else {
         return false;
     };
@@ -73,7 +83,10 @@ fn walk(dir: &Path, is_root: bool, out: &mut Vec<EmptyItem>) -> bool {
                     kind: EmptyKind::Link,
                 });
             }
-        } else if m.is_dir() && !SKIP_DIRS.iter().any(|s| e.file_name() == **s) {
+        } else if m.is_dir()
+            && !SKIP_DIRS.iter().any(|s| e.file_name() == **s)
+            && !protection.is_program_owned(&path)
+        {
             subdirs.push(path);
         } else {
             keeps = true;
@@ -83,7 +96,7 @@ fn walk(dir: &Path, is_root: bool, out: &mut Vec<EmptyItem>) -> bool {
         .into_par_iter()
         .map(|d| {
             let mut sub = Vec::new();
-            let empty = walk(&d, false, &mut sub);
+            let empty = walk(&d, false, protection, &mut sub);
             (d, empty, sub)
         })
         .collect();
@@ -105,6 +118,24 @@ fn walk(dir: &Path, is_root: bool, out: &mut Vec<EmptyItem>) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn folders_that_belong_to_programs_are_not_searched_unless_chosen() {
+        let t = tempfile::tempdir().unwrap();
+        for d in [".config/app/void", "AppData/Local/app/void", "work/void"] {
+            fs::create_dir_all(t.path().join(d)).unwrap();
+        }
+        // Chromium marks a running profile with a dangling `SingletonLock` link.
+        #[cfg(unix)]
+        std::os::unix::fs::symlink("host-123", t.path().join(".config/app/SingletonLock")).unwrap();
+        fs::write(t.path().join("work/notes.txt"), "x").unwrap();
+
+        let found = find(t.path());
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(Path::new(&found[0].path).ends_with("work/void"));
+        // Picking such a folder on purpose still searches it.
+        assert!(!find(&t.path().join(".config")).is_empty());
+    }
 
     #[test]
     fn a_folder_that_gained_a_file_is_no_longer_empty() {

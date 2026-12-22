@@ -14,6 +14,7 @@ use crate::history::Growth;
 use crate::model::Node;
 use crate::scan::Progress;
 use crate::scan_gate::ScanGate;
+use crate::view;
 
 pub mod delete;
 pub mod dupes_cmd;
@@ -29,6 +30,15 @@ pub mod worktrees_cmd;
 struct ScanData {
     root: PathBuf,
     tree: Node,
+}
+
+impl ScanData {
+    /// Takes a removed path off the tree, so no list built from the scan still offers it.
+    fn forget(&mut self, removed: &Path) {
+        if let Some(segs) = view::relative(&self.root, removed) {
+            view::remove(&mut self.tree, &segs);
+        }
+    }
 }
 
 #[derive(Default)]
@@ -103,10 +113,12 @@ fn existing_dir(path: &str) -> Result<PathBuf, String> {
     }
 }
 
-/// A search root that later authorises removals, so it must not be a protected folder itself.
+/// A search root that later authorises removals, so it must not be an OS or credential tree. The
+/// home folder and its known folders are valid roots, as they are for the map: `guard::check` still
+/// refuses each of them, and the root itself, as a target.
 fn deletion_root(path: &str) -> Result<PathBuf, String> {
     let root = existing_dir(path)?;
-    if guard::is_protected(&root) {
+    if guard::Protection::new().is_system(&root) {
         return Err("pasta protegida do sistema".into());
     }
     Ok(root)
@@ -130,4 +142,23 @@ fn from_scan<T: Default>(
     };
     let protection = guard::Protection::new();
     read(data, &|p| !protection.is_protected(p))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_home_folder_can_be_searched_but_credentials_and_the_os_cannot() {
+        let home = dirs::home_dir().unwrap();
+        // Root's home on Linux sits in a protected tree of its own.
+        if !guard::Protection::new().is_system(&home) {
+            assert_eq!(deletion_root(&home.to_string_lossy()), Ok(home.clone()));
+        }
+        let os = if cfg!(windows) { r"C:\Windows" } else { "/usr" };
+        assert!(deletion_root(os).is_err());
+        assert!(deletion_root("/definitely/missing").is_err());
+        // Being a root never makes the folder itself a target.
+        assert!(guard::check(&home, std::slice::from_ref(&home)).is_err());
+    }
 }
