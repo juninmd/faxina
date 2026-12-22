@@ -2,14 +2,15 @@ import { useRef, useState } from "react";
 import { gb, type Report } from "../domain";
 import { useModalDialog } from "../hooks/useModalDialog";
 import type { CleanReport } from "../lib/api";
-import { formatBytes, formatCount } from "../lib/format";
+import { countOf, formatBytes } from "../lib/format";
 import Icon from "./Icon";
 
 export default function ConfirmDialog({
   amount,
   marks = { count: 0, size: 0 },
   caches = 0,
-  trashOnly = 0,
+  links = 0,
+  worktrees = 0,
   onPreview,
   onClose,
   onConfirm,
@@ -19,8 +20,10 @@ export default function ConfirmDialog({
   marks?: { count: number; size: number };
   /** Number of cache categories in the batch. */
   caches?: number;
-  /** Dangling links and repositories: their commands always use the trash. */
-  trashOnly?: number;
+  /** Dangling links in the batch: they are removed directly, whatever the destination. */
+  links?: number;
+  /** Repositories and worktrees in the batch: they always go to the trash. */
+  worktrees?: number;
   /** Dry run: asks the backend what the cache cleanup would do, without removing anything. */
   onPreview: () => Promise<CleanReport>;
   onClose: () => void;
@@ -36,7 +39,7 @@ export default function ConfirmDialog({
 
   const marksLine = () =>
     marks.count
-      ? `${formatCount(marks.count)} ${marks.count === 1 ? "item do mapa iria" : "itens do mapa iriam"} ${
+      ? `${countOf(marks.count, "item marcado iria", "itens marcados iriam")} ${
           destination === "trash" ? "para a Lixeira" : "embora sem Lixeira"
         } (${formatBytes(marks.size)}).`
       : "";
@@ -50,13 +53,13 @@ export default function ConfirmDialog({
     try {
       const r = await onPreview();
       const notes = [
-        r.skipped ? `${formatCount(r.skipped)} recentes seriam mantidos` : "",
-        r.failed ? `${formatCount(r.failed)} seriam recusados${r.reason ? `: ${r.reason}` : ""}` : "",
+        r.skipped ? countOf(r.skipped, "recente seria mantido", "recentes seriam mantidos") : "",
+        r.failed ? `${countOf(r.failed, "seria recusado", "seriam recusados")}${r.reason ? `: ${r.reason}` : ""}` : "",
       ].filter(Boolean);
       setPreview({
         for: destination,
         ok: r.failed === 0,
-        text: `Caches: liberaria ${formatBytes(r.freed)} em ${formatCount(r.removed)} arquivos${notes.length ? ` · ${notes.join(" · ")}` : ""}. ${marksLine()} Nada foi removido.`,
+        text: `Caches: liberaria ${formatBytes(r.freed)} em ${countOf(r.removed, "arquivo", "arquivos")}${notes.length ? ` · ${notes.join(" · ")}` : ""}. ${marksLine()} Nada foi removido.`,
       });
     } catch (e) {
       setPreview({ ok: false, text: String(e), for: destination });
@@ -101,8 +104,8 @@ export default function ConfirmDialog({
       </h2>
       <p className="mt-1 mb-5 text-sm text-slate-400">
         <strong className="font-mono text-slate-200">{gb(amount)}</strong> no total
-        {caches > 0 && ` · ${caches} ${caches === 1 ? "categoria de cache" : "categorias de cache"}`}
-        {marks.count > 0 && ` · ${marks.count} ${marks.count === 1 ? "item marcado" : "itens marcados"}`}.
+        {caches > 0 && ` · ${countOf(caches, "categoria de cache", "categorias de cache")}`}
+        {marks.count > 0 && ` · ${countOf(marks.count, "item marcado", "itens marcados")}`}.
       </p>
 
       <fieldset className="flex flex-col gap-3 border-0 p-0 m-0" aria-label="Destino da limpeza">
@@ -157,10 +160,16 @@ export default function ConfirmDialog({
         </label>
       </fieldset>
 
-      {destination === "permanent" && trashOnly > 0 && (
+      {destination === "permanent" && worktrees > 0 && (
         <p className="mt-3 text-xs text-slate-400">
-          {formatCount(trashOnly)} {trashOnly === 1 ? "link ou repositório vai" : "links ou repositórios vão"} para a
-          Lixeira mesmo assim: esses itens nunca são apagados direto.
+          {countOf(worktrees, "repositório vai", "repositórios vão")} para a Lixeira mesmo assim: esses itens nunca são
+          apagados direto.
+        </p>
+      )}
+      {destination === "trash" && links > 0 && (
+        <p className="mt-3 text-xs text-slate-400">
+          {countOf(links, "link quebrado sai", "links quebrados saem")} direto, sem passar pela Lixeira: só o link, que
+          já não leva a lugar nenhum.
         </p>
       )}
 

@@ -3,6 +3,7 @@ use std::collections::BinaryHeap;
 use std::path::{Component, Path, PathBuf};
 
 use crate::model::{BigFile, Kind, Node, Suggestion, ViewNode};
+use crate::scan::{bucket_name, SMALL_FILE};
 use crate::tree;
 
 const MAX_CHILDREN: usize = 60;
@@ -261,6 +262,65 @@ pub fn remove(tree: &mut Node, segments: &[String]) -> Option<(u64, u64)> {
     Some(removed)
 }
 
+/// Brings `location` (a folder inside the scanned `root`) in line with the disk after a cleanup that
+/// took part of it, and the totals above it too. Only drops what is gone: nothing new is read in.
+pub fn resync(tree: &mut Node, root: &Path, location: &Path) {
+    if let Some(segments) = relative(root, location) {
+        resync_at(tree, root, &segments);
+    }
+}
+
+fn resync_at(node: &mut Node, path: &Path, segments: &[String]) {
+    match segments.split_first() {
+        None => drop_missing(node, path),
+        Some((first, rest)) => {
+            let found = |c: &&mut Node| &c.name == first && !c.grouped;
+            if let Some(child) = node.children.iter_mut().find(found) {
+                resync_at(child, &path.join(first), rest);
+            }
+            retally(node);
+        }
+    }
+}
+
+fn drop_missing(node: &mut Node, dir: &Path) {
+    node.children.retain_mut(|c| {
+        if c.grouped {
+            let (size, files) = small_files(dir);
+            c.size = c.size.min(size);
+            if files < c.files {
+                c.files = files;
+                c.name = bucket_name(files);
+            }
+            return c.files > 0;
+        }
+        let path = dir.join(&c.name);
+        let gone = std::fs::symlink_metadata(&path)
+            .is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound);
+        if !gone && c.is_dir {
+            drop_missing(c, &path);
+        }
+        !gone
+    });
+    retally(node);
+}
+
+/// Bytes and count of the files the scan folds into one bucket per folder.
+fn small_files(dir: &Path) -> (u64, u64) {
+    std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| e.metadata().ok())
+        .filter(|m| m.is_file() && m.len() < SMALL_FILE)
+        .fold((0, 0), |(size, files), m| (size + m.len(), files + 1))
+}
+
+fn retally(node: &mut Node) {
+    node.size = node.children.iter().map(|c| c.size).sum();
+    node.files = node.children.iter().map(|c| c.files).sum();
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -305,6 +365,38 @@ mod tests {
         assert_eq!(t.size, before - freed);
         assert_eq!(t.children[0].size, 1 << 20);
         assert!(remove(&mut t, &["web".into(), "nope".into()]).is_none());
+    }
+
+    #[test]
+    fn resync_drops_what_a_cache_cleanup_took_and_keeps_the_rest() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        let cache = root.join("app/.next");
+        let big = SMALL_FILE as usize;
+        std::fs::create_dir_all(cache.join("webpack")).unwrap();
+        std::fs::write(cache.join("webpack/client.pack"), vec![0u8; big]).unwrap();
+        std::fs::write(cache.join("locked.bin"), vec![0u8; big]).unwrap();
+        std::fs::write(cache.join("a.txt"), "aaa").unwrap();
+        std::fs::write(cache.join("b.txt"), "bb").unwrap();
+        std::fs::write(root.join("app/video.mp4"), vec![0u8; big]).unwrap();
+        let mut tree = crate::scan::scan(root, &crate::scan::Progress::default());
+
+        std::fs::remove_dir_all(cache.join("webpack")).unwrap();
+        std::fs::remove_file(cache.join("a.txt")).unwrap();
+        resync(&mut tree, root, &cache);
+
+        let left = biggest_files(&tree, root, 10, |_| true);
+        let mut names: Vec<_> = left.iter().map(|f| f.name.as_str()).collect();
+        names.sort_unstable();
+        assert_eq!(names, ["locked.bin", "video.mp4"]);
+        assert_eq!((tree.size, tree.files), (2 * SMALL_FILE + 2, 3));
+
+        // A location outside the map, or gone as a whole, changes only what it covers.
+        resync(&mut tree, root, Path::new("/elsewhere/cache"));
+        assert_eq!(tree.files, 3);
+        std::fs::remove_dir_all(&cache).unwrap();
+        resync(&mut tree, root, &cache);
+        assert_eq!((tree.size, tree.files), (SMALL_FILE, 1));
     }
 
     #[test]

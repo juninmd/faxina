@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import type { Rule } from "../domain";
-import { formatBytes } from "../lib/format";
+import { type Rule, ruleOwner } from "../domain";
+import { countOf, formatBytes } from "../lib/format";
 import { kindColor } from "../lib/kinds";
 import type { Mark } from "../lib/marks";
 import type { MotionPref } from "../lib/motion";
@@ -101,7 +101,7 @@ export default function Orbit({
         className="orbit-fab"
         onClick={() => setOpen(true)}
         data-orbit-target={open ? undefined : ""}
-        aria-label={`Abrir Órbita: ${count} itens, ${formatBytes(total)}`}
+        aria-label={`Abrir Órbita: ${countOf(count, "item", "itens")}, ${formatBytes(total)}`}
       >
         <span className="orbit-fab-hole" aria-hidden="true" />
         <span className="orbit-fab-label">Órbita</span>
@@ -118,7 +118,7 @@ export default function Orbit({
           <div className="absolute top-3 left-4">
             <h2 className="text-lg font-semibold text-white">Órbita</h2>
             <p className="text-xs text-slate-400">
-              {count ? `${count} ${count === 1 ? "item" : "itens"} esperando` : "nada marcado ainda"}
+              {count ? `${countOf(count, "item", "itens")} esperando` : "nada marcado ainda"}
             </p>
           </div>
           <button
@@ -152,7 +152,7 @@ export default function Orbit({
                   dataPath={`junk:${r.id}`}
                   color={JUNK_COLOR}
                   name={r.name}
-                  sub={r.app}
+                  sub={ruleOwner(r)}
                   size={r.size}
                   onRemove={() => onUnpick(r.id)}
                 />

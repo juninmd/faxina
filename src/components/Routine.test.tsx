@@ -39,7 +39,8 @@ describe("Routine", () => {
   test("offers the closed-app notice only when the routine or the disk warning is on, and off by default", () => {
     const off = render("system", false, { ...DEFAULT_SETTINGS, lowDisk: 0 });
     expect(off).toMatch(/aria-label="Avisar mesmo com o Faxina fechado"[^>]*disabled=""/);
-    expect(off).toContain("o lembrete aparece quando você abrir o Faxina");
+    expect(off).toContain("Lembrete desativado.");
+    expect(off).not.toContain("o lembrete aparece");
     const on = render("system", false, { ...DEFAULT_SETTINGS, schedule: true, background: true });
     expect(on).toContain("a notificação chega no horário escolhido");
     expect(on).not.toMatch(/aria-label="Avisar mesmo com o Faxina fechado"[^>]*disabled=""/);
@@ -47,6 +48,17 @@ describe("Routine", () => {
     const disk = render("system");
     expect(disk).not.toMatch(/aria-label="Avisar mesmo com o Faxina fechado"[^>]*disabled=""/);
     expect(disk).toMatch(/<option value="10" selected="">Avisar quando sobrar menos de 10%/);
+  });
+
+  test("the closed-app notice can be turned off after the reminder and the disk warning are gone", () => {
+    const stuck = render("system", false, { ...DEFAULT_SETTINGS, lowDisk: 0, background: true });
+    expect(stuck).not.toMatch(/aria-label="Avisar mesmo com o Faxina fechado"[^>]*disabled=""/);
+  });
+
+  test("a schedule with both notices off says nobody will be reminded", () => {
+    const silent = render("system", false, { ...DEFAULT_SETTINGS, schedule: true, reminder: false });
+    expect(silent).toContain("Os dois avisos estão desligados");
+    expect(silent).not.toContain("o lembrete aparece");
   });
 
   test("says why the login start could not change", () => {

@@ -113,6 +113,9 @@ pub async fn delete_worktrees(
                 .any(|r| p == Path::new(r) || worktrees::same_path(p, Path::new(r)))
         });
     }
+    if let Some(d) = lock(&state.scan).as_mut() {
+        report.removed.iter().for_each(|p| d.forget(Path::new(p)));
+    }
     Ok(report)
 }
 

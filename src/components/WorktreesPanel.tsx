@@ -148,7 +148,7 @@ export function WorktreesPanel({
   const remove = async () => {
     const ignored =
       chosenIgnored > 0
-        ? ` Inclui ${formatCount(chosenIgnored)} itens ignorados (build, dependências, .env) que só existem nesse checkout.`
+        ? ` Inclui ${countOf(chosenIgnored, "item ignorado", "itens ignorados")} (build, dependências, .env) sem cópia em outro lugar.`
         : "";
     const repos = chosen.filter((w) => w.kind === "repository").length;
     const keep = repos
@@ -163,7 +163,7 @@ export function WorktreesPanel({
       ? ` Atenção: ${formatCount(lost)} ${lost === 1 ? "item tem" : "itens têm"} commits que não existem em outro lugar (HEAD destacado ou submódulos) — esses podem se perder de vez.`
       : "";
     const ok = await confirm(
-      `${formatCount(chosen.length)} itens (${formatBytes(chosenSize)}) vão para a Lixeira.${keep}${localText}${lostText}${ignored}`,
+      `${countOf(chosen.length, "item", "itens")} (${formatBytes(chosenSize)}) ${chosen.length === 1 ? "vai" : "vão"} para a Lixeira.${keep}${localText}${lostText}${ignored}`,
       {
         title: "Remover repositórios e worktrees?",
         kind: "warning",
@@ -332,14 +332,10 @@ export function WorktreesPanel({
                     )}
                     {w.head && <span className="font-mono text-slate-400">{w.head}</span>}
                     <span>{formatBytes(w.size)}</span>
-                    <span>{formatCount(w.files)} arquivos</span>
-                    {!!w.ignored && <span>{formatCount(w.ignored)} ignorados</span>}
+                    <span>{countOf(w.files, "arquivo", "arquivos")}</span>
+                    {!!w.ignored && <span>{countOf(w.ignored, "ignorado", "ignorados")}</span>}
                     {!!w.ahead && <span>{formatCount(w.ahead)} fora do remoto</span>}
-                    {!!w.changes && (
-                      <span>
-                        {formatCount(w.changes)} {w.changes === 1 ? "alteração" : "alterações"}
-                      </span>
-                    )}
+                    {!!w.changes && <span>{countOf(w.changes, "alteração", "alterações")}</span>}
                     <span>último commit {formatAge(w.modified)}</span>
                   </span>
                   {w.allowance === "synced" ? (

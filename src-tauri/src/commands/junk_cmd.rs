@@ -9,6 +9,7 @@ use tauri::{AppHandle, Emitter, State};
 
 use super::{lock, AppState};
 use crate::junk::{self, CleanReport, JunkItem, JunkProgress};
+use crate::view;
 
 #[derive(Clone, Serialize)]
 struct JunkTick {
@@ -84,9 +85,18 @@ pub async fn junk_clean(
     permanent: bool,
 ) -> Result<CleanReport, String> {
     let snapshot = take_junk_snapshot(&state, scan_id)?;
-    tauri::async_runtime::spawn_blocking(move || junk::clean(snapshot, &ids, &skip, permanent))
-        .await
-        .map_err(|e| e.to_string())
+    let cleaned = snapshot.locations(&ids);
+    let report =
+        tauri::async_runtime::spawn_blocking(move || junk::clean(snapshot, &ids, &skip, permanent))
+            .await
+            .map_err(|e| e.to_string())?;
+    // A cache can sit inside the mapped folder: the map and its lists must not offer what left.
+    if let Some(d) = lock(&state.scan).as_mut() {
+        for location in &cleaned {
+            view::resync(&mut d.tree, &d.root, location);
+        }
+    }
+    Ok(report)
 }
 
 /// Dry run: what `junk_clean` would free for `ids`. The reviewed snapshot is put back afterwards

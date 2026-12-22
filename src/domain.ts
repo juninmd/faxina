@@ -1,6 +1,7 @@
 import type { JunkItem, JunkLocation, JunkSkip } from "./lib/api";
 import { formatBytes, formatCount } from "./lib/format";
 import { LOW_DISK_LIMITS } from "./lib/lowDisk";
+import { platformName } from "./lib/platform";
 
 export type Page =
   | "overview"
@@ -353,11 +354,13 @@ export const BASE_RULES: Rule[] = [
   },
 ];
 
-export function mergeRulesWithScan(items: JunkItem[]): Rule[] {
+/** The rules above describe Windows folders: elsewhere, only those the scan found (or that sit in the home) apply. */
+export function mergeRulesWithScan(items: JunkItem[], windows = platformName() === "Windows"): Rule[] {
   const map = new Map<string, JunkItem>();
   for (const item of items) map.set(item.id, item);
 
-  const merged: Rule[] = BASE_RULES.map((rule) => {
+  const known = BASE_RULES.filter((r) => windows || map.has(r.id) || !r.path.startsWith("AppData/"));
+  const merged: Rule[] = known.map((rule) => {
     const item = map.get(rule.id);
     if (!item) return rule;
     return {
@@ -638,13 +641,21 @@ export function recommended(rules: Rule[], settings: Settings) {
   return rules.filter((r) => r.size > 0 && !r.blocked && !r.busy && !r.caution && !settings.excluded.includes(r.id));
 }
 
+/** What only leaves by the user's own choice: models, builds, project dependencies. */
+export function optional(rules: Rule[], settings: Settings) {
+  return rules.filter((r) => r.size > 0 && !r.blocked && !!r.caution && !settings.excluded.includes(r.id));
+}
+
+/** Scan items without a known program repeat their name as the app; the category says more. */
+export const ruleOwner = (r: Rule) => (r.app === r.name ? r.group : r.app);
+
 export function createReport(
   rules: Rule[],
   destination: Report["destination"],
   actualFreed?: number,
   actualSkipped?: number,
   actualFiles?: number,
-  /** Bytes that went to the trash whatever the destination (dangling links, worktrees). */
+  /** Bytes that went to the trash whatever the destination (worktrees). */
   alwaysTrashed = 0,
   /** Map marks and other picked paths besides the cache rules, and what failed to go. */
   extra: { selected?: number; failed?: number; reason?: string } = {},
