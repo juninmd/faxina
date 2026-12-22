@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.42.1](https://github.com/juninmd/faxina/compare/v1.42.0...v1.42.1) (2026-12-22)
+
+### Bug Fixes
+
+* correct bugs found by using the real app end to end ([#220](https://github.com/juninmd/faxina/issues/220)) ([4145226](https://github.com/juninmd/faxina/commit/41452263b590afd3fb54fd9a2c2a02d707d7b7ec))
+
 # [1.42.0](https://github.com/juninmd/faxina/compare/v1.41.2...v1.42.0) (2026-12-22)
 
 ### Features
