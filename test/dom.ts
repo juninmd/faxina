@@ -40,6 +40,13 @@ export async function click(el: Element | null | undefined): Promise<void> {
   await act(async () => el.click());
 }
 
+/** A click with Shift held, as the browser delivers it to a checkbox. */
+export async function shiftClick(el: HTMLElement): Promise<void> {
+  await act(async () => {
+    el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, shiftKey: true }));
+  });
+}
+
 export function button(host: HTMLElement, text: RegExp | string): HTMLButtonElement {
   const all = [...host.querySelectorAll("button")];
   const hit = all.find((b) =>

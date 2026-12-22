@@ -1,14 +1,19 @@
 import { confirm } from "@tauri-apps/plugin-dialog";
 import { useEffect, useRef, useState } from "react";
+import { usePicks } from "../hooks/usePicks";
 import { api, type DeleteReport, type EmptyItem } from "../lib/api";
-import { countOf, formatCount } from "../lib/format";
+import { baseName, countOf, formatCount } from "../lib/format";
 import type { OrbitItem } from "../lib/orbit";
 import { withoutGone } from "../lib/pending";
+import { PRIMARY_BUTTON, SECONDARY_BUTTON, TOOLBAR } from "./controls";
 import EmptyState from "./EmptyState";
+import ErrorAlert from "./ErrorAlert";
 import FolderPicker from "./FolderPicker";
-import Icon from "./Icon";
-import OrbitButton from "./OrbitButton";
 import PageHeading from "./PageHeading";
+import PickActions from "./PickActions";
+import PickBox, { keepTextUnselected } from "./PickBox";
+import RangeHint from "./RangeHint";
+import ShowMore from "./ShowMore";
 import type { Swallow } from "./types";
 
 const LABEL = { folder: "pasta vazia", link: "link quebrado" } as const;
@@ -28,7 +33,7 @@ export function EmptyPanel({
 }) {
   const [root, setRoot] = useState(defaultRoot);
   const [items, setItems] = useState<EmptyItem[] | null>(null);
-  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const { picked, setPicked, toggle, clear } = usePicks();
   const [shown, setShown] = useState(PAGE);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -39,7 +44,7 @@ export function EmptyPanel({
   const reset = () => {
     epoch.current += 1;
     setItems(null);
-    setPicked(new Set());
+    clear();
     setBusy(false);
     setError("");
   };
@@ -49,13 +54,13 @@ export function EmptyPanel({
     const mine = epoch.current;
     setError("");
     setItems(null);
-    setPicked(new Set());
+    clear();
     setBusy(true);
     try {
       const found = await api.findEmpty(root);
       if (mine !== epoch.current) return;
       setItems(found);
-      setPicked(new Set());
+      clear();
       setShown(PAGE);
     } catch (e) {
       if (mine === epoch.current) setError(String(e));
@@ -64,12 +69,8 @@ export function EmptyPanel({
     }
   };
 
-  const toggle = (path: string) =>
-    setPicked((p) => {
-      const n = new Set(p);
-      if (!n.delete(path)) n.add(path);
-      return n;
-    });
+  const rows = (items ?? []).slice(0, shown);
+  const order = rows.map((i) => i.path);
 
   const toOrbit = () => {
     onOrbit?.(
@@ -77,7 +78,7 @@ export function EmptyPanel({
         .filter((i) => picked.has(i.path))
         .map((i) => ({
           path: i.path,
-          name: i.path.split(/[\\/]/).filter(Boolean).pop() ?? i.path,
+          name: baseName(i.path),
           size: 0,
           // An empty folder holds no files; a dangling link is the one item it removes.
           files: i.kind === "link" ? 1 : 0,
@@ -86,7 +87,7 @@ export function EmptyPanel({
           source: "Vazios e links",
         })),
     );
-    setPicked(new Set());
+    clear();
   };
 
   const remove = async () => {
@@ -137,7 +138,7 @@ export function EmptyPanel({
         lead="Nada vem marcado: algumas pastas vazias são reservadas por programas."
       />
 
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-800/80 bg-slate-900/60 p-4 shadow-md backdrop-blur-md">
+      <div className={TOOLBAR}>
         <FolderPicker
           root={root}
           onPick={(dir) => {
@@ -147,12 +148,7 @@ export function EmptyPanel({
           onError={setError}
         />
 
-        <button
-          type="button"
-          disabled={!root || busy}
-          onClick={search}
-          className="cursor-pointer rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 px-5 py-2 text-xs font-bold text-slate-950 shadow-lg shadow-amber-500/20 hover:brightness-110 disabled:opacity-50"
-        >
+        <button type="button" disabled={!root || busy} onClick={search} className={PRIMARY_BUTTON}>
           {busy ? "Procurando…" : "Procurar"}
         </button>
 
@@ -160,37 +156,18 @@ export function EmptyPanel({
           <button
             type="button"
             onClick={() => setPicked(picked.size === items.length ? new Set() : new Set(items.map((i) => i.path)))}
-            className="cursor-pointer rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 text-xs font-semibold text-slate-200 transition-colors hover:bg-slate-750"
+            className={SECONDARY_BUTTON}
           >
             {picked.size === items.length ? "Desmarcar todos" : "Marcar todos"}
           </button>
         )}
 
-        {!!picked.size && onOrbit && (
-          <span className="ml-auto">
-            <OrbitButton count={picked.size} onClick={toOrbit} />
-          </span>
-        )}
-        {!!picked.size && (
-          <button
-            type="button"
-            onClick={remove}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-gradient-to-r from-rose-500 to-rose-600 px-5 py-2 text-xs font-bold text-white shadow-lg shadow-rose-500/25 transition-all hover:brightness-110 active:scale-[0.98]"
-          >
-            <Icon name="trash" size={14} />
-            <span>Limpar {formatCount(picked.size)}</span>
-          </button>
-        )}
+        <PickActions count={picked.size} size={0} onOrbit={onOrbit && toOrbit} onRemove={remove}>
+          Limpar {formatCount(picked.size)}
+        </PickActions>
       </div>
 
-      {error && (
-        <div
-          role="alert"
-          className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs font-semibold text-rose-300"
-        >
-          {error}
-        </div>
-      )}
+      <ErrorAlert message={error} />
 
       {!items && !error && (
         <EmptyState icon={busy ? "refresh" : "folder"} title={busy ? "Procurando…" : "Arrume as sobras de pastas."}>
@@ -207,25 +184,24 @@ export function EmptyPanel({
       )}
 
       {!!items?.length && (
-        <p className="text-xs text-slate-400 font-medium" role="status">
-          {countOf(items.length, "item encontrado", "itens encontrados")}
-        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="text-xs text-slate-400 font-medium" role="status">
+            {countOf(items.length, "item encontrado", "itens encontrados")}
+          </p>
+          <RangeHint rows={rows.length} />
+        </div>
       )}
 
       <ul className="flex flex-col gap-2">
-        {items?.slice(0, shown).map((i) => (
+        {rows.map((i) => (
           <li key={i.path}>
             <label
               data-path={i.path}
               data-color="#8b5cd6"
+              onMouseDown={keepTextUnselected}
               className="group flex cursor-pointer items-center gap-3.5 rounded-xl border border-slate-800/70 bg-slate-900/50 p-3 shadow-xs transition-colors hover:border-slate-700 hover:bg-slate-850/60"
             >
-              <input
-                type="checkbox"
-                checked={picked.has(i.path)}
-                onChange={() => toggle(i.path)}
-                className="h-4 w-4 cursor-pointer rounded border-slate-700 accent-amber-500"
-              />
+              <PickBox checked={picked.has(i.path)} onToggle={(shift) => toggle(i.path, shift ? order : undefined)} />
               <span
                 className="min-w-0 flex-1 truncate font-mono text-2xs text-slate-300 group-hover:text-white"
                 title={i.path}
@@ -246,15 +222,7 @@ export function EmptyPanel({
         ))}
       </ul>
 
-      {items && items.length > shown && (
-        <button
-          type="button"
-          onClick={() => setShown((n) => n + PAGE)}
-          className="self-center cursor-pointer rounded-xl border border-slate-700 bg-slate-800/80 px-5 py-2.5 text-xs font-semibold text-slate-200 transition-colors hover:bg-slate-750"
-        >
-          Mostrar mais {Math.min(PAGE, items.length - shown)} (faltam {formatCount(items.length - shown)})
-        </button>
-      )}
+      <ShowMore total={items?.length ?? 0} shown={shown} page={PAGE} onMore={setShown} />
     </div>
   );
 }

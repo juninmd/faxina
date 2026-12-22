@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
 import { count, gb, type Page, type Report, shareSummary, type Totals } from "../domain";
+import { useCopy } from "../hooks/useCopy";
 import { failureHint } from "../lib/failureHint";
 import { countOf, formatBytes } from "../lib/format";
 import CountUp from "./CountUp";
@@ -17,24 +17,11 @@ export default function ReportPanel({
   totals: Totals;
   navigate: (p: Page) => void;
 }) {
-  const [copied, setCopied] = useState<"ok" | "error" | null>(null);
-  const timer = useRef<number | undefined>(undefined);
+  const { copy, of: copyState } = useCopy();
+  const copied = copyState();
   const summary = report ? shareSummary(report, formatBytes) : undefined;
   const failed = report?.failed ?? 0;
   const hint = failed ? failureHint(report?.reason) : null;
-  useEffect(() => () => window.clearTimeout(timer.current), []);
-  const share = async () => {
-    if (!summary) return;
-    try {
-      await navigator.clipboard.writeText(summary);
-      setCopied("ok");
-    } catch {
-      setCopied("error");
-    }
-    // One timer at a time, so a quick second click is not reset by the first.
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setCopied(null), 2000);
-  };
 
   return (
     <div className="flex flex-col gap-6">
@@ -160,7 +147,7 @@ export default function ReportPanel({
               <button
                 type="button"
                 className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-700 bg-slate-800/80 px-4 py-2.5 text-xs font-semibold text-slate-200 transition-colors hover:bg-slate-750"
-                onClick={share}
+                onClick={() => summary && copy(summary)}
               >
                 <Icon name="copy" size={15} />
                 <span>

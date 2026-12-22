@@ -5,7 +5,7 @@ import type { ViewNode } from "../lib/api";
 import { formatBytes, splitBytes } from "../lib/format";
 import { kindColor } from "../lib/kinds";
 import type { Marks } from "../lib/marks";
-import { nextTile, type Point, ringBand, ringPoint } from "../lib/treemapNav";
+import { nextTile, ownValue, type Point, ringBand, ringPoint } from "../lib/treemapNav";
 
 interface Props {
   root: ViewNode;
@@ -35,9 +35,7 @@ export function Sunburst({ root, selected, marked, onSelect, onOpen, onUp, onTog
   const ring = radius / (RINGS + 1);
 
   const arcs = useMemo(() => {
-    const h = hierarchy(root, (d) => d.children).sum((n) =>
-      n.children.length ? Math.max(0, n.size - n.children.reduce((s, c) => s + c.size, 0)) : n.size,
-    );
+    const h = hierarchy(root, (d) => d.children).sum(ownValue);
     return partition<ViewNode>()
       .size([Math.PI * 2, RINGS + 1])(h)
       .descendants()

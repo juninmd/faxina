@@ -1,14 +1,22 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useFilePicks } from "../hooks/useFilePicks";
 import { api, type BigFile, type DeleteReport, type Kind } from "../lib/api";
 import { activeKind, kindCounts, SORT_OPTIONS, type SortKey, sortFiles } from "../lib/bigfiles";
-import { baseName, formatAge, formatBytes, formatCount } from "../lib/format";
-import { KIND_ORDER, KINDS, kindColor } from "../lib/kinds";
+import { countOf, formatBytes, formatCount } from "../lib/format";
+import { KIND_ORDER, KINDS } from "../lib/kinds";
 import type { OrbitItem } from "../lib/orbit";
-import { onlyListed, withoutGone } from "../lib/pending";
+import { onlyListed } from "../lib/pending";
+import { PRIMARY_BUTTON, SECONDARY_BUTTON, SELECT, TOOLBAR } from "./controls";
+import EmptyState from "./EmptyState";
+import ErrorAlert from "./ErrorAlert";
+import FileRow from "./FileRow";
+import FilterChip from "./FilterChip";
 import ForgottenDownloads from "./ForgottenDownloads";
 import Icon from "./Icon";
-import OrbitButton from "./OrbitButton";
 import PageHeading from "./PageHeading";
+import PickActions from "./PickActions";
+import RangeHint from "./RangeHint";
+import ShowMore from "./ShowMore";
 import type { Swallow } from "./types";
 
 const MIN_SIZES = [100 * 1024 * 1024, 500 * 1024 * 1024, 1024 * 1024 * 1024];
@@ -32,13 +40,25 @@ export function BigFiles({
   onOrbit?: (items: OrbitItem[]) => void;
 }) {
   const [files, setFiles] = useState<BigFile[] | null>(null);
-  const [picked, setPicked] = useState<Set<string>>(new Set());
   const [minSize, setMinSize] = useState(MIN_SIZES[0]);
   const [shown, setShown] = useState(PAGE);
   const [kind, setKind] = useState<Kind | null>(null);
   const [sort, setSort] = useState<SortKey>("size");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+
+  // Reloads after a removal too, so a row the disk refused stays on the list.
+  const reload = useRef<() => Promise<void>>(async () => {});
+  const picks = useFilePicks({
+    files,
+    source: "Grandes",
+    swallow,
+    onGone: (gone) => setFiles((f) => (f ?? []).filter((x) => !gone.has(x.path))),
+    onDeleted,
+    onOrbit,
+    after: () => reload.current(),
+  });
+  const { picked, setPicked } = picks;
 
   // A refresh clicked while the post-delete reload runs must not be overwritten by the older answer.
   const loads = useRef(0);
@@ -62,7 +82,8 @@ export function BigFiles({
     } finally {
       if (mine === loads.current) setBusy(false);
     }
-  }, []);
+  }, [setPicked]);
+  reload.current = load;
 
   useEffect(() => {
     load();
@@ -75,47 +96,8 @@ export function BigFiles({
     () => sortFiles(currentKind ? bySize.filter((f) => f.kind === currentKind) : bySize, sort),
     [bySize, currentKind, sort],
   );
-  const total = listed.filter((f) => picked.has(f.path)).reduce((sum, f) => sum + f.size, 0);
-
-  const toggle = (path: string) =>
-    setPicked((p) => {
-      const n = new Set(p);
-      n.has(path) ? n.delete(path) : n.add(path);
-      return n;
-    });
-
-  const toOrbit = () => {
-    onOrbit?.(
-      (files ?? [])
-        .filter((f) => picked.has(f.path))
-        .map((f) => ({
-          path: f.path,
-          name: f.name,
-          size: f.size,
-          color: kindColor(f.kind),
-          route: "path",
-          source: "Grandes",
-        })),
-    );
-    setPicked(new Set());
-  };
-
-  const remove = () => {
-    const paths = [...picked];
-    swallow(
-      paths,
-      async () => {
-        const r = await api.deletePaths(paths, false);
-        const gone = new Set(r.deleted);
-        setFiles((f) => (f ?? []).filter((x) => !gone.has(x.path)));
-        setPicked((p) => withoutGone(p, gone));
-        onDeleted(r);
-        // These panels always use the trash.
-        return { freed: r.freed, trashed: r.freed, failed: r.failed.length, reason: r.failed[0]?.error };
-      },
-      load,
-    );
-  };
+  const rows = listed.slice(0, shown);
+  const order = rows.map((f) => f.path);
 
   return (
     <div className="flex h-full w-full flex-col gap-6 overflow-y-auto">
@@ -133,7 +115,7 @@ export function BigFiles({
               setSort(e.target.value as SortKey);
               setShown(PAGE);
             }}
-            className="cursor-pointer rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs text-slate-200 outline-none focus:border-amber-500"
+            className={SELECT}
           >
             {SORT_OPTIONS.map((o) => (
               <option key={o.value} value={o.value}>
@@ -152,7 +134,7 @@ export function BigFiles({
               setShown(PAGE);
               setPicked(new Set());
             }}
-            className="cursor-pointer rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs text-slate-200 outline-none focus:border-amber-500"
+            className={SELECT}
           >
             {MIN_SIZES.map((s) => (
               <option key={s} value={s}>
@@ -168,68 +150,40 @@ export function BigFiles({
       {!!bySize.length && (
         <fieldset className="m-0 flex min-w-0 flex-wrap gap-2 border-0 p-0" aria-label="Filtrar por tipo">
           {[null, ...KIND_ORDER.filter((k) => counts.has(k))].map((k) => (
-            <button
+            <FilterChip
               key={k ?? "all"}
-              type="button"
-              aria-pressed={currentKind === k}
+              pressed={currentKind === k}
               onClick={() => {
                 setKind(k);
                 setShown(PAGE);
                 setPicked(new Set());
               }}
-              className={`cursor-pointer rounded-full border px-3 py-1 text-2xs font-semibold transition-colors ${
-                currentKind === k
-                  ? "border-amber-500/60 bg-amber-500/15 text-amber-300"
-                  : "border-slate-700 bg-slate-800/70 text-slate-300 hover:bg-slate-750"
-              }`}
             >
               {k ? `${KINDS[k].label} · ${formatCount(counts.get(k) ?? 0)}` : `Todos · ${formatCount(bySize.length)}`}
-            </button>
+            </FilterChip>
           ))}
         </fieldset>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800/80 bg-slate-900/60 p-4 shadow-md backdrop-blur-md">
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={load}
-            disabled={busy}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-xs font-semibold text-slate-200 transition-colors hover:bg-slate-750 disabled:opacity-50"
-          >
+      <div className={TOOLBAR}>
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="button" onClick={load} disabled={busy} className={SECONDARY_BUTTON}>
             <Icon name="refresh" size={15} />
             <span>{busy ? "Atualizando…" : "Atualizar lista"}</span>
           </button>
           {!!listed.length && (
             <span className="text-xs text-slate-400 font-medium">
-              {formatCount(listed.length)} arquivos · {formatBytes(listed.reduce((sum, f) => sum + f.size, 0))} no total
+              {countOf(listed.length, "arquivo", "arquivos")} ·{" "}
+              {formatBytes(listed.reduce((sum, f) => sum + f.size, 0))} no total
             </span>
           )}
+          <RangeHint rows={rows.length} />
         </div>
 
-        {!!picked.size && onOrbit && <OrbitButton count={picked.size} onClick={toOrbit} />}
-        {!!picked.size && (
-          <button
-            type="button"
-            onClick={remove}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-gradient-to-r from-rose-500 to-rose-600 px-5 py-2 text-xs font-bold text-white shadow-lg shadow-rose-500/25 transition-all hover:brightness-110 active:scale-[0.98]"
-          >
-            <span aria-hidden="true">🕳️</span>
-            <span>
-              Mandar {formatCount(picked.size)} para a Lixeira ({formatBytes(total)})
-            </span>
-          </button>
-        )}
+        <PickActions count={picks.count} size={picks.size} onOrbit={picks.toOrbit} onRemove={picks.remove} />
       </div>
 
-      {error && (
-        <div
-          role="alert"
-          className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs font-semibold text-rose-300"
-        >
-          {error}
-        </div>
-      )}
+      <ErrorAlert message={error} />
 
       {files === null && !error && (
         <p className="text-xs text-slate-400" role="status">
@@ -238,23 +192,19 @@ export function BigFiles({
       )}
 
       {files?.length === 0 && (
-        <div className="flex flex-col items-center justify-center gap-4 rounded-3xl border border-slate-800/80 bg-slate-900/60 p-12 text-center shadow-lg backdrop-blur-md">
-          <span className="text-4xl" aria-hidden="true">
-            📁
-          </span>
-          <p className="max-w-md text-sm text-slate-400">
-            {root
-              ? "Esta análise não rastreou nenhum arquivo acima de 512 KB. Os menores ficam agrupados por pasta no mapa."
-              : "Nada para listar ainda. A lista sai do mapa do disco, então analise uma pasta ou um disco primeiro."}
-          </p>
-          <button
-            type="button"
-            className="cursor-pointer rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 px-6 py-2.5 text-xs font-bold text-slate-950 shadow-lg shadow-amber-500/20 hover:brightness-110"
-            onClick={onAnalyze}
-          >
-            {root ? "Voltar ao mapa" : "Abrir o mapa do disco"}
-          </button>
-        </div>
+        <EmptyState
+          icon="folder"
+          title={root ? "Nenhum arquivo grande por aqui." : "Analise uma pasta primeiro."}
+          action={
+            <button type="button" className={PRIMARY_BUTTON} onClick={onAnalyze}>
+              {root ? "Voltar ao mapa" : "Abrir o mapa do disco"}
+            </button>
+          }
+        >
+          {root
+            ? "Esta análise não rastreou nenhum arquivo acima de 512 KB. Os menores ficam agrupados por pasta no mapa."
+            : "A lista de arquivos grandes sai do mapa do disco."}
+        </EmptyState>
       )}
 
       {!!files?.length && listed.length === 0 && (
@@ -262,44 +212,17 @@ export function BigFiles({
       )}
 
       <ul className="flex flex-col gap-2">
-        {listed.slice(0, shown).map((f) => (
-          <li key={f.path}>
-            <label
-              data-path={f.path}
-              data-color={kindColor(f.kind)}
-              className="group flex cursor-pointer items-center gap-3.5 rounded-2xl border border-slate-800/70 bg-slate-900/50 p-3.5 shadow-xs transition-all hover:border-slate-700 hover:bg-slate-850/60"
-            >
-              <input
-                type="checkbox"
-                checked={picked.has(f.path)}
-                onChange={() => toggle(f.path)}
-                className="h-4 w-4 cursor-pointer rounded border-slate-700 accent-amber-500"
-              />
-              <span className="h-7 w-1 shrink-0 rounded-full" style={{ background: kindColor(f.kind) }} />
-              <div className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-semibold text-white group-hover:text-amber-300">
-                  {baseName(f.path)}
-                </span>
-                <span className="block truncate font-mono text-2xs text-slate-400" title={f.path}>
-                  {f.path}
-                </span>
-              </div>
-              <span className="shrink-0 text-xs text-slate-400">{formatAge(f.modified)}</span>
-              <span className="shrink-0 font-mono text-sm font-bold text-amber-400">{formatBytes(f.size)}</span>
-            </label>
-          </li>
+        {rows.map((f) => (
+          <FileRow
+            key={f.path}
+            file={f}
+            checked={picked.has(f.path)}
+            onToggle={(shift) => picks.toggle(f.path, shift ? order : undefined)}
+          />
         ))}
       </ul>
 
-      {listed.length > shown && (
-        <button
-          type="button"
-          onClick={() => setShown((n) => n + PAGE)}
-          className="self-center cursor-pointer rounded-xl border border-slate-700 bg-slate-800/80 px-5 py-2.5 text-xs font-semibold text-slate-200 transition-colors hover:bg-slate-750"
-        >
-          Mostrar mais {Math.min(PAGE, listed.length - shown)} (faltam {formatCount(listed.length - shown)})
-        </button>
-      )}
+      <ShowMore total={listed.length} shown={shown} page={PAGE} onMore={setShown} />
     </div>
   );
 }

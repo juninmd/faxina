@@ -1,10 +1,10 @@
 import { save } from "@tauri-apps/plugin-dialog";
 import { useEffect, useMemo, useState } from "react";
+import { useFilePicks } from "../hooks/useFilePicks";
 import { api, type DeleteReport, type ExportFormat, type SearchHit } from "../lib/api";
-import { baseName, formatAge, formatBytes, formatCount } from "../lib/format";
-import { KIND_ORDER, KINDS, kindColor } from "../lib/kinds";
+import { countOf, formatBytes, formatCount } from "../lib/format";
+import { KIND_ORDER, KINDS } from "../lib/kinds";
 import type { OrbitItem } from "../lib/orbit";
-import { withoutGone } from "../lib/pending";
 import {
   AGE_STEPS,
   EMPTY_FORM,
@@ -15,12 +15,16 @@ import {
   SIZE_STEPS,
   toQuery,
 } from "../lib/search";
-import OrbitButton from "./OrbitButton";
+import { PRIMARY_BUTTON, SELECT, TOOLBAR } from "./controls";
+import EmptyState from "./EmptyState";
+import ErrorAlert from "./ErrorAlert";
+import FileRow from "./FileRow";
 import PageHeading from "./PageHeading";
+import PickActions from "./PickActions";
+import RangeHint from "./RangeHint";
+import ShowMore from "./ShowMore";
 import type { Swallow } from "./types";
 
-const SELECT =
-  "cursor-pointer rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs text-slate-200 outline-none focus:border-amber-500";
 const PAGE = 100;
 
 /**
@@ -43,10 +47,18 @@ export function Search({
 }) {
   const [form, setForm] = useState<SearchForm>(EMPTY_FORM);
   const [hits, setHits] = useState<SearchHit[] | null>(null);
-  const [picked, setPicked] = useState<Set<string>>(new Set());
   const [shown, setShown] = useState(PAGE);
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
+  const picks = useFilePicks({
+    files: hits,
+    source: "Buscar",
+    swallow,
+    onGone: (gone) => setHits((h) => (h ?? []).filter((x) => !gone.has(x.path))),
+    onDeleted,
+    onOrbit,
+  });
+  const { picked, setPicked } = picks;
 
   const blank = isBlank(form);
   const query = useMemo(() => toQuery(form), [form]);
@@ -79,19 +91,13 @@ export function Search({
       live = false;
       clearTimeout(t);
     };
-  }, [query, blank, root]);
+  }, [query, blank, root, setPicked]);
 
   const patch = (p: Partial<SearchForm>) => setForm((f) => ({ ...f, ...p }));
   const list = hits ?? [];
   const total = list.reduce((n, h) => n + h.size, 0);
-  const pickedSize = list.filter((h) => picked.has(h.path)).reduce((n, h) => n + h.size, 0);
-
-  const toggle = (path: string) =>
-    setPicked((p) => {
-      const n = new Set(p);
-      n.has(path) ? n.delete(path) : n.add(path);
-      return n;
-    });
+  const rows = list.slice(0, shown);
+  const order = rows.map((h) => h.path);
 
   const exportAs = async (format: ExportFormat) => {
     setNote("");
@@ -108,39 +114,6 @@ export function Search({
     }
   };
 
-  const toOrbit = () => {
-    onOrbit?.(
-      list
-        .filter((h) => picked.has(h.path))
-        .map((h) => ({
-          path: h.path,
-          name: h.name,
-          size: h.size,
-          color: kindColor(h.kind),
-          route: "path",
-          source: "Buscar",
-        })),
-    );
-    setPicked(new Set());
-  };
-
-  const remove = () => {
-    const paths = [...picked];
-    swallow(
-      paths,
-      async () => {
-        const r = await api.deletePaths(paths, false);
-        const gone = new Set(r.deleted);
-        setHits((h) => (h ?? []).filter((x) => !gone.has(x.path)));
-        setPicked((p) => withoutGone(p, gone));
-        onDeleted(r);
-        // These panels always use the trash.
-        return { freed: r.freed, trashed: r.freed, failed: r.failed.length, reason: r.failed[0]?.error };
-      },
-      () => {},
-    );
-  };
-
   return (
     <div className="flex h-full w-full flex-col gap-6 overflow-y-auto">
       <PageHeading
@@ -154,19 +127,20 @@ export function Search({
       />
 
       {!root ? (
-        <div className="flex flex-col items-center gap-4 rounded-3xl border border-slate-800/80 bg-slate-900/60 p-12 text-center">
-          <p className="max-w-md text-sm text-slate-400">A busca usa o mapa do disco. Analise uma pasta primeiro.</p>
-          <button
-            type="button"
-            className="cursor-pointer rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 px-6 py-2.5 text-xs font-bold text-slate-950"
-            onClick={onAnalyze}
-          >
-            Abrir o mapa do disco
-          </button>
-        </div>
+        <EmptyState
+          icon="search"
+          title="Analise uma pasta primeiro."
+          action={
+            <button type="button" className={PRIMARY_BUTTON} onClick={onAnalyze}>
+              Abrir o mapa do disco
+            </button>
+          }
+        >
+          A busca responde na hora porque usa o mapa do disco.
+        </EmptyState>
       ) : (
         <>
-          <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-800/80 bg-slate-900/60 p-4">
+          <div className={TOOLBAR}>
             <input
               type="search"
               value={form.text}
@@ -231,11 +205,12 @@ export function Search({
           )}
 
           {!blank && hits && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800/80 bg-slate-900/60 p-4">
+            <div className={TOOLBAR}>
               <span className="text-xs font-medium text-slate-400" role="status">
-                {formatCount(list.length)} resultados · {formatBytes(total)}
+                {countOf(list.length, "resultado", "resultados")} · {formatBytes(total)}
               </span>
-              <div className="flex flex-wrap items-center gap-2">
+              <RangeHint rows={rows.length} />
+              <div className="ml-auto flex flex-wrap items-center gap-2">
                 <span className="text-xs font-semibold text-slate-400">Exportar</span>
                 {EXPORT_FORMATS.map((f) => (
                   <button
@@ -248,16 +223,7 @@ export function Search({
                     {f.label}
                   </button>
                 ))}
-                {!!picked.size && onOrbit && <OrbitButton count={picked.size} onClick={toOrbit} />}
-                {!!picked.size && (
-                  <button
-                    type="button"
-                    onClick={remove}
-                    className="cursor-pointer rounded-xl bg-gradient-to-r from-rose-500 to-rose-600 px-4 py-2 text-xs font-bold text-white"
-                  >
-                    Mandar {formatCount(picked.size)} para a Lixeira ({formatBytes(pickedSize)})
-                  </button>
-                )}
+                <PickActions count={picks.count} size={picks.size} onOrbit={picks.toOrbit} onRemove={picks.remove} />
               </div>
             </div>
           )}
@@ -267,57 +233,22 @@ export function Search({
               {note}
             </p>
           )}
-          {error && (
-            <div
-              role="alert"
-              className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs font-semibold text-rose-300"
-            >
-              {error}
-            </div>
-          )}
+          <ErrorAlert message={error} />
 
           {!blank && hits?.length === 0 && <p className="text-xs text-slate-400">Nada encontrado com esses filtros.</p>}
 
           <ul className="flex flex-col gap-2">
-            {list.slice(0, shown).map((h) => (
-              <li key={h.path}>
-                <label
-                  data-path={h.path}
-                  data-color={kindColor(h.kind)}
-                  className="group flex cursor-pointer items-center gap-3.5 rounded-2xl border border-slate-800/70 bg-slate-900/50 p-3.5 transition-all hover:border-slate-700"
-                >
-                  <input
-                    type="checkbox"
-                    checked={picked.has(h.path)}
-                    onChange={() => toggle(h.path)}
-                    className="h-4 w-4 cursor-pointer accent-amber-500"
-                  />
-                  <span className="h-7 w-1 shrink-0 rounded-full" style={{ background: kindColor(h.kind) }} />
-                  <div className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold text-white group-hover:text-amber-300">
-                      {h.isDir ? "📁 " : ""}
-                      {baseName(h.path)}
-                    </span>
-                    <span className="block truncate font-mono text-2xs text-slate-400" title={h.path}>
-                      {h.path}
-                    </span>
-                  </div>
-                  <span className="shrink-0 text-xs text-slate-400">{formatAge(h.modified)}</span>
-                  <span className="shrink-0 font-mono text-sm font-bold text-amber-400">{formatBytes(h.size)}</span>
-                </label>
-              </li>
+            {rows.map((h) => (
+              <FileRow
+                key={h.path}
+                file={h}
+                checked={picked.has(h.path)}
+                onToggle={(shift) => picks.toggle(h.path, shift ? order : undefined)}
+              />
             ))}
           </ul>
 
-          {list.length > shown && (
-            <button
-              type="button"
-              onClick={() => setShown((n) => n + PAGE)}
-              className="self-center cursor-pointer rounded-xl border border-slate-700 bg-slate-800/80 px-5 py-2.5 text-xs font-semibold text-slate-200"
-            >
-              Mostrar mais {Math.min(PAGE, list.length - shown)} (faltam {formatCount(list.length - shown)})
-            </button>
-          )}
+          <ShowMore total={list.length} shown={shown} page={PAGE} onMore={setShown} />
         </>
       )}
     </div>

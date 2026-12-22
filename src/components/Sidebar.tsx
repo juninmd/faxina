@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import { useCopy } from "../hooks/useCopy";
 import { api, type DiskInfo, type Suggestion, type ViewNode } from "../lib/api";
 import { assistantPrompt, explainFolder } from "../lib/folders";
 import { formatAge, formatBytes, formatCount, splitBytes } from "../lib/format";
 import { KINDS, kindColor } from "../lib/kinds";
 import type { Mark, Marks } from "../lib/marks";
 import { platformName } from "../lib/platform";
+import ShowMore from "./ShowMore";
 
 interface Props {
   selection: ViewNode;
@@ -13,7 +15,6 @@ interface Props {
   disk: DiskInfo | null;
   marked: Marks;
   onToggleMark: (m: Mark) => void;
-  onReveal: (path: string) => Promise<void>;
 }
 
 function Stat({ label, value }: { label: string; value: string }) {
@@ -25,22 +26,57 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
+/** A folder worth a look; `max` adds a bar that compares its size with the largest of the list. */
+function SuggestionRow({
+  item,
+  marked,
+  onToggle,
+  max,
+}: {
+  item: Suggestion;
+  marked: boolean;
+  onToggle: (m: Mark) => void;
+  max?: number;
+}) {
+  const color = kindColor(item.kind);
+  return (
+    <li>
+      <button
+        type="button"
+        data-path={item.path}
+        data-color={color}
+        onClick={() => onToggle(item)}
+        aria-pressed={marked}
+        className={`w-full rounded-md border-l-2 px-3 py-2 text-left hover:bg-[var(--color-panel-2)] ${marked ? "bg-[var(--color-panel-2)]" : ""}`}
+        style={{ borderColor: marked ? "var(--color-danger)" : color }}
+      >
+        <div className="flex justify-between gap-2 text-sm">
+          <span className="truncate" title={item.path}>
+            {item.name}
+          </span>
+          <span className="shrink-0 tabular-nums">{formatBytes(item.size)}</span>
+        </div>
+        <div className="mt-1 flex items-center justify-between gap-3">
+          <span className="truncate text-xs text-[var(--color-muted)]">{item.reason}</span>
+          {max !== undefined && (
+            <span className="h-1 w-24 shrink-0 rounded bg-[var(--color-panel-2)]">
+              <span
+                className="block h-full rounded"
+                style={{ width: `${(item.size / max) * 100}%`, background: color }}
+              />
+            </span>
+          )}
+        </div>
+      </button>
+    </li>
+  );
+}
+
 const PAGE = 20;
 
-export function Sidebar({ selection, scanTotal, suggestions, disk, marked, onToggleMark, onReveal }: Props) {
-  const [copied, setCopied] = useState("");
-  const [promptCopied, setPromptCopied] = useState("");
-  const [promptFailed, setPromptFailed] = useState("");
-  const [pathFailed, setPathFailed] = useState("");
-  const pathTimer = useRef<number | undefined>(undefined);
-  const promptTimer = useRef<number | undefined>(undefined);
-  useEffect(
-    () => () => {
-      window.clearTimeout(pathTimer.current);
-      window.clearTimeout(promptTimer.current);
-    },
-    [],
-  );
+export function Sidebar({ selection, scanTotal, suggestions, disk, marked, onToggleMark }: Props) {
+  const path = useCopy();
+  const prompt = useCopy();
   const [months, setMonths] = useState(6);
   const [stale, setStale] = useState<Suggestion[]>([]);
   const [staleLoaded, setStaleLoaded] = useState(false);
@@ -74,6 +110,8 @@ export function Sidebar({ selection, scanTotal, suggestions, disk, marked, onTog
   const [num, unit] = splitBytes(selection.size);
   const share = scanTotal ? (selection.size / scanTotal) * 100 : 0;
   const worth = suggestions.reduce((s, x) => s + x.size, 0);
+  const pathCopied = path.of(selection.path);
+  const promptCopied = prompt.of(selection.path);
   const info = explainFolder(selection.path);
   const maxSug = suggestions[0]?.size ?? 1;
 
@@ -114,54 +152,28 @@ export function Sidebar({ selection, scanTotal, suggestions, disk, marked, onTog
             </button>
             <button
               type="button"
-              onClick={async () => {
-                window.clearTimeout(pathTimer.current);
-                try {
-                  await onReveal(selection.path);
-                  setPathFailed("");
-                  setCopied(selection.path);
-                  pathTimer.current = window.setTimeout(() => setCopied(""), 1500);
-                } catch {
-                  setCopied("");
-                  setPathFailed(selection.path);
-                  pathTimer.current = window.setTimeout(() => setPathFailed(""), 2000);
-                }
-              }}
+              onClick={() => path.copy(selection.path, selection.path)}
               className="cursor-pointer rounded-xl border border-slate-700 bg-slate-800/90 px-3 py-2 text-xs font-semibold text-slate-200 transition-colors hover:bg-slate-750"
               title="Copiar caminho"
               aria-label="Copiar caminho"
             >
-              <span aria-hidden="true">
-                {copied === selection.path ? "✓" : pathFailed === selection.path ? "✕" : "⧉"}
-              </span>
+              <span aria-hidden="true">{pathCopied === "ok" ? "✓" : pathCopied === "error" ? "✕" : "⧉"}</span>
             </button>
             <span className="sr-only" role="status">
-              {pathFailed === selection.path ? "Não foi possível copiar o caminho" : copied && "Caminho copiado"}
+              {pathCopied === "error" ? "Não foi possível copiar o caminho" : pathCopied === "ok" && "Caminho copiado"}
             </span>
           </div>
         )}
         {selection.isDir && !selection.grouped && selection.children.length > 0 && (
           <button
             type="button"
-            onClick={async () => {
-              window.clearTimeout(promptTimer.current);
-              try {
-                await navigator.clipboard.writeText(assistantPrompt(selection, platformName()));
-                setPromptFailed("");
-                setPromptCopied(selection.path);
-                promptTimer.current = window.setTimeout(() => setPromptCopied(""), 2000);
-              } catch {
-                setPromptCopied("");
-                setPromptFailed(selection.path);
-                promptTimer.current = window.setTimeout(() => setPromptFailed(""), 2000);
-              }
-            }}
+            onClick={() => prompt.copy(assistantPrompt(selection, platformName()), selection.path)}
             className="mt-2.5 w-full cursor-pointer rounded-xl border border-slate-700 bg-slate-850 px-3 py-2 text-xs font-semibold text-slate-300 transition-colors hover:bg-slate-800"
             title="Copia o nome, o tamanho e os maiores itens da pasta para colar em um assistente de IA"
           >
-            {promptCopied === selection.path
+            {promptCopied === "ok"
               ? "Texto copiado ✓"
-              : promptFailed === selection.path
+              : promptCopied === "error"
                 ? "Não foi possível copiar"
                 : "Copiar para um assistente"}
           </button>
@@ -186,45 +198,10 @@ export function Sidebar({ selection, scanTotal, suggestions, disk, marked, onTog
         )}
         <ul className="mt-3 flex flex-col gap-1">
           {suggestions.slice(0, sugShown).map((s) => (
-            <li key={s.path}>
-              <button
-                type="button"
-                data-path={s.path}
-                data-color={kindColor(s.kind)}
-                onClick={() => onToggleMark(s)}
-                aria-pressed={marked.has(s.path)}
-                className={`w-full rounded-md border-l-2 px-3 py-2 text-left hover:bg-[var(--color-panel-2)] ${marked.has(s.path) ? "bg-[var(--color-panel-2)]" : ""}`}
-                style={{ borderColor: marked.has(s.path) ? "var(--color-danger)" : kindColor(s.kind) }}
-              >
-                <div className="flex justify-between gap-2 text-sm">
-                  <span className="truncate" title={s.path}>
-                    {s.name}
-                  </span>
-                  <span className="shrink-0 tabular-nums">{formatBytes(s.size)}</span>
-                </div>
-                <div className="mt-1 flex items-center justify-between gap-3">
-                  <span className="truncate text-xs text-[var(--color-muted)]">{s.reason}</span>
-                  <span className="h-1 w-24 shrink-0 rounded bg-[var(--color-panel-2)]">
-                    <span
-                      className="block h-full rounded"
-                      style={{ width: `${(s.size / maxSug) * 100}%`, background: kindColor(s.kind) }}
-                    />
-                  </span>
-                </div>
-              </button>
-            </li>
+            <SuggestionRow key={s.path} item={s} marked={marked.has(s.path)} onToggle={onToggleMark} max={maxSug} />
           ))}
         </ul>
-        {suggestions.length > sugShown && (
-          <button
-            type="button"
-            onClick={() => setSugShown((n) => n + PAGE)}
-            className="mt-2 w-full rounded-md border border-[var(--color-line)] px-3 py-1.5 text-sm hover:bg-[var(--color-panel-2)]"
-          >
-            Mostrar mais {Math.min(PAGE, suggestions.length - sugShown)} (faltam{" "}
-            {formatCount(suggestions.length - sugShown)})
-          </button>
-        )}
+        <ShowMore compact total={suggestions.length} shown={sugShown} page={PAGE} onMore={setSugShown} />
       </section>
 
       <section aria-label="Projetos parados" className="border-t border-[var(--color-line)] pt-5">
@@ -256,37 +233,10 @@ export function Sidebar({ selection, scanTotal, suggestions, disk, marked, onTog
             </div>
             <ul className="mt-2 flex flex-col gap-1">
               {stale.slice(0, staleShown).map((s) => (
-                <li key={s.path}>
-                  <button
-                    type="button"
-                    data-path={s.path}
-                    data-color={kindColor(s.kind)}
-                    onClick={() => onToggleMark(s)}
-                    aria-pressed={marked.has(s.path)}
-                    className={`w-full rounded-md border-l-2 px-3 py-2 text-left hover:bg-[var(--color-panel-2)] ${marked.has(s.path) ? "bg-[var(--color-panel-2)]" : ""}`}
-                    style={{ borderColor: marked.has(s.path) ? "var(--color-danger)" : kindColor(s.kind) }}
-                  >
-                    <div className="flex justify-between gap-2 text-sm">
-                      <span className="truncate" title={s.path}>
-                        {s.name}
-                      </span>
-                      <span className="shrink-0 tabular-nums">{formatBytes(s.size)}</span>
-                    </div>
-                    <div className="mt-1 truncate text-xs text-[var(--color-muted)]">{s.reason}</div>
-                  </button>
-                </li>
+                <SuggestionRow key={s.path} item={s} marked={marked.has(s.path)} onToggle={onToggleMark} />
               ))}
             </ul>
-            {stale.length > staleShown && (
-              <button
-                type="button"
-                onClick={() => setStaleShown((n) => n + PAGE)}
-                className="mt-2 w-full rounded-md border border-[var(--color-line)] px-3 py-1.5 text-sm hover:bg-[var(--color-panel-2)]"
-              >
-                Mostrar mais {Math.min(PAGE, stale.length - staleShown)} (faltam{" "}
-                {formatCount(stale.length - staleShown)})
-              </button>
-            )}
+            <ShowMore compact total={stale.length} shown={staleShown} page={PAGE} onMore={setStaleShown} />
           </>
         )}
       </section>

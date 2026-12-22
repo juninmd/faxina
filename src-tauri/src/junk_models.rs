@@ -8,12 +8,9 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use rayon::prelude::*;
-
+use crate::junk_volumes;
 use crate::scan::is_link;
 
-/// How deep below a volume root a store may live (`E:\models`, `D:\ai\models`, `D:\Tools\ai\models`).
-const MAX_DEPTH: usize = 3;
 /// How deep inside a candidate folder we look for a weight file.
 const WEIGHT_DEPTH: usize = 2;
 /// Small files are configs, vocabularies and thumbnails, not weights.
@@ -33,28 +30,6 @@ const STORE_NAMES: &[&str] = &[
     "diffusion",
 ];
 
-/// Names never descended into: OS data, installed software and personal libraries.
-pub(crate) const SKIP_VOLUME_NAMES: &[&str] = &[
-    "users",
-    "windows",
-    "program files",
-    "program files (x86)",
-    "programdata",
-    "$recycle.bin",
-    "system volume information",
-    "node_modules",
-    ".git",
-    "appdata",
-    "onedrive",
-    "documents",
-    "desktop",
-    "pictures",
-    "videos",
-    "music",
-    "downloads",
-    "download",
-];
-
 /// Formats that only exist because something was downloaded or trained.
 const WEIGHT_EXTENSIONS: &[&str] = &[
     "gguf",
@@ -67,50 +42,12 @@ const WEIGHT_EXTENSIONS: &[&str] = &[
 ];
 
 pub fn discover(volumes: &[PathBuf]) -> Vec<PathBuf> {
-    let mut found: Vec<PathBuf> = volumes
-        .par_iter()
-        .flat_map(|volume| {
-            let mut out = Vec::new();
-            walk(volume, 0, &mut out);
-            out
-        })
-        .collect();
-    found.sort();
-    found.dedup();
-    found
-}
-
-fn walk(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {
-    if depth >= MAX_DEPTH {
-        return;
-    }
-    let Ok(entries) = fs::read_dir(dir) else {
-        return;
-    };
-    let mut subdirs = Vec::new();
-    for entry in entries.flatten() {
-        let Ok(meta) = entry.metadata() else {
-            continue;
-        };
-        // Junctions and symlinks can point anywhere; the disk map never follows them either.
-        if is_link(&meta) || !meta.is_dir() {
-            continue;
-        }
-        let name = entry.file_name().to_string_lossy().to_lowercase();
-        if SKIP_VOLUME_NAMES.contains(&name.as_str()) {
-            continue;
-        }
-        let path = entry.path();
-        if STORE_NAMES.contains(&name.as_str()) && looks_like_store(&path) {
-            out.push(path);
-            // A store owns everything below it; listing its children again would double count.
-            continue;
-        }
-        subdirs.push(path);
-    }
-    for subdir in subdirs {
-        walk(&subdir, depth + 1, out);
-    }
+    junk_volumes::discover(volumes, |path, name| {
+        (STORE_NAMES.contains(&name) && looks_like_store(path)).then_some(())
+    })
+    .into_iter()
+    .map(|(path, ())| path)
+    .collect()
 }
 
 /// Ollama (`blobs` + `manifests`), Hugging Face (`hub/models--*`) or plain weight files.

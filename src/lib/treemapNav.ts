@@ -62,3 +62,9 @@ export function reresolveSelection(view: ViewNode, selected: ViewNode | null): V
   }
   return null;
 }
+
+/** Space a directory keeps for itself: its size minus the children we were sent. */
+export function ownValue(n: ViewNode): number {
+  if (!n.children.length) return n.size;
+  return Math.max(0, n.size - n.children.reduce((s, c) => s + c.size, 0));
+}

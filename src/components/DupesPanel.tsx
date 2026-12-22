@@ -17,11 +17,14 @@ import { parseExcludedNames } from "../lib/exclusions";
 import { baseName, countOf, formatAge, formatBytes, formatCount } from "../lib/format";
 import type { OrbitItem } from "../lib/orbit";
 import { withoutGone } from "../lib/pending";
+import { trashPaths } from "../lib/trashPaths";
+import { PRIMARY_BUTTON, SECONDARY_BUTTON, SELECT, TOOLBAR } from "./controls";
 import EmptyState from "./EmptyState";
+import ErrorAlert from "./ErrorAlert";
 import FolderPicker from "./FolderPicker";
-import Icon from "./Icon";
-import OrbitButton from "./OrbitButton";
 import PageHeading from "./PageHeading";
+import PickActions from "./PickActions";
+import ShowMore from "./ShowMore";
 import type { Swallow } from "./types";
 
 /** Progress sample from the backend: the stage now running and how far it is. */
@@ -172,7 +175,7 @@ export function DupesPanel({
           .filter((f) => picked.has(f.path))
           .map((f) => ({
             path: f.path,
-            name: f.path.split(/[\\/]/).filter(Boolean).pop() ?? f.path,
+            name: baseName(f.path),
             size: g.size,
             color: "#7aa8ff",
             route: "path" as const,
@@ -199,11 +202,10 @@ export function DupesPanel({
     swallow(
       paths,
       async () => {
-        const r = await api.deletePaths(paths, false);
-        deleted = r.deleted;
-        onDeleted?.(r);
-        // These panels always use the trash.
-        return { freed: r.freed, trashed: r.freed, failed: r.failed.length, reason: r.failed[0]?.error };
+        const { report, result } = await trashPaths(paths);
+        deleted = report.deleted;
+        onDeleted?.(report);
+        return result;
       },
       () => {
         setGroups((gs) => pruneDeleted(gs ?? [], deleted));
@@ -219,7 +221,7 @@ export function DupesPanel({
         lead="Comparados pelo conteúdo, não pelo nome. Uma cópia de cada grupo sempre fica."
       />
 
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-800/80 bg-slate-900/60 p-4 shadow-md backdrop-blur-md">
+      <div className={TOOLBAR}>
         <FolderPicker
           root={root}
           onPick={(dir) => {
@@ -235,7 +237,7 @@ export function DupesPanel({
             setMinSize(Number(e.target.value));
             resetResults();
           }}
-          className="cursor-pointer rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-200 outline-none focus:border-amber-500"
+          className={SELECT}
           aria-label="Tamanho mínimo"
         >
           {MIN_SIZES.map((s) => (
@@ -253,7 +255,7 @@ export function DupesPanel({
             setRule(next);
             if (groups) setPicked(defaultPick(groups, next));
           }}
-          className="cursor-pointer rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-200 outline-none focus:border-amber-500"
+          className={SELECT}
           aria-label="Qual cópia manter"
         >
           {KEEPER_RULES.map((r) => (
@@ -264,20 +266,11 @@ export function DupesPanel({
         </select>
 
         {tick === null ? (
-          <button
-            type="button"
-            disabled={!root}
-            onClick={search}
-            className="cursor-pointer rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 px-5 py-2 text-xs font-bold text-slate-950 shadow-lg shadow-amber-500/20 hover:brightness-110 disabled:opacity-50"
-          >
+          <button type="button" disabled={!root} onClick={search} className={PRIMARY_BUTTON}>
             Procurar
           </button>
         ) : (
-          <button
-            type="button"
-            onClick={cancel}
-            className="cursor-pointer rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-750"
-          >
+          <button type="button" onClick={cancel} className={SECONDARY_BUTTON}>
             Cancelar (
             {tick.bytesTotal
               ? `etapa ${tick.stage}: ${formatBytes(tick.bytes)} de ${formatBytes(tick.bytesTotal)}`
@@ -288,23 +281,7 @@ export function DupesPanel({
           </button>
         )}
 
-        {!!picked.size && onOrbit && (
-          <span className="ml-auto">
-            <OrbitButton count={picked.size} onClick={toOrbit} />
-          </span>
-        )}
-        {!!picked.size && (
-          <button
-            type="button"
-            onClick={remove}
-            className=" inline-flex cursor-pointer items-center gap-2 rounded-xl bg-gradient-to-r from-rose-500 to-rose-600 px-5 py-2 text-xs font-bold text-white shadow-lg shadow-rose-500/25 transition-all hover:brightness-110 active:scale-[0.98]"
-          >
-            <Icon name="trash" size={14} />
-            <span>
-              Mandar {formatCount(picked.size)} para a Lixeira ({formatBytes(wasted)})
-            </span>
-          </button>
-        )}
+        <PickActions count={picked.size} size={wasted} onOrbit={onOrbit && toOrbit} onRemove={remove} />
       </div>
 
       <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-300">
@@ -323,14 +300,7 @@ export function DupesPanel({
         {ignore.error && <span className="font-normal text-rose-400">{ignore.error}</span>}
       </label>
 
-      {error && (
-        <div
-          role="alert"
-          className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs font-semibold text-rose-300"
-        >
-          {error}
-        </div>
-      )}
+      <ErrorAlert message={error} />
       {dupNotice(dupMeta) && (
         <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200" role="status">
           {dupNotice(dupMeta)}
@@ -417,15 +387,7 @@ export function DupesPanel({
         ))}
       </ul>
 
-      {groups && groups.length > shown && (
-        <button
-          type="button"
-          onClick={() => setShown((n) => n + PAGE)}
-          className="self-center cursor-pointer rounded-xl border border-slate-700 bg-slate-800/80 px-5 py-2.5 text-xs font-semibold text-slate-200 transition-colors hover:bg-slate-750"
-        >
-          Mostrar mais {Math.min(PAGE, groups.length - shown)} (faltam {formatCount(groups.length - shown)})
-        </button>
-      )}
+      <ShowMore total={groups?.length ?? 0} shown={shown} page={PAGE} onMore={setShown} />
     </div>
   );
 }

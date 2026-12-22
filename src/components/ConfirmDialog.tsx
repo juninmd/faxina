@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { gb, type Report } from "../domain";
+import { useModalDialog } from "../hooks/useModalDialog";
 import type { CleanReport } from "../lib/api";
 import { formatBytes, formatCount } from "../lib/format";
 import Icon from "./Icon";
@@ -26,6 +27,7 @@ export default function ConfirmDialog({
   onConfirm: (destination: Report["destination"]) => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  useModalDialog(ref);
   const [destination, setDestination] = useState<Report["destination"]>("trash");
   const [acknowledged, setAcknowledged] = useState(false);
   // Tagged with the destination it was simulated for, so a switch (even mid-request) hides it.
@@ -68,16 +70,6 @@ export default function ConfirmDialog({
     setDestination(next);
     setAcknowledged(false);
   };
-
-  useEffect(() => {
-    const dialog = ref.current;
-    const previous = document.activeElement;
-    dialog?.showModal();
-    return () => {
-      dialog?.close();
-      if (previous instanceof HTMLElement) previous.focus({ preventScroll: true });
-    };
-  }, []);
 
   return (
     <dialog

@@ -1,7 +1,7 @@
 //! The only Tauri surface, one submodule per feature. Shared state and reports live here.
 
 use std::collections::HashSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64};
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -9,6 +9,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use serde::Serialize;
 
 use crate::dupes;
+use crate::guard;
 use crate::history::Growth;
 use crate::model::Node;
 use crate::scan::Progress;
@@ -90,4 +91,43 @@ fn now() -> u64 {
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     // A panic inside a scan must not brick the app; the data is still consistent.
     m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// A folder sent by the webview, or why it cannot be searched.
+fn existing_dir(path: &str) -> Result<PathBuf, String> {
+    let root = PathBuf::from(path);
+    if root.is_dir() {
+        Ok(root)
+    } else {
+        Err("pasta não encontrada".into())
+    }
+}
+
+/// A search root that later authorises removals, so it must not be a protected folder itself.
+fn deletion_root(path: &str) -> Result<PathBuf, String> {
+    let root = existing_dir(path)?;
+    if guard::is_protected(&root) {
+        return Err("pasta protegida do sistema".into());
+    }
+    Ok(root)
+}
+
+/// The age filter the UI offers in months, bounded, in seconds.
+fn months_in_secs(months: u32) -> u64 {
+    u64::from(months.clamp(1, 120)) * 30 * 24 * 3600
+}
+
+/// Reads the current scan, or gives the empty answer before the first one. `read` also gets the
+/// filter that drops OS-owned entries, which are never ours to offer: its lookups are computed
+/// once for the whole read.
+fn from_scan<T: Default>(
+    state: &AppState,
+    read: impl FnOnce(&ScanData, &dyn Fn(&Path) -> bool) -> T,
+) -> T {
+    let scan = lock(&state.scan);
+    let Some(data) = scan.as_ref() else {
+        return T::default();
+    };
+    let protection = guard::Protection::new();
+    read(data, &|p| !protection.is_protected(p))
 }

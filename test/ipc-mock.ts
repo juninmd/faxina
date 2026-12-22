@@ -149,6 +149,14 @@ export function installIpcMock(options: IpcMockOptions = {}): void {
     };
   };
 
+  const bigFiles = ["filme.mkv", "backup.zip", "maquina.vdi", "curso.mp4", "fotos.tar"].map((name, i) => ({
+    path: `${home}/Arquivos/${name}`,
+    name,
+    size: 5e9 - i * 6e8,
+    modified: now - (i + 1) * 40 * DAY,
+    kind: ["media", "archives", "other", "media", "archives"][i],
+  }));
+
   type Args = Record<string, unknown>;
   const handlers: Record<string, (a: Args) => unknown> = {
     home_dir: () => home,
@@ -192,8 +200,8 @@ export function installIpcMock(options: IpcMockOptions = {}): void {
           kind: "archives",
         },
       ].filter((f) => now - f.modified >= Number(a.months) * 30 * DAY),
-    largest_files: () => [],
-    search_files: () => [],
+    largest_files: () => bigFiles,
+    search_files: () => bigFiles.map((f) => ({ ...f, isDir: false })),
     junk_scan: () => junk,
     cancel_junk_scan: () => null,
     junk_preview: () => ({ freed: 2.4e9, removed: 41_200, skipped: 0, failed: 0 }),

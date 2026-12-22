@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useModalDialog } from "../hooks/useModalDialog";
 import { type Command, filterCommands } from "../lib/spaces";
 import Icon from "./Icon";
 
@@ -6,20 +7,11 @@ export type PaletteCommand = Command & { run: () => void };
 
 export default function CommandPalette({ commands, onClose }: { commands: PaletteCommand[]; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
+  useModalDialog(ref);
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(0);
   const list = useMemo(() => filterCommands(commands, query), [commands, query]);
   const active = Math.min(index, Math.max(0, list.length - 1));
-
-  useEffect(() => {
-    const dialog = ref.current;
-    const previous = document.activeElement;
-    dialog?.showModal();
-    return () => {
-      dialog?.close();
-      if (previous instanceof HTMLElement) previous.focus({ preventScroll: true });
-    };
-  }, []);
 
   useEffect(() => {
     ref.current?.querySelector(`[data-index="${active}"]`)?.scrollIntoView({ block: "nearest" });

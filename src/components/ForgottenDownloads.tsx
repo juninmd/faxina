@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useFilePicks } from "../hooks/useFilePicks";
 import { api, type BigFile, type DeleteReport } from "../lib/api";
-import { formatAge, formatBytes, formatCount } from "../lib/format";
-import { kindColor } from "../lib/kinds";
+import { countOf, formatBytes } from "../lib/format";
 import type { OrbitItem } from "../lib/orbit";
-import { onlyListed, withoutGone } from "../lib/pending";
-import OrbitButton from "./OrbitButton";
+import { onlyListed } from "../lib/pending";
+import FileRow from "./FileRow";
+import FilterChip from "./FilterChip";
+import PickActions from "./PickActions";
 import type { Swallow } from "./types";
 
 const AGES = [3, 6, 12];
@@ -27,28 +29,40 @@ export default function ForgottenDownloads({
 }) {
   const [months, setMonths] = useState(DEFAULT_AGE);
   const [files, setFiles] = useState<BigFile[] | null>(null);
-  const [picked, setPicked] = useState<Set<string>>(new Set());
   const [error, setError] = useState("");
+  const picks = useFilePicks({
+    files,
+    source: "Downloads",
+    swallow,
+    onGone: (gone) => setFiles((f) => (f ?? []).filter((x) => !gone.has(x.path))),
+    onDeleted,
+    onOrbit,
+    after: onRemoved,
+  });
+  const { picked, setPicked } = picks;
 
   // A reply for an age the user already left must not replace the current list.
   const loads = useRef(0);
-  const load = useCallback(async (age: number) => {
-    const mine = ++loads.current;
-    setError("");
-    try {
-      const found = await api.forgottenDownloads(age);
-      if (mine !== loads.current) return;
-      setFiles(found);
-      setPicked((p) =>
-        onlyListed(
-          p,
-          found.map((f) => f.path),
-        ),
-      );
-    } catch (e) {
-      if (mine === loads.current) setError(String(e));
-    }
-  }, []);
+  const load = useCallback(
+    async (age: number) => {
+      const mine = ++loads.current;
+      setError("");
+      try {
+        const found = await api.forgottenDownloads(age);
+        if (mine !== loads.current) return;
+        setFiles(found);
+        setPicked((p) =>
+          onlyListed(
+            p,
+            found.map((f) => f.path),
+          ),
+        );
+      } catch (e) {
+        if (mine === loads.current) setError(String(e));
+      }
+    },
+    [setPicked],
+  );
 
   useEffect(() => {
     load(months);
@@ -59,45 +73,7 @@ export default function ForgottenDownloads({
   if (!error && (files === null || (files.length === 0 && months === DEFAULT_AGE))) return null;
 
   const total = (files ?? []).reduce((s, f) => s + f.size, 0);
-  const chosen = (files ?? []).filter((f) => picked.has(f.path));
-  const chosenSize = chosen.reduce((s, f) => s + f.size, 0);
-  const toggle = (path: string) =>
-    setPicked((p) => {
-      const n = new Set(p);
-      n.has(path) ? n.delete(path) : n.add(path);
-      return n;
-    });
-
-  const toOrbit = () => {
-    onOrbit?.(
-      chosen.map((f) => ({
-        path: f.path,
-        name: f.name,
-        size: f.size,
-        color: kindColor(f.kind),
-        route: "path",
-        source: "Downloads",
-      })),
-    );
-    setPicked(new Set());
-  };
-
-  const remove = () => {
-    const paths = chosen.map((f) => f.path);
-    swallow(
-      paths,
-      async () => {
-        const r = await api.deletePaths(paths, false);
-        const gone = new Set(r.deleted);
-        setFiles((f) => (f ?? []).filter((x) => !gone.has(x.path)));
-        setPicked((p) => withoutGone(p, gone));
-        onDeleted(r);
-        // Always the trash here: the space comes back once it is emptied.
-        return { freed: r.freed, trashed: r.freed, failed: r.failed.length, reason: r.failed[0]?.error };
-      },
-      onRemoved,
-    );
-  };
+  const order = (files ?? []).map((f) => f.path);
 
   return (
     <section
@@ -115,19 +91,9 @@ export default function ForgottenDownloads({
         </div>
         <fieldset className="m-0 flex flex-wrap gap-2 border-0 p-0" aria-label="Parados há">
           {AGES.map((m) => (
-            <button
-              key={m}
-              type="button"
-              aria-pressed={m === months}
-              onClick={() => setMonths(m)}
-              className={`cursor-pointer rounded-full border px-3 py-1 text-2xs font-semibold transition-colors ${
-                m === months
-                  ? "border-amber-500/60 bg-amber-500/15 text-amber-300"
-                  : "border-slate-700 bg-slate-800/70 text-slate-300 hover:bg-slate-750"
-              }`}
-            >
+            <FilterChip key={m} pressed={m === months} onClick={() => setMonths(m)}>
               {m}+ meses
-            </button>
+            </FilterChip>
           ))}
         </fieldset>
       </div>
@@ -141,48 +107,21 @@ export default function ForgottenDownloads({
 
       <ul className="flex flex-col gap-2">
         {(files ?? []).map((f) => (
-          <li key={f.path}>
-            <label
-              data-path={f.path}
-              data-color={kindColor(f.kind)}
-              className="group flex cursor-pointer items-center gap-3 rounded-xl border border-slate-800/70 bg-slate-950/40 p-3 hover:border-slate-700"
-            >
-              <input
-                type="checkbox"
-                checked={picked.has(f.path)}
-                onChange={() => toggle(f.path)}
-                className="h-4 w-4 cursor-pointer accent-amber-500"
-              />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-semibold text-white">{f.name}</span>
-                <span className="block truncate font-mono text-2xs text-slate-400" title={f.path}>
-                  {f.path}
-                </span>
-              </span>
-              <span className="shrink-0 text-xs text-slate-400">{formatAge(f.modified)}</span>
-              <span className="shrink-0 font-mono text-sm font-bold text-amber-400">{formatBytes(f.size)}</span>
-            </label>
-          </li>
+          <FileRow
+            key={f.path}
+            file={f}
+            checked={picked.has(f.path)}
+            onToggle={(shift) => picks.toggle(f.path, shift ? order : undefined)}
+          />
         ))}
       </ul>
 
       {!!files?.length && (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="text-xs text-slate-400">
-            {formatCount(files.length)} {files.length === 1 ? "arquivo" : "arquivos"} · {formatBytes(total)} no total
+            {countOf(files.length, "arquivo", "arquivos")} · {formatBytes(total)} no total
           </span>
-          {!!chosen.length && (
-            <div className="flex flex-wrap items-center gap-2">
-              {onOrbit && <OrbitButton count={chosen.length} onClick={toOrbit} />}
-              <button
-                type="button"
-                onClick={remove}
-                className="cursor-pointer rounded-xl bg-gradient-to-r from-rose-500 to-rose-600 px-4 py-2 text-xs font-bold text-white hover:brightness-110"
-              >
-                Mandar {formatCount(chosen.length)} para a Lixeira ({formatBytes(chosenSize)})
-              </button>
-            </div>
-          )}
+          <PickActions count={picks.count} size={picks.size} onOrbit={picks.toOrbit} onRemove={picks.remove} />
         </div>
       )}
     </section>

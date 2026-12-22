@@ -132,7 +132,7 @@ Baixe o instalador da [última versão](https://github.com/juninmd/faxina/releas
 
 ## 🚀 Uso
 
-O app é dividido em quatro espaços na barra lateral: **Agora** (resumo), **Explorar** (Mapa, Grandes, Buscar, Cresceu), **Limpar** (Caches, Duplicatas, Vazios e links, Repositórios) e **Ajustes**. `Ctrl K` abre a paleta de comandos de qualquer lugar.
+O app é dividido em quatro espaços na barra lateral: **Agora** (resumo), **Explorar** (Mapa, Grandes, Buscar, Cresceu), **Limpar** (Caches, Duplicatas, Vazios e links, Repositórios) e **Ajustes**. Nas listas, `Shift` + clique marca um intervalo inteiro. `Ctrl K` abre a paleta de comandos de qualquer lugar.
 
 1. **Escolha a área.** Em *Explorar → Mapa*, mapeie a pasta pessoal, outra pasta ou um disco inteiro. A varredura mostra o progresso e, ao terminar, o mapa.
 2. **Navegue.** Enter ou duplo clique entra na pasta; Backspace volta; `t` alterna entre Blocos e Anéis.

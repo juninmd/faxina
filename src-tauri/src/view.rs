@@ -3,6 +3,7 @@ use std::collections::BinaryHeap;
 use std::path::{Component, Path, PathBuf};
 
 use crate::model::{BigFile, Kind, Node, Suggestion, ViewNode};
+use crate::tree;
 
 const MAX_CHILDREN: usize = 60;
 const SUGGEST_MIN: u64 = 50 * 1024 * 1024;
@@ -52,27 +53,30 @@ pub fn build(node: &Node, path: PathBuf, depth: u8, min_size: u64) -> ViewNode {
 
 pub fn suggestions(tree: &Node, root: &Path, now: u64, limit: usize) -> Vec<Suggestion> {
     let mut out = Vec::new();
-    collect(tree, root.to_path_buf(), now, &mut out, true);
-    out.sort_unstable_by_key(|n| std::cmp::Reverse(n.size));
+    tree::walk(tree, root, |node, trail| {
+        if !trail.is_root() {
+            if node.size < SUGGEST_MIN {
+                return false;
+            }
+            if let Some(reason) = reason_for(node, now) {
+                out.push(suggestion(node, trail.path(), node.name.clone(), reason));
+                return false;
+            }
+        }
+        true
+    });
+    out.sort_unstable_by_key(|n| Reverse(n.size));
     out.truncate(limit);
     out
 }
 
-fn collect(node: &Node, path: PathBuf, now: u64, out: &mut Vec<Suggestion>, is_root: bool) {
-    if !is_root && !node.grouped {
-        if let Some(reason) = reason_for(node, now) {
-            out.push(Suggestion {
-                path: path.to_string_lossy().into_owned(),
-                name: node.name.clone(),
-                size: node.size,
-                kind: node.kind,
-                reason,
-            });
-            return;
-        }
-    }
-    for c in node.children.iter().filter(|c| c.size >= SUGGEST_MIN) {
-        collect(c, path.join(&c.name), now, out, false);
+fn suggestion(node: &Node, path: PathBuf, name: String, reason: String) -> Suggestion {
+    Suggestion {
+        path: path.to_string_lossy().into_owned(),
+        name,
+        size: node.size,
+        kind: node.kind,
+        reason,
     }
 }
 
@@ -88,7 +92,13 @@ pub fn stale_deps(
     limit: usize,
 ) -> Vec<Suggestion> {
     let mut out = Vec::new();
-    collect_stale(tree, root.to_path_buf(), now, min_secs, &mut out);
+    tree::walk(tree, root, |node, trail| {
+        if !trail.is_root() && (!node.is_dir || node.reclaimable || node.size < SUGGEST_MIN) {
+            return false;
+        }
+        push_idle_builds(node, trail, now, min_secs, &mut out);
+        true
+    });
     out.sort_unstable_by_key(|n| Reverse(n.size));
     out.truncate(limit);
     out
@@ -112,31 +122,31 @@ fn source_modified(node: &Node) -> u64 {
         .unwrap_or(0)
 }
 
-fn collect_stale(node: &Node, path: PathBuf, now: u64, min_secs: u64, out: &mut Vec<Suggestion>) {
-    let project_modified = source_modified(node);
-    for c in &node.children {
-        if !c.is_dir || c.grouped {
-            continue;
-        }
-        let child_path = path.join(&c.name);
-        if c.reclaimable && c.kind == Kind::Build {
-            // No siblings with a known mtime: nothing proves the project is idle.
-            if c.size >= SUGGEST_MIN && project_modified > 0 {
-                let idle = now.saturating_sub(project_modified);
-                if idle >= min_secs {
-                    let months = idle / (30 * 24 * 3600);
-                    let unit = if months == 1 { "mês" } else { "meses" };
-                    out.push(Suggestion {
-                        path: child_path.to_string_lossy().into_owned(),
-                        name: format!("{}/{}", node.name, c.name),
-                        size: c.size,
-                        kind: c.kind,
-                        reason: format!("projeto parado há {months} {unit}"),
-                    });
-                }
-            }
-        } else if !c.reclaimable && c.size >= SUGGEST_MIN {
-            collect_stale(c, child_path, now, min_secs, out);
+/// The build folders directly inside `project`, when its sources have been idle for `min_secs`.
+fn push_idle_builds(
+    project: &Node,
+    trail: &tree::Trail,
+    now: u64,
+    min_secs: u64,
+    out: &mut Vec<Suggestion>,
+) {
+    let modified = source_modified(project);
+    let idle = now.saturating_sub(modified);
+    // No siblings with a known mtime: nothing proves the project is idle.
+    if modified == 0 || idle < min_secs {
+        return;
+    }
+    let months = idle / (30 * 24 * 3600);
+    let unit = if months == 1 { "mês" } else { "meses" };
+    for c in &project.children {
+        let build = c.is_dir && !c.grouped && c.reclaimable && c.kind == Kind::Build;
+        if build && c.size >= SUGGEST_MIN {
+            out.push(suggestion(
+                c,
+                trail.path().join(&c.name),
+                format!("{}/{}", project.name, c.name),
+                format!("projeto parado há {months} {unit}"),
+            ));
         }
     }
 }
@@ -181,7 +191,26 @@ pub fn biggest_files(
     // Bounded min-heap via Reverse: memory stays O(limit) even on a multi-million-file scan, and
     // the scan mutex is not held while an unbounded vector is built and sorted.
     let mut top: BinaryHeap<Reverse<Found>> = BinaryHeap::with_capacity(limit + 1);
-    collect_files(tree, root.to_path_buf(), limit, &keep, &mut top);
+    tree::walk(tree, root, |node, trail| {
+        // A folder's size bounds every file below it: one that cannot beat the cut is skipped.
+        if top.len() >= limit && node.size < top.peek().map_or(0, |r| r.0.size) {
+            return false;
+        }
+        if node.is_dir {
+            return true;
+        }
+        let path = trail.path();
+        if keep(&path) {
+            top.push(Reverse(Found {
+                size: node.size,
+                file: BigFile::of(node, &path),
+            }));
+            if top.len() > limit {
+                top.pop();
+            }
+        }
+        false
+    });
     // `into_sorted_vec` is ascending for the heap order, and `Reverse` flips it: largest first.
     top.into_sorted_vec()
         .into_iter()
@@ -211,44 +240,6 @@ impl Ord for Found {
         self.size
             .cmp(&other.size)
             .then_with(|| other.file.path.cmp(&self.file.path))
-    }
-}
-
-fn collect_files(
-    node: &Node,
-    path: PathBuf,
-    limit: usize,
-    keep: &dyn Fn(&Path) -> bool,
-    top: &mut BinaryHeap<Reverse<Found>>,
-) {
-    if node.grouped {
-        return;
-    }
-    if !node.is_dir {
-        let worth_it = top.len() < limit || node.size >= top.peek().map_or(0, |r| r.0.size);
-        if worth_it && keep(&path) {
-            top.push(Reverse(Found {
-                size: node.size,
-                file: BigFile {
-                    path: path.to_string_lossy().into_owned(),
-                    name: node.name.clone(),
-                    size: node.size,
-                    modified: node.modified,
-                    kind: node.kind,
-                },
-            }));
-            if top.len() > limit {
-                top.pop();
-            }
-        }
-        return;
-    }
-    for c in &node.children {
-        // A folder's size bounds every file below it: one that cannot beat the cut is skipped.
-        if top.len() >= limit && c.size < top.peek().map_or(0, |r| r.0.size) {
-            continue;
-        }
-        collect_files(c, path.join(&c.name), limit, keep, top);
     }
 }
 
