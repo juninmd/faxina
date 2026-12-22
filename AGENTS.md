@@ -40,9 +40,9 @@ component / hook → src/lib/api.ts → commands/*.rs → feature module → gua
 | worktrees | `delete_worktrees` with the `optIn` the item was picked with | always the trash |
 | caches | `junk_clean`, by ID | the one chosen in the dialog |
 
-- **After a swallow** panels remount (`epoch` in `App.tsx`), so no removed row stays listed.
+- **After a swallow** panels remount (`epoch` in `App.tsx`), so no removed row stays listed. The backend also takes removed items off the scan tree: `ScanData::forget` for paths and worktrees, `view::resync` for what a cache cleanup left behind.
 - **Progress events:** `scan-progress`, `junk-progress`, `dupes-progress`, `worktrees-progress`.
-- **`App.tsx` only wires** the hooks that own its state: `useScan` (tree, view), `useNavigation` (page, palette), `useCleanupLog` (settings, history, totals), `useMachine` (home, disks, update check), `useJunkReview` (cache analysis, picks, left-out locations), `useOrbitPicks` (map marks, queued items), `useHole` (delete animation), `useNotice`.
+- **`App.tsx` only wires** the hooks that own its state: `useScan` (tree, view), `useNavigation` (page, palette), `useCleanupLog` (settings, history, totals), `useMachine` (home, disks, update check), `useJunkReview` (cache analysis, picks, left-out locations), `useOrbitPicks` (map marks, queued items), `useHole` (delete animation), `useNotice` (the message `Toast.tsx` shows, with an `ok`/`error` tone; it waits while the hole is on screen).
 
 ## Feature map
 
@@ -66,7 +66,7 @@ Paths: components in `src/components/`, commands in `src-tauri/src/commands/`, R
 
 - **New command:** function in `commands/<feature>.rs` → register it in `lib.rs` (`generate_handler!`) → wrapper and types in `src/lib/api.ts` (match the serde shape) → answer in `test/ipc-mock.ts` (an unmocked command fails e2e). Only plugin APIs need `capabilities/default.json`.
 - **New page:** `Page` in `src/domain.ts` → `SPACES` in `spaces.ts` → `lazyPage` and render in `App.tsx`.
-- **New cache:** pick the `junk_*_defs.rs` below → `def(..)`/`caches(..)` with one group of `junk_groups.rs`; `opt_in(..)` if it is costly to get back, `needs_closed(..)` if a running program holds it. The frontend shows unknown IDs by itself; `BASE_RULES` (`domain.ts`) only adds pre-scan rows and nicer copy.
+- **New cache:** pick the `junk_*_defs.rs` below → `def(..)`/`caches(..)` with one group of `junk_groups.rs`; `opt_in(..)` if it is costly to get back, `needs_closed(..)` if a running program holds it. The frontend shows unknown IDs by itself; `BASE_RULES` (`domain.ts`) only adds pre-scan rows and nicer copy, and its `AppData` rows show only on Windows unless the scan found them.
 - **New setting:** `Settings`, `DEFAULT_SETTINGS` and `readSettings` in `src/domain.ts` → `Routine.tsx`.
 
 ## Backend (`src-tauri/src/`)
@@ -85,7 +85,8 @@ Paths: components in `src/components/`, commands in `src-tauri/src/commands/`, R
 - `recycle_bin.rs`: trash size and emptying per OS; refuses when items/bytes differ from what the user confirmed, and Linux/macOS purge only the entries measured.
 
 **Searches**
-- `dupes.rs`: skips dot-folders below the root, OS and credential trees, `.DS_Store`, `Thumbs.db`; drops a file whose size or mtime changed while hashing. `ExcludedNames` skips exact names the user typed, never paths or wildcards.
+- Duplicates and empty folders never enter what `Protection::is_program_owned` names below the root: dot-folders, application data, OS and credential trees. The root itself may be the home folder: `deletion_root` refuses only OS and credential trees, and `guard::check` still refuses the known folders as targets.
+- `dupes.rs`: also skips `.DS_Store` and `Thumbs.db`; drops a file whose size or mtime changed while hashing. `ExcludedNames` skips exact names the user typed, never paths or wildcards.
 - `empty.rs`: empty folders and dangling links. Links leave only via `guard::check_dangling_link`, never through `delete_paths`.
 - `worktrees/`: `find` walks, `layout` reads `.git` pointers, `state` asks git for the verdict, `remove`, `git` runs the bounded call. The verdict is an `Allowance`: `synced`, `recoverable`, `definitive` or `never` (see the invariants).
 
@@ -186,6 +187,7 @@ Reuse before writing a new one:
 
 ## Gotchas
 
+- No view transitions on Linux (`useNavigation.ts`): WebKitGTK crashes the whole app inside one on some graphics setups.
 - Windows with "Animation effects" off reports `prefers-reduced-motion: reduce`; the black hole then runs its short form unless the user picks "Animações: sempre".
 - `window.__TAURI_INTERNALS__` is frozen; to drive the dev app over CDP (`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9333`), call React props through the fiber instead of patching `invoke`. From Git Bash, pass Windows paths with `/` — MSYS rewrites backslashes in arguments.
 - Duplicate hashing reads files above `CHUNK` (64 MiB) in chunks so `DupTick.bytes` moves inside a big file; tests shrink `CHUNK` to 1 MiB.
