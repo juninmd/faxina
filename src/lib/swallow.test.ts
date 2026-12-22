@@ -115,6 +115,8 @@ describe("runSwallow", () => {
     // Links and worktrees have no undo: their removal is not what `restore_last` remembers.
     const links = await runSwallow(input({ items: [item("/l", "link")] }), remover);
     expect(links.undoable).toBe(false);
+    // They weigh nothing: "0 B enviados à Lixeira" would be wrong twice.
+    expect(links.notice).toBe("1 item removido.");
   });
 
   test("caches are refused without a current analysis, before anything is removed", async () => {

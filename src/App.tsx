@@ -9,7 +9,8 @@ import Overview from "./components/Overview";
 import Rail from "./components/Rail";
 import RecycleBinCard from "./components/RecycleBinCard";
 import SpaceTabs from "./components/SpaceTabs";
-import { createReport, isCleanupDue, recommended, recordsCleanup, totalSize } from "./domain";
+import Toast from "./components/Toast";
+import { createReport, isCleanupDue, optional, recommended, recordsCleanup, totalSize } from "./domain";
 import { useCleanupLog } from "./hooks/useCleanupLog";
 import { useHole } from "./hooks/useHole";
 import { useJunkReview } from "./hooks/useJunkReview";
@@ -22,7 +23,7 @@ import { useRoutineAlerts } from "./hooks/useRoutineAlerts";
 import { useScan } from "./hooks/useScan";
 import { api, type DeleteReport } from "./lib/api";
 import { trackPointer } from "./lib/fly";
-import { countOf, formatBytes } from "./lib/format";
+import { countOf, sentText } from "./lib/format";
 import { lazyPage, whenIdle } from "./lib/lazyPage";
 import { getMotionPref, MOTION_LABELS, type MotionPref, setMotionPref } from "./lib/motion";
 import { planOrbit, queuedOutsideMarks } from "./lib/orbit";
@@ -67,7 +68,9 @@ function PageLoading() {
 }
 
 export default function App() {
-  const { notice, action: noticeAction, setNotice } = useNotice();
+  const { hole, swallow, finish } = useHole();
+  const toast = useNotice(hole !== null);
+  const { setNotice } = toast;
   const { page, setPage, goSpace, palette, setPalette } = useNavigation();
   const { settings, setSettings, history, totals, storageError, record } = useCleanupLog();
   // Hook order is effect order: the scan listener, then home and disks, then the cache analysis.
@@ -81,7 +84,6 @@ export default function App() {
   const [epoch, setEpoch] = useState(0);
   const [motion, setMotion] = useState<MotionPref>(getMotionPref);
 
-  const { hole, swallow, finish } = useHole();
   const main = useRef<HTMLElement>(null);
 
   const chooseMotion = (next: MotionPref) => {
@@ -101,12 +103,12 @@ export default function App() {
     setNotice("Restaurando da Lixeira…");
     try {
       const r = await api.restoreLast();
-      setNotice(undoNotice(r));
+      setNotice(undoNotice(r), null, r.failed.length ? "error" : "ok");
       setEpoch((n) => n + 1);
       if (r.restored.length && scan.root) scan.scan(scan.root);
       refreshDisks();
     } catch (e) {
-      setNotice(String(e));
+      setNotice(String(e), null, "error");
     }
   };
   const undo = { label: "Desfazer", run: () => void undoLast() };
@@ -117,11 +119,11 @@ export default function App() {
   const recordDeleted = (r: DeleteReport) => {
     const failed = r.failed.length;
     record(createReport([], "trash", r.freed, 0, r.deleted.length, 0, { failed, reason: r.failed[0]?.error }));
+    const sent = sentText(r.freed, r.deleted.length);
     setNotice(
-      failed
-        ? `${formatBytes(r.freed)} enviados à Lixeira, ${countOf(failed, "item mantido", "itens mantidos")}: ${r.failed[0].error}.`
-        : `${formatBytes(r.freed)} enviados à Lixeira.`,
+      failed ? `${sent}, ${countOf(failed, "item mantido", "itens mantidos")}: ${r.failed[0].error}.` : `${sent}.`,
       r.deleted.length ? undo : null,
+      failed ? "error" : "ok",
     );
     scan.refresh();
     refreshDisks();
@@ -148,7 +150,11 @@ export default function App() {
         record(report);
         // The report page shows the latest recorded cleanup; with nothing removed it would show an older one.
         if (ids.length && recordsCleanup(report)) setPage("report");
-        setNotice(done, result.undoable ? (result.partialUndo ? undoFiles : undo) : null);
+        setNotice(
+          done,
+          result.undoable ? (result.partialUndo ? undoFiles : undo) : null,
+          result.failed ? "error" : "ok",
+        );
         return result;
       },
       async () => {
@@ -209,6 +215,7 @@ export default function App() {
       keywords: "excluir apagar limpar",
       run: () => {
         if (marked.size || queued.size || picked.length) setConfirm(true);
+        else setNotice("A Órbita está vazia. Marque algo para engolir antes.");
       },
     },
     {
@@ -219,7 +226,8 @@ export default function App() {
     },
   ];
 
-  const reclaimableAmount = totalSize(recommended(rules, settings));
+  const suggested = recommended(rules, settings);
+  const reclaimableAmount = totalSize(suggested);
   // The routine is local: the app opens, looks at the history and nudges; with the login start on,
   // `useRoutineAlerts` also sends a system notification while the window is closed.
   const cleanupDue = settings.reminder && isCleanupDue(settings, history);
@@ -316,7 +324,8 @@ export default function App() {
                 onScan={junk.load}
                 onCancel={junk.cancel}
                 navigate={setPage}
-                rules={rules}
+                rules={suggested}
+                optional={totalSize(optional(rules, settings))}
                 onOrbit={junk.orbitRecommended}
                 queued={junk.recommendedQueued}
                 onSwallow={() => setConfirm(true)}
@@ -324,7 +333,11 @@ export default function App() {
               />
             )}
             {/* What the black hole sent to the trash still takes space: emptying it sits right here. */}
-            {page === "overview" && <RecycleBinCard key={epoch} />}
+            {page === "overview" && (
+              <div className="mt-6">
+                <RecycleBinCard key={epoch} />
+              </div>
+            )}
 
             <DiskMap
               active={page === "map"}
@@ -378,11 +391,21 @@ export default function App() {
                   onConfirm={() => setConfirm(true)}
                   onScan={junk.load}
                   loading={junk.loading}
+                  epoch={epoch}
                 />
               )}
 
               {page === "report" && (
-                <ReportPanel report={history[0] ?? null} history={history} totals={totals} navigate={setPage} />
+                <ReportPanel
+                  report={history[0] ?? null}
+                  history={history}
+                  totals={totals}
+                  navigate={setPage}
+                  onScan={() => {
+                    setPage("overview");
+                    void junk.load();
+                  }}
+                />
               )}
 
               {page === "dupes" && (
@@ -459,48 +482,15 @@ export default function App() {
         </Suspense>
       )}
 
-      <div
-        className={`fixed top-20 left-1/2 -translate-x-1/2 z-50 flex w-max max-w-[calc(100vw-2rem)] items-center gap-3 rounded-2xl border border-slate-700/80 bg-slate-900/95 px-5 py-3 text-sm font-medium text-slate-100 shadow-2xl backdrop-blur-xl transition-all duration-300 ${
-          notice ? "translate-y-0 opacity-100" : "pointer-events-none -translate-y-4 opacity-0"
-        }`}
-        role="status"
-      >
-        {notice && (
-          <>
-            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400">
-              <Icon name="check" size={14} />
-            </span>
-            <span>{notice}</span>
-            {noticeAction && (
-              <button
-                type="button"
-                onClick={() => {
-                  setNotice("");
-                  noticeAction.run();
-                }}
-                className="cursor-pointer rounded-lg border border-amber-400/40 px-2.5 py-1 text-xs font-semibold text-amber-200 hover:bg-amber-400/10"
-              >
-                {noticeAction.label}
-              </button>
-            )}
-            <button
-              type="button"
-              aria-label="Dispensar aviso"
-              onClick={() => setNotice("")}
-              className="ml-2 cursor-pointer text-slate-400 hover:text-white"
-            >
-              <Icon name="close" size={15} />
-            </button>
-          </>
-        )}
-      </div>
+      <Toast {...toast} />
 
       {confirm && (
         <ConfirmDialog
           amount={totalSize(picked) + otherSize}
           caches={picked.length}
           marks={{ count: orbitMarks.length + queuedOnly.length, size: otherSize }}
-          trashOnly={queuedOnly.filter((q) => q.route !== "path").length}
+          links={queuedOnly.filter((q) => q.route === "link").length}
+          worktrees={queuedOnly.filter((q) => q.route === "worktree").length}
           onPreview={() => {
             const scanId = junk.scanId.current;
             if (scanId === null) throw new Error("Analise novamente antes de simular.");

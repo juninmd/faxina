@@ -25,6 +25,7 @@ export default function Overview({
   onCancel,
   navigate,
   rules,
+  optional,
   onOrbit,
   queued,
   onSwallow,
@@ -43,7 +44,10 @@ export default function Overview({
   onScan: () => void;
   onCancel: () => void;
   navigate: (page: Page) => void;
+  /** The recommended caches: the rings add up to `reclaimable`. */
   rules: Rule[];
+  /** Bytes that only leave by choice (models, builds): never part of `reclaimable`. */
+  optional: number;
   /** Puts the recommended cache categories in the Órbita. */
   onOrbit: () => void;
   /** The recommended caches are already in the Órbita: the next step is swallowing it. */
@@ -120,8 +124,8 @@ export default function Overview({
               <Icon name="clock" size={18} />
             </span>
             <span>
-              <strong>Sua limpeza de rotina está na hora.</strong> O lembrete que você configurou em Minha rotina pediu
-              uma revisão.
+              <strong>Sua limpeza de rotina está na hora.</strong> O lembrete que você configurou em Ajustes › Rotina
+              pediu uma revisão.
             </span>
           </div>
           <button
@@ -160,14 +164,14 @@ export default function Overview({
               </span>
             </div>
           </div>
-          <ul className="mt-3 grid w-full grid-cols-2 gap-x-4 gap-y-1 text-2xs text-slate-400">
+          <ul className="mt-3 grid w-full gap-y-1 text-2xs text-slate-400">
             {rings.map((r) => (
               <li key={r.label} className="flex min-w-0 items-center gap-1.5">
                 <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: r.color }} />
                 <span className="truncate" title={r.label}>
                   {r.label}
                 </span>
-                <span className="shrink-0">· {r.value}</span>
+                <span className="ml-auto shrink-0 tabular-nums">{r.value}</span>
               </li>
             ))}
           </ul>
@@ -208,7 +212,9 @@ export default function Overview({
                 ? "Olhando cada cantinho…"
                 : scanned
                   ? reclaimable === 0
-                    ? "Tudo em ordem por aqui."
+                    ? optional > 0
+                      ? "O recomendado já está limpo."
+                      : "Tudo em ordem por aqui."
                     : "Tem espaço para respirar."
                   : "Vamos encontrar o que sobra?"}
             </h2>
@@ -217,7 +223,9 @@ export default function Overview({
                 ? "A análise de caches vasculha apenas pastas descartáveis com segurança."
                 : scanned
                   ? reclaimable === 0
-                    ? "Nenhum arquivo desnecessário detectado neste momento."
+                    ? optional > 0
+                      ? `Restam ${gb(optional)} em itens opcionais, como modelos e builds. Eles só saem se você escolher.`
+                      : "Nenhum arquivo desnecessário detectado neste momento."
                     : "Encontramos arquivos temporários e caches. Você revisa tudo antes de limpar."
                   : "Uma análise rápida encontra caches e temporários. Seus arquivos pessoais continuam no lugar."}
             </p>
@@ -265,6 +273,11 @@ export default function Overview({
                   <button type="button" className="btn btn-hot glow-button px-6 py-3.5 text-sm" onClick={onScan}>
                     <Icon name="search" size={16} />
                     <span>Analisar meu computador</span>
+                  </button>
+                )}
+                {scanned && reclaimable === 0 && optional > 0 && (
+                  <button type="button" className="btn px-4 py-3 text-sm" onClick={() => navigate("review")}>
+                    Ver opcionais
                   </button>
                 )}
                 {scanned && (

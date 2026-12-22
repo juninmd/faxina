@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import type { Rule } from "../domain";
+import { type Rule, ruleOwner } from "../domain";
 import { groupRules } from "../lib/grouping";
 import { folderName, type ReviewSort, sortRules } from "../lib/review";
 import Icon from "./Icon";
@@ -125,7 +125,7 @@ export default function Coverage({
               </div>
               <h2 className="mt-3 text-base font-bold text-white">{r.app}</h2>
               <p className="text-xs font-medium text-slate-400">
-                {r.group} · {r.name}
+                {ruleOwner(r) === r.group ? r.group : `${r.group} · ${r.name}`}
               </p>
               <p className="mt-2 text-xs leading-relaxed text-slate-300">{r.consequence}</p>
             </div>

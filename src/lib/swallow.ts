@@ -1,6 +1,6 @@
 import { createReport, type Report, type Rule } from "../domain";
 import type { api, JunkSkip } from "./api";
-import { countOf, formatBytes } from "./format";
+import { countOf, formatBytes, sentText } from "./format";
 import type { Mark } from "./marks";
 import { countFiles, type OrbitItem, type OrbitPlan } from "./orbit";
 import { byOptIn } from "./worktrees";
@@ -55,7 +55,7 @@ export async function runSwallow(input: SwallowInput, remover: Remover): Promise
   for (const q of queued.values()) filesOf.set(q.path, q.files);
   let reason: string | undefined;
   let undoable = false;
-  // Links and worktrees always go to the trash, whatever the dialog says.
+  // Worktrees always go to the trash, whatever the dialog says.
   let alwaysTrashed = 0;
   const gone = new Set<string>();
   const tally = (r: { freed: number; failed: { error: string }[] }, done: string[], trashOnly = false) => {
@@ -82,11 +82,12 @@ export async function runSwallow(input: SwallowInput, remover: Remover): Promise
       undoable = !permanent && r.deleted.length > 0;
     });
   }
-  // Dangling links and worktrees have their own commands and checks; both always use the trash.
+  // Dangling links and worktrees have their own commands and checks. A link is removed directly (its
+  // target is already gone); a worktree always uses the trash.
   if (plan.links.length) {
     await step(async () => {
       const r = await remover.deleteBrokenLinks(plan.links);
-      tally(r, r.deleted, true);
+      tally(r, r.deleted);
     });
   }
   // The level picked in the panel travels with the item: a forced removal is never widened
@@ -118,11 +119,13 @@ export async function runSwallow(input: SwallowInput, remover: Remover): Promise
   const where =
     permanent && alwaysTrashed
       ? `${formatBytes(freed - alwaysTrashed)} excluídos definitivamente e ${formatBytes(alwaysTrashed)} enviados à Lixeira`
-      : `${formatBytes(freed)} ${permanent ? "excluídos definitivamente" : "enviados à Lixeira"}`;
+      : permanent && freed > 0
+        ? `${formatBytes(freed)} excluídos definitivamente`
+        : sentText(freed, removed);
   const notice = failed
     ? `${formatBytes(freed)} processados, ${countOf(failed, "item mantido", "itens mantidos")}${reason ? `: ${reason}` : ""}.`
     : `${where}.`;
-  // Only a permanent removal frees space at once; links and worktrees take the trash either way.
+  // Only a permanent removal frees space at once; worktrees take the trash either way.
   const trashed = permanent ? alwaysTrashed : freed;
   const partialUndo = undoable && (plan.links.length > 0 || plan.worktrees.length > 0 || ids.length > 0);
   return { freed, trashed, undoable, partialUndo, failed, reason, report, notice };

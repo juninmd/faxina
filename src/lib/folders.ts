@@ -1,5 +1,5 @@
 import type { ViewNode } from "./api";
-import { formatAge, formatBytes, formatNumber } from "./format";
+import { countOf, formatAge, formatBytes } from "./format";
 
 export interface FolderInfo {
   whatItIs: string;
@@ -190,7 +190,7 @@ export function assistantPrompt(node: ViewNode, system: string): string {
     `Estou liberando espaço em disco no ${system} e quero entender uma pasta antes de apagar qualquer coisa.`,
     "",
     `Pasta: ${node.path}`,
-    `Tamanho: ${formatBytes(node.size)} em ${formatNumber(node.files)} arquivos`,
+    `Tamanho: ${formatBytes(node.size)} em ${countOf(node.files, "arquivo", "arquivos")}`,
     `Última escrita: ${formatAge(node.modified)}`,
     "",
     entries.length ? "Maiores itens dentro dela:" : "Não há itens grandes dentro dela.",

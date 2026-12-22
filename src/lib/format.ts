@@ -47,6 +47,11 @@ export function countOf(n: number, one: string, many: string): string {
   return `${formatCount(n)} ${n === 1 ? one : many}`;
 }
 
+/** What a removal did, for the notice: empty folders and links weigh nothing, so they are counted instead. */
+export function sentText(freed: number, items: number): string {
+  return freed > 0 ? `${formatBytes(freed)} enviados à Lixeira` : countOf(items, "item removido", "itens removidos");
+}
+
 export function formatAge(epochSecs: number, now = Date.now()): string {
   if (!epochSecs) return "—";
   const secs = Math.max(0, now / 1000 - epochSecs);
