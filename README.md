@@ -272,8 +272,8 @@ $ bun run typecheck
 | `ci.yml` | Conventional commits (só em PR) | Mensagens de commit no padrão Conventional Commits (commitlint, workflow reutilizável de `juninmd/base-actions`) |
 | `ci.yml` | Frontend | Validação de PR pelo workflow reutilizável `reusable-validate.yml` de `juninmd/base-actions` (instalação e checagens do projeto, mais auditoria de dependências) |
 | `ci.yml` | UI smoke (Chromium) | `bun run test:e2e`: Playwright sobe o Vite e percorre escolher, confirmar e excluir (caches, duplicatas, Órbita, repositórios) com o backend simulado por `test/ipc-mock.ts` |
-| `ci.yml` | Rust (Ubuntu, Windows, macOS) | `bun run build`, depois `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` e `cargo test` em cada sistema |
-| `ci.yml` | Dependency audit | Informativo, não bloqueia: `bun audit` e `cargo audit`; achados abertos ficam registrados em [SECURITY.md](SECURITY.md) |
+| `ci.yml` | Rust (Ubuntu e Windows; macOS só ao rodar o CI manualmente) | `bun run build`, depois `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` e `cargo test` em cada sistema. O macOS custa 10x os minutos do Actions, então sai do PR; o empacotamento de release continua cobrindo o macOS |
+| `ci.yml` | Dependency audit | Informativo, não bloqueia, roda no push para `main` e sob demanda (não em PR): `bun audit` e `cargo audit`; achados abertos ficam registrados em [SECURITY.md](SECURITY.md) |
 | `security.yml` | Security Scan | Varredura de segurança (workflow reutilizável de `juninmd/base-actions`) no push para `main` e sob demanda |
 | `sast.yml` | SAST | Varredura SAST (workflow reutilizável de `juninmd/base-actions`) no push para `main` e sob demanda |
 | `comments-scan.yml` | Comments Scan | Varredura de segredos em issues, PRs, comentários e reviews (workflow reutilizável de `juninmd/base-actions`) |
