@@ -2,8 +2,12 @@ name: CI
 
 on:
   pull_request:
+    paths-ignore: ['**.md', 'docs/**', 'LICENSE']
   push:
     branches: [main]
+    paths-ignore: ['**.md', 'docs/**', 'LICENSE']
+  # Manual run: also checks Rust on macOS (10x minutes), which no longer runs on every PR.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -29,6 +33,15 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: ${{ runner.os }}-bun-
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('bun.lock') }}
       - run: bun install --frozen-lockfile
       # The browser matching the locked @playwright/test, plus the system libraries it needs.
       - run: bunx playwright install --with-deps chromium
@@ -37,6 +50,8 @@ jobs:
 
   audit:
     name: Dependency audit (informational)
+    # Informational only, so it runs after merge (push to main) and on demand, not on every PR.
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # Informational on purpose: known advisories are tracked with an owner and a review date in
@@ -57,7 +72,13 @@ jobs:
       # A pinned tool and a separate install step: unpinned `cargo install` runs whatever is newest
       # on crates.io with the job's credentials, and a swallowed install would report "all clear"
       # without auditing anything.
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        id: cargo-audit-cache
+        with:
+          path: ~/.cargo/bin/cargo-audit
+          key: ${{ runner.os }}-cargo-audit-0.22.2
       - name: Install cargo-audit
+        if: steps.cargo-audit-cache.outputs.cache-hit != 'true'
         run: cargo install cargo-audit --version 0.22.2 --locked
       - name: Audit the Rust lockfile
         continue-on-error: true
@@ -69,7 +90,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, windows-latest, macos-latest]
+        # macOS runners cost 10x and were over half of the Actions bill: they run on manual dispatch
+        # (and in release packaging). Windows stays on every PR because most features target it.
+        os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["ubuntu-22.04","windows-latest","macos-latest"]' || '["ubuntu-22.04","windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
