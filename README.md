@@ -254,12 +254,12 @@ Saída real dos gates do frontend:
 
 ```text
 $ bun run test
- 191 pass
+ 236 pass
  0 fail
-Ran 191 tests across 34 files.
+Ran 236 tests across 47 files.
 
 $ bun run lint
-Checked 121 files in 98ms. No fixes applied.
+Checked 165 files in 69ms. No fixes applied.
 
 $ bun run typecheck
 (sem saída: tipos ok)

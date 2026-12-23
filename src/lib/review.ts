@@ -18,11 +18,23 @@ export interface ReviewSection {
   files: number;
 }
 
-const fold = (s: string) =>
-  s
+// `normalize(...).toLocaleLowerCase` plus `localeCompare(..., "pt-BR")` allocate and build a new
+// collator on every comparison; a sort of a few hundred rules calls this thousands of times per
+// keystroke. Fold strings once and reuse one pt-BR collator.
+const folded = new Map<string, string>();
+const collator = new Intl.Collator("pt-BR");
+
+const fold = (s: string) => {
+  const cached = folded.get(s);
+  if (cached !== undefined) return cached;
+  const value = s
     .normalize("NFD")
     .replace(/\p{Diacritic}/gu, "")
     .toLocaleLowerCase("pt-BR");
+  if (folded.size >= 5000) folded.clear();
+  folded.set(s, value);
+  return value;
+};
 
 /** Last segment of the first location: the folder people recognize in the review. */
 export function folderName(rule: Rule): string {
@@ -64,7 +76,7 @@ export function ruleMatches(
   return words.every((word) => haystack.includes(word));
 }
 
-const byText = (a: string, b: string) => fold(a).localeCompare(fold(b), "pt-BR");
+const byText = (a: string, b: string) => collator.compare(fold(a), fold(b));
 
 /** A copy of the rules in the requested order; ties fall back to the display name. */
 export function sortRules(rules: Rule[], sort: ReviewSort): Rule[] {
@@ -76,12 +88,16 @@ export function sortRules(rules: Rule[], sort: ReviewSort): Rule[] {
     case "size-asc":
       sorted.sort((a, b) => a.size - b.size || byText(a.name, b.name));
       break;
-    case "name":
-      sorted.sort((a, b) => byText(a.name, b.name));
-      break;
-    case "folder":
-      sorted.sort((a, b) => byText(folderName(a), folderName(b)) || byText(a.name, b.name));
-      break;
+    case "name": {
+      const keyed = sorted.map((rule) => ({ rule, name: fold(rule.name) }));
+      keyed.sort((a, b) => collator.compare(a.name, b.name));
+      return keyed.map((entry) => entry.rule);
+    }
+    case "folder": {
+      const keyed = sorted.map((rule) => ({ rule, name: fold(rule.name), folder: fold(folderName(rule)) }));
+      keyed.sort((a, b) => collator.compare(a.folder, b.folder) || collator.compare(a.name, b.name));
+      return keyed.map((entry) => entry.rule);
+    }
     default:
       break;
   }
