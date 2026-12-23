@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.42.2](https://github.com/juninmd/faxina/compare/v1.42.1...v1.42.2) (2026-12-23)
+
+### Bug Fixes
+
+* **ui:** keep lazy page renderer at module level ([#212](https://github.com/juninmd/faxina/issues/212)) ([94804fa](https://github.com/juninmd/faxina/commit/94804fa2e1ec6f0e6dab8285f9765241d90ad70e))
+
+### Performance Improvements
+
+* **review:** cache folded text and refresh README gates ([#213](https://github.com/juninmd/faxina/issues/213)) ([b6ba138](https://github.com/juninmd/faxina/commit/b6ba1385c4b775bdaecf69b4303f85937717a53d))
+
 ## [1.42.1](https://github.com/juninmd/faxina/compare/v1.42.0...v1.42.1) (2026-12-22)
 
 ### Bug Fixes
