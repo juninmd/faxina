@@ -13,7 +13,9 @@ export interface ScanTick {
 export function useScan() {
   const [root, setRoot] = useState("");
   const [total, setTotal] = useState(0);
-  const [view, setView] = useState<ViewNode | null>(null);
+  // The view goes with the depth it was read at, so one read before a depth change is known to be old.
+  const [shown, setShown] = useState<{ view: ViewNode; depth: number } | null>(null);
+  const view = shown?.view ?? null;
   const [depth, setDepth] = useState(4);
   const [progress, setProgress] = useState<ScanTick | null>(null);
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
@@ -56,7 +58,7 @@ export function useScan() {
         setElapsed((performance.now() - t0) / 1000);
         setRoot(path);
         setTotal(v.size);
-        setView(v);
+        setShown({ view: v, depth });
         // Independent reads: awaiting them one after the other kept the result screen waiting.
         const [sug, info] = await Promise.all([api.suggestions(), api.diskInfo(path)]);
         if (mine !== latest.current) return;
@@ -82,7 +84,7 @@ export function useScan() {
         if (mine === latest.current) {
           // A folder that opened fine clears the error left by an earlier failed open.
           setError("");
-          setView(v);
+          setShown({ view: v, depth });
         }
       } catch (e) {
         if (mine === latest.current) setError(String(e));
@@ -108,27 +110,29 @@ export function useScan() {
       setError(r.error);
       return;
     }
-    setView(r.data.view);
+    setShown({ view: r.data.view, depth });
     setTotal(r.data.total);
     setSuggestions(r.data.suggestions);
     setDisk(r.data.disk);
   }, [root, view, depth]);
 
-  // A depth change gets its own ticket: it must not drop an in-flight scan, nor be dropped by one.
-  const depthTicket = useRef(0);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: re-layout only when the depth changes
+  // Lays the shown folder out again when it was read at another depth. It takes no ticket, so it never drops a
+  // scan or an open; the cleanup drops this read as soon as another view, or another depth, takes over.
   useEffect(() => {
-    if (!view) return;
-    const ticket = ++depthTicket.current;
-    api.getView(view.path, depth).then(
-      (v) => ticket === depthTicket.current && setView(v),
-      (e) => ticket === depthTicket.current && setError(String(e)),
+    if (!shown || shown.depth === depth) return;
+    let stale = false;
+    api.getView(shown.view.path, depth).then(
+      (v) => stale || setShown({ view: v, depth }),
+      (e) => stale || setError(String(e)),
     );
-  }, [depth]);
+    return () => {
+      stale = true;
+    };
+  }, [shown, depth]);
 
   /** Back to the start screen to pick another disk or folder; the last root stays for Duplicatas. */
   const reset = useCallback(() => {
-    setView(null);
+    setShown(null);
     setError("");
   }, []);
 
