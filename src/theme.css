@@ -165,6 +165,11 @@ main::-webkit-scrollbar-thumb:hover {
   background: var(--color-ink);
   overflow-y: auto;
 }
+/* `view-transition-name` makes the stage a layer of its own, so the z-index above only counts inside it. Lift the
+   whole stage over the header and the Órbita; the black hole and the notices (z-index 50) stay on top. */
+.stage:has(.disk-map-screen.is-expanded) {
+  z-index: 45;
+}
 .disk-map-screen.is-expanded .native-map {
   height: max(600px, calc(100dvh - 260px));
 }
