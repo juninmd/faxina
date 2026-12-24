@@ -2,10 +2,10 @@ name: CI
 
 on:
   pull_request:
-    paths-ignore: ['**.md', 'docs/**', 'LICENSE']
+    paths-ignore: ["**.md", "docs/**", "LICENSE"]
   push:
     branches: [main]
-    paths-ignore: ['**.md', 'docs/**', 'LICENSE']
+    paths-ignore: ["**.md", "docs/**", "LICENSE"]
   # Manual run: also checks Rust on macOS (10x minutes), which no longer runs on every PR.
   workflow_dispatch:
 
