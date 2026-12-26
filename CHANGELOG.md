@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.42.3](https://github.com/juninmd/faxina/compare/v1.42.2...v1.42.3) (2026-12-26)
+
+### Bug Fixes
+
+* **map:** let the expanded map cover the header and the tray ([#225](https://github.com/juninmd/faxina/issues/225)) ([f38a354](https://github.com/juninmd/faxina/commit/f38a3542f61b66a0a5bb7edf85ef9c5916ffb4e7))
+
 ## [1.42.2](https://github.com/juninmd/faxina/compare/v1.42.1...v1.42.2) (2026-12-23)
 
 ### Bug Fixes
