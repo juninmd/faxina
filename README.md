@@ -43,7 +43,7 @@ O disco encheu e você não sabe por quê? O **Faxina** mostra onde o espaço fo
 </table>
 
 <div align="center">
-  <img src="docs/img/overview.webp" alt="Tela Agora: anel com o espaço livre do disco, 22,7 GB para revisar e a Órbita com os caches selecionados" width="100%" />
+  <img src="docs/img/overview.webp" alt="Tela Agora: anel com o espaço livre do disco, 17,2 GB para revisar e a Órbita com os caches selecionados" width="100%" />
   <sub><b>Agora</b>: o resumo do disco, o que dá para liberar e a Órbita à direita, com tudo que está esperando o buraco negro.</sub>
 </div>
 
@@ -77,7 +77,7 @@ O disco encheu e você não sabe por quê? O **Faxina** mostra onde o espaço fo
   </tr>
   <tr>
     <td colspan="2">
-      <img src="docs/img/rings.webp" alt="A mesma pasta em anéis concêntricos com o total de 179 GB no centro" />
+      <img src="docs/img/rings.webp" alt="A mesma pasta em anéis concêntricos com o total de 159 GB no centro" />
       <p align="center"><sub><b>Anéis</b>: a mesma análise em anéis concêntricos. Aperte <code>t</code> para alternar.</sub></p>
     </td>
   </tr>
@@ -114,7 +114,7 @@ O disco encheu e você não sabe por quê? O **Faxina** mostra onde o espaço fo
   <br /><sub>O buraco negro em ação.</sub>
 </div>
 
-<sub>Capturas feitas com dados de demonstração.</sub>
+<sub>Capturas da interface real com um computador inventado. <code>bun run screenshots</code> refaz todas.</sub>
 
 ## ⬇ Instalação
 
@@ -245,6 +245,7 @@ bun run test:e2e         # fluxos de exclusão no Chromium headless, com o IPC d
 cd src-tauri && cargo test && cargo clippy --all-targets -- -D warnings
 
 bun scripts/demo-fixture.ts ./demo   # pasta falsa com caches, builds e duplicatas
+bun run screenshots      # refaz as imagens deste README (docs/img)
 ```
 
 > [!NOTE]
@@ -254,12 +255,12 @@ Saída real dos gates do frontend:
 
 ```text
 $ bun run test
- 236 pass
+ 254 pass
  0 fail
-Ran 236 tests across 47 files.
+Ran 254 tests across 52 files.
 
 $ bun run lint
-Checked 165 files in 69ms. No fixes applied.
+Checked 193 files. No fixes applied.
 
 $ bun run typecheck
 (sem saída: tipos ok)
@@ -308,7 +309,7 @@ PRs têm os commits validados pelo commitlint. Para publicar, o repositório pre
 - Hard links contam uma vez só (no Windows, via FileId do NTFS; em FAT/exFAT não existem). O espaço fica com o primeiro caminho encontrado, então `WinSxS` e `System32` dividem o total de um jeito que pode variar entre análises.
 - Pastas chamadas só `cache`/`tmp`/`temp` só contam como cache dentro de dados de aplicativo (`AppData`, `~/.cache`, `~/Library`…); em `Documentos/Projeto/tmp` elas são tratadas como suas.
 - Arquivos pequenos (< 512 KB) aparecem agrupados e não podem ser marcados individualmente. A lista de **Arquivos grandes** sai da mesma análise e só mostra o que foi rastreado um a um.
-- A limpeza rápida só mexe em pastas do usuário; nada que exija administrador (Windows Update, `C:\Windows\Temp`).
+- Quase toda a limpeza de caches fica nas pastas do usuário. Os itens do sistema, como os downloads do Windows Update, vêm desmarcados e só saem se o Faxina estiver aberto como administrador.
 - Aplicativos abertos bloqueiam a limpeza de seus caches (ex.: navegadores no Windows com arquivos travados); o app avisa qual programa fechar e pula as entradas bloqueadas por segurança.
 - A caça a duplicatas guarda os hashes em `%LOCALAPPDATA%\faxina\dupes-cache.json`; reanalisar a mesma pasta fica bem mais rápido. O hash só é reaproveitado quando tamanho **e** data de modificação não mudam.
 - Efeitos de redução de movimento do sistema operacional (`prefers-reduced-motion`) ativam a versão curta da animação do buraco negro por padrão, com opção de forçar animações sempre ativas no topo do app.

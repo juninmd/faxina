@@ -12,6 +12,11 @@ export interface IpcMockOptions {
   dialog?: "ok" | "cancel";
   /** Paths that `delete_paths` refuses, as a locked file would. */
   failPaths?: string[];
+  /** Home folder and scanned tree to use instead of the small ones below. */
+  home?: string;
+  tree?: ViewNode;
+  /** Fixed answers by command name; they replace the ones below. */
+  answers?: Record<string, unknown>;
 }
 
 export interface IpcCall {
@@ -28,7 +33,7 @@ export interface IpcRecorder {
 export function installIpcMock(options: IpcMockOptions = {}): void {
   const DAY = 86_400;
   const now = 1_765_000_000;
-  const home = "/home/demo";
+  const home = options.home ?? "/home/demo";
   const file = (name: string, path: string, size: number, kind: ViewNode["kind"], reclaimable = false): ViewNode => ({
     name,
     path,
@@ -60,7 +65,7 @@ export function installIpcMock(options: IpcMockOptions = {}): void {
     modified: now,
     children,
   });
-  const tree = dir("demo", home, "other", [
+  const smallTree = dir("demo", home, "other", [
     dir("videos", `${home}/videos`, "media", [file("ferias.mp4", `${home}/videos/ferias.mp4`, 2.1e9, "media")]),
     dir("isos", `${home}/isos`, "archives", [file("linux.iso", `${home}/isos/linux.iso`, 4.7e9, "archives")]),
     dir(
@@ -71,6 +76,7 @@ export function installIpcMock(options: IpcMockOptions = {}): void {
       true,
     ),
   ]);
+  const tree = options.tree ?? smallTree;
   const find = (node: ViewNode, path: string): ViewNode | undefined =>
     node.path === path ? node : node.children.map((c) => find(c, path)).find(Boolean);
 
@@ -266,6 +272,7 @@ export function installIpcMock(options: IpcMockOptions = {}): void {
     convertFileSrc: (path: string) => path,
     invoke: async (cmd: string, args: Args = {}) => {
       recorder.calls.push({ cmd, args });
+      if (options.answers && cmd in options.answers) return options.answers[cmd];
       const handler = handlers[cmd];
       if (!handler) {
         recorder.unmocked.push(cmd);
