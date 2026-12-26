@@ -1,5 +1,11 @@
 # Changelog
 
+# [1.43.0](https://github.com/juninmd/faxina/compare/v1.42.4...v1.43.0) (2026-12-26)
+
+### Features
+
+* **junk:** find the hidden trash of snap apps such as VS Code ([#223](https://github.com/juninmd/faxina/issues/223)) ([a476044](https://github.com/juninmd/faxina/commit/a476044dac88c86ff62bee0ff2d6b46a386f8a8c))
+
 ## [1.42.4](https://github.com/juninmd/faxina/compare/v1.42.3...v1.42.4) (2026-12-26)
 
 ### Bug Fixes
