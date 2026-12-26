@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.42.4](https://github.com/juninmd/faxina/compare/v1.42.3...v1.42.4) (2026-12-26)
+
+### Bug Fixes
+
+* **map:** keep the opened folder when an older depth read answers late ([#224](https://github.com/juninmd/faxina/issues/224)) ([6d3c1d9](https://github.com/juninmd/faxina/commit/6d3c1d931b40ca52cbd5d8e873ab25a2f4946017))
+
 ## [1.42.3](https://github.com/juninmd/faxina/compare/v1.42.2...v1.42.3) (2026-12-26)
 
 ### Bug Fixes
