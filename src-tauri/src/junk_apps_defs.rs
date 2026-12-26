@@ -1,6 +1,8 @@
 //! Chromium/Electron app caches, launchers and messengers. Only cache, GPU, logs and crash folders;
 //! never local storage, IndexedDB or anything that could hold a login.
 
+#[cfg(all(unix, not(target_os = "macos")))]
+use crate::junk_defs::opt_in;
 use crate::junk_defs::{caches, Base, JunkDef};
 #[cfg(windows)]
 use crate::junk_defs::{def, needs_closed, whole, Rule};
@@ -327,5 +329,62 @@ fn platform() -> Vec<JunkDef> {
             Base::Home,
             &[".var/app/*/cache", "snap/*/common/.cache"],
         ),
+        // An app in a snap has its own `$XDG_DATA_HOME`, one per revision, so what it "moves to
+        // the trash" never shows in the system trash and nothing empties it. `current` is a link
+        // to a revision and is not followed, so each file counts once.
+        opt_in(
+            caches(
+                "snap-trash",
+                "Lixeiras escondidas dos Snaps (VS Code e outros)",
+                SISTEMA,
+                Base::Home,
+                &[
+                    "snap/*/*/.local/share/Trash/files",
+                    "snap/*/*/.local/share/Trash/info",
+                    "snap/*/*/.local/share/Trash/expunged",
+                ],
+            ),
+            "Arquivos que você apagou dentro desses apps e que não aparecem na lixeira do sistema. Confira antes se não precisa de nenhum.",
+        ),
     ]
+}
+
+#[cfg(all(test, unix, not(target_os = "macos")))]
+mod tests {
+    use super::*;
+    use crate::junk::expand;
+    use std::fs;
+
+    #[test]
+    fn snap_trash_is_opt_in_and_reads_each_revision_once() {
+        let defs = platform();
+        let def = defs.iter().find(|d| d.id == "snap-trash").unwrap();
+        assert!(
+            def.caution.is_some(),
+            "the user deleted these files, not a program"
+        );
+
+        let home = tempfile::tempdir().unwrap();
+        for rev in ["code/178", "code/179", "codium/12"] {
+            let trash = home
+                .path()
+                .join("snap")
+                .join(rev)
+                .join(".local/share/Trash");
+            fs::create_dir_all(trash.join("files")).unwrap();
+            fs::create_dir_all(trash.join("info")).unwrap();
+        }
+        std::os::unix::fs::symlink("179", home.path().join("snap/code/current")).unwrap();
+
+        let found: Vec<_> = def
+            .rules
+            .iter()
+            .flat_map(|r| expand(home.path(), r.path))
+            .collect();
+        assert_eq!(
+            found.len(),
+            6,
+            "three revisions, `current` not followed: {found:?}"
+        );
+    }
 }
