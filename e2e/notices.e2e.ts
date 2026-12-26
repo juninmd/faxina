@@ -11,6 +11,8 @@ test("a notice leaves the page title readable, and an empty Órbita says why not
 
   await app.getByRole("button", { name: "Tirar tudo da Órbita" }).click();
   await app.getByRole("button", { name: /Comandos/ }).click();
+  // The palette loads on demand: letters typed before its field has the focus are lost.
+  await expect(app.getByRole("textbox", { name: "Buscar comando" })).toBeFocused();
   await app.keyboard.type("Engolir a Órbita");
   await app.keyboard.press("Enter");
   await expect(app.getByText("A Órbita está vazia. Marque algo para engolir antes.")).toBeVisible();
