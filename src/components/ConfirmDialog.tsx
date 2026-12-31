@@ -36,6 +36,7 @@ export default function ConfirmDialog({
   // Tagged with the destination it was simulated for, so a switch (even mid-request) hides it.
   const [preview, setPreview] = useState<{ text: string; ok: boolean; for: string } | null>(null);
   const [previewing, setPreviewing] = useState(false);
+  const simSeq = useRef(0);
 
   const marksLine = () =>
     marks.count
@@ -45,31 +46,37 @@ export default function ConfirmDialog({
       : "";
 
   const simulate = async () => {
+    const seq = ++simSeq.current;
+    const forDest = destination;
     if (!caches) {
-      setPreview({ ok: true, text: `${marksLine()} Nada foi removido.`, for: destination });
+      setPreview({ ok: true, text: `${marksLine()} Nada foi removido.`, for: forDest });
       return;
     }
     setPreviewing(true);
     try {
       const r = await onPreview();
+      if (seq !== simSeq.current) return;
       const notes = [
         r.skipped ? countOf(r.skipped, "recente seria mantido", "recentes seriam mantidos") : "",
         r.failed ? `${countOf(r.failed, "seria recusado", "seriam recusados")}${r.reason ? `: ${r.reason}` : ""}` : "",
       ].filter(Boolean);
       setPreview({
-        for: destination,
+        for: forDest,
         ok: r.failed === 0,
         text: `Caches: liberaria ${formatBytes(r.freed)} em ${countOf(r.removed, "arquivo", "arquivos")}${notes.length ? ` · ${notes.join(" · ")}` : ""}. ${marksLine()} Nada foi removido.`,
       });
     } catch (e) {
-      setPreview({ ok: false, text: String(e), for: destination });
+      if (seq !== simSeq.current) return;
+      setPreview({ ok: false, text: String(e), for: forDest });
     } finally {
-      setPreviewing(false);
+      if (seq === simSeq.current) setPreviewing(false);
     }
   };
 
   // Every switch needs a fresh acknowledgement, so an earlier tick never carries over.
   const choose = (next: Report["destination"]) => {
+    simSeq.current += 1;
+    setPreviewing(false);
     setDestination(next);
     setAcknowledged(false);
   };
@@ -216,7 +223,11 @@ export default function ConfirmDialog({
         </button>
         <button
           type="button"
-          className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 px-6 py-2.5 text-xs font-bold text-slate-950 shadow-lg shadow-amber-500/20 transition-all hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
+          className={`inline-flex cursor-pointer items-center gap-2 rounded-xl bg-gradient-to-r px-6 py-2.5 text-xs font-bold text-slate-950 shadow-lg transition-all hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 ${
+            destination === "permanent"
+              ? "from-rose-500 to-rose-400 shadow-rose-500/20"
+              : "from-amber-500 to-amber-400 shadow-amber-500/20"
+          }`}
           disabled={destination === "permanent" && !acknowledged}
           onClick={() => onConfirm(destination)}
         >

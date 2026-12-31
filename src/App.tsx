@@ -27,7 +27,7 @@ import { countOf, sentText } from "./lib/format";
 import { lazyPage, whenIdle } from "./lib/lazyPage";
 import { getMotionPref, MOTION_LABELS, type MotionPref, setMotionPref } from "./lib/motion";
 import { planOrbit, queuedOutsideMarks } from "./lib/orbit";
-import { PAGE_COMMANDS, spaceOf } from "./lib/spaces";
+import { PAGE_COMMANDS, pageLabel, spaceOf } from "./lib/spaces";
 import { runSwallow } from "./lib/swallow";
 import { undoNotice } from "./lib/undo";
 
@@ -96,6 +96,7 @@ export default function App() {
   useEffect(() => whenIdle(() => LAZY_PAGES.forEach((p) => void p.preload())), []);
   useEffect(() => {
     if (page) main.current?.focus({ preventScroll: true });
+    document.title = page === "overview" ? "Faxina" : `${pageLabel(page)} · Faxina`;
   }, [page]);
 
   // Brings back what the last removal to the trash took; the rescan shows it on the map again.
@@ -276,7 +277,9 @@ export default function App() {
 
         <main id="main" ref={main} tabIndex={-1} className="stage">
           <div
-            className={`mx-auto flex w-full max-w-7xl flex-1 flex-col p-4 sm:p-8 ${page === "map" ? "max-w-none p-0 sm:p-0" : ""}`}
+            className={`mx-auto flex w-full flex-1 flex-col ${
+              page === "map" ? "max-w-none p-0 sm:p-0" : "max-w-7xl p-4 sm:p-8"
+            }`}
           >
             {storageError && (
               <div

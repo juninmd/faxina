@@ -25,12 +25,14 @@ const setup = async (paused = false) => {
 };
 
 describe("Toast", () => {
-  test("a failure never wears the success check, and the next notice starts clean", async () => {
+  test("a failure never wears the success check, uses alert urgency, and the next notice starts clean", async () => {
     const { host, say } = await setup();
     await say("Nada voltou.", null, "error");
     expect(host.querySelector("[data-tone]")?.getAttribute("data-tone")).toBe("error");
+    expect(host.querySelector('[role="alert"]')?.getAttribute("aria-live")).toBe("assertive");
     await say("Pronto.");
     expect(host.querySelector("[data-tone]")?.getAttribute("data-tone")).toBe("ok");
+    expect(host.querySelector('[role="status"]')?.getAttribute("aria-live")).toBe("polite");
   });
 
   test("the time to undo only counts while the notice can be seen", async () => {
