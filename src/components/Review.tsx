@@ -88,15 +88,17 @@ export default function Review({
   const pickedOf = (id: string) => picked.find((p) => p.id === id);
   const detailPicked = pickedOf(detail.id);
   const detailLocked = !!detail.blocked || excluded.includes(detail.id);
-  const detailBadge = detail.blocked
-    ? { label: "Protegido", cls: "border-slate-600/70 bg-slate-800/80 text-slate-300" }
-    : excluded.includes(detail.id)
-      ? { label: "Ignorado", cls: "border-slate-600/70 bg-slate-800/80 text-slate-300" }
-      : detail.busy
-        ? { label: "Em uso", cls: "border-amber-500/40 bg-amber-500/15 text-amber-300" }
-        : detail.caution
-          ? { label: "Opt-in", cls: "border-amber-500/40 bg-amber-500/15 text-amber-300" }
-          : { label: "Seguro", cls: "border-emerald-500/35 bg-emerald-500/10 text-emerald-300" };
+  const riskBadge = (r: Rule, ignored: boolean) =>
+    r.blocked
+      ? { label: "Protegido", cls: "border-slate-600/70 bg-slate-800/80 text-slate-300" }
+      : ignored
+        ? { label: "Ignorado", cls: "border-slate-600/70 bg-slate-800/80 text-slate-300" }
+        : r.busy
+          ? { label: "Em uso", cls: "border-amber-500/40 bg-amber-500/15 text-amber-300" }
+          : r.caution
+            ? { label: "Opt-in", cls: "border-amber-500/40 bg-amber-500/15 text-amber-300" }
+            : { label: "Seguro", cls: "border-emerald-500/35 bg-emerald-500/10 text-emerald-300" };
+  const detailBadge = riskBadge(detail, excluded.includes(detail.id));
   const locations = detail.locations?.length
     ? detail.locations
     : (detail.paths?.length ? detail.paths : [detail.path]).map((path) => ({ path, size: 0, files: 0 }));
@@ -411,9 +413,21 @@ export default function Review({
                                     {r.app.slice(0, 1)}
                                   </span>
                                   <span className="flex min-w-0 flex-1 flex-col">
-                                    <strong className="truncate text-sm font-semibold text-white group-hover:text-amber-300">
-                                      {r.name}
-                                    </strong>
+                                    <span className="flex items-center gap-2">
+                                      <strong className="truncate text-sm font-semibold text-white group-hover:text-amber-300">
+                                        {r.name}
+                                      </strong>
+                                      {(() => {
+                                        const badge = riskBadge(r, ignored);
+                                        return (
+                                          <span
+                                            className={`shrink-0 rounded-full border px-2 py-0.5 text-2xs font-semibold leading-none ${badge.cls}`}
+                                          >
+                                            {badge.label}
+                                          </span>
+                                        );
+                                      })()}
+                                    </span>
                                     <span className="text-xs text-slate-400">
                                       {ruleOwner(r)} · {countOf(partial ? pick.files : r.files, "arquivo", "arquivos")}
                                       {partial && ` · ${pick.locations?.length} de ${r.locations?.length} locais`}

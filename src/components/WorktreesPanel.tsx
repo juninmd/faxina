@@ -213,44 +213,57 @@ export function WorktreesPanel({
         lead="Entram na seleção os que já estão inteiros no remoto. O resto mostra o motivo e pede sua confirmação."
       />
 
-      <div className={TOOLBAR}>
-        <FolderPicker
-          root={root}
-          onPick={(dir) => {
-            setRoot(dir);
-            reset();
-          }}
-          onError={setError}
-        />
+      <div className={`${TOOLBAR} flex-col items-stretch gap-3`}>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <FolderPicker
+            root={root}
+            onPick={(dir) => {
+              setRoot(dir);
+              reset();
+            }}
+            onError={setError}
+          />
 
-        <button type="button" disabled={!root || busy} onClick={search} className={PRIMARY_BUTTON}>
-          {busy ? "Verificando com o git…" : "Procurar repositórios"}
-        </button>
-
-        {!!pickable.length && (
-          <button type="button" onClick={toggleAll} className={SECONDARY_BUTTON}>
-            {picked.size === pickable.length ? "Desmarcar todos" : "Marcar todos os elegíveis"}
+          <button type="button" disabled={!root || busy} onClick={search} className={PRIMARY_BUTTON}>
+            {busy ? "Verificando com o git…" : "Procurar repositórios"}
           </button>
-        )}
 
-        {!!definitive.length && (
-          <label
-            className="flex cursor-pointer items-center gap-2 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3.5 py-2 text-xs font-semibold text-rose-200"
-            title="Casos em que os commits não existem em outro lugar: HEAD destacado e submódulos inicializados."
-          >
-            <input
-              type="checkbox"
-              checked={damage}
-              onChange={toggleDamage}
-              className="h-4 w-4 cursor-pointer rounded border-rose-400 accent-rose-500"
-            />
-            Incluir {formatCount(definitive.length)} com perda definitiva
-          </label>
-        )}
+          {!!pickable.length && (
+            <button type="button" onClick={toggleAll} className={`${SECONDARY_BUTTON} ml-auto`}>
+              {picked.size === pickable.length ? "Desmarcar todos" : "Marcar todos os elegíveis"}
+            </button>
+          )}
+        </div>
 
-        <PickActions count={picked.size} size={chosenSize} onOrbit={onOrbit && toOrbit} onRemove={remove}>
-          Remover {formatCount(picked.size)} ({formatBytes(chosenSize)})
-        </PickActions>
+        {(!!definitive.length || picked.size > 0) && (
+          <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-slate-800/70 pt-3">
+            {definitive.length > 0 ? (
+              <label
+                className="flex cursor-pointer items-center gap-2 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-200"
+                title="Casos em que os commits não existem em outro lugar: HEAD destacado e submódulos inicializados."
+              >
+                <input
+                  type="checkbox"
+                  checked={damage}
+                  onChange={toggleDamage}
+                  className="h-4 w-4 cursor-pointer rounded border-rose-400 accent-rose-500"
+                />
+                Incluir {formatCount(definitive.length)} com perda definitiva
+              </label>
+            ) : (
+              <span className="text-xs text-slate-400">
+                <strong className="font-mono text-amber-300">{formatBytes(chosenSize)}</strong> em{" "}
+                {countOf(picked.size, "item selecionado", "itens selecionados")}
+              </span>
+            )}
+
+            {picked.size > 0 && (
+              <PickActions count={picked.size} size={chosenSize} onOrbit={onOrbit && toOrbit} onRemove={remove}>
+                Remover {formatCount(picked.size)} ({formatBytes(chosenSize)})
+              </PickActions>
+            )}
+          </div>
+        )}
       </div>
 
       <p className="flex items-start gap-2 rounded-xl border border-slate-800/70 bg-slate-950/40 p-3 text-xs leading-relaxed text-slate-400">
@@ -318,9 +331,17 @@ export function WorktreesPanel({
                   className="mt-0.5"
                 />
                 <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-                  <code className="truncate font-mono text-2xs text-slate-300 group-hover:text-white" title={w.path}>
-                    {w.path}
-                  </code>
+                  <span className="flex items-baseline justify-between gap-3">
+                    <code
+                      className="min-w-0 truncate font-mono text-xs text-slate-200 group-hover:text-white"
+                      title={w.path}
+                    >
+                      {w.path}
+                    </code>
+                    <strong className="shrink-0 font-mono text-sm font-bold text-amber-300 tabular-nums">
+                      {formatBytes(w.size)}
+                    </strong>
+                  </span>
                   <span className="flex flex-wrap items-center gap-2 text-2xs text-slate-400">
                     <span className="rounded-full border border-slate-700 px-2 py-0.5 text-2xs font-semibold">
                       {w.kind === "repository" ? "repositório" : "worktree"}
@@ -331,7 +352,6 @@ export function WorktreesPanel({
                       </span>
                     )}
                     {w.head && <span className="font-mono text-slate-400">{w.head}</span>}
-                    <span>{formatBytes(w.size)}</span>
                     <span>{countOf(w.files, "arquivo", "arquivos")}</span>
                     {!!w.ignored && <span>{countOf(w.ignored, "ignorado", "ignorados")}</span>}
                     {!!w.ahead && <span>{formatCount(w.ahead)} fora do remoto</span>}

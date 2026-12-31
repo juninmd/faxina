@@ -102,11 +102,35 @@ export default function ConfirmDialog({
       <h2 id="confirm-title" className="mt-1 text-2xl font-bold tracking-tight text-white">
         Para onde vai o que está na Órbita?
       </h2>
-      <p className="mt-1 mb-5 text-sm text-slate-400">
+      <p className="mt-1 mb-3 text-sm text-slate-400">
         <strong className="font-mono text-slate-200">{gb(amount)}</strong> no total
         {caches > 0 && ` · ${countOf(caches, "categoria de cache", "categorias de cache")}`}
         {marks.count > 0 && ` · ${countOf(marks.count, "item marcado", "itens marcados")}`}.
       </p>
+      {(caches > 0 || marks.count > 0 || links > 0 || worktrees > 0) && (
+        <ul className="m-0 mb-4 flex list-none flex-wrap gap-1.5 p-0" aria-label="Resumo do lote">
+          {caches > 0 && (
+            <li className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-2xs font-semibold text-amber-300">
+              {countOf(caches, "cache", "caches")}
+            </li>
+          )}
+          {marks.count > 0 && (
+            <li className="rounded-full border border-slate-700 bg-slate-800/80 px-2.5 py-0.5 text-2xs font-semibold text-slate-300">
+              {countOf(marks.count, "item marcado", "itens marcados")}
+            </li>
+          )}
+          {worktrees > 0 && (
+            <li className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-2xs font-semibold text-emerald-300">
+              {countOf(worktrees, "worktree (Lixeira)", "worktrees (Lixeira)")}
+            </li>
+          )}
+          {links > 0 && (
+            <li className="rounded-full border border-slate-600 bg-slate-800/70 px-2.5 py-0.5 text-2xs font-semibold text-slate-300">
+              {countOf(links, "link quebrado", "links quebrados")}
+            </li>
+          )}
+        </ul>
+      )}
 
       <fieldset className="flex flex-col gap-3 border-0 p-0 m-0" aria-label="Destino da limpeza">
         <label
