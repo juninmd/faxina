@@ -1,5 +1,11 @@
 # Changelog
 
+# [1.44.0](https://github.com/juninmd/faxina/compare/v1.43.0...v1.44.0) (2026-12-31)
+
+### Features
+
+* **ui:** polish overview, review filters, trend chart and dupes toolbar ([#228](https://github.com/juninmd/faxina/issues/228)) ([0cd342f](https://github.com/juninmd/faxina/commit/0cd342f3278f00e35365bd964ebfe6ad155effa6))
+
 # [1.43.0](https://github.com/juninmd/faxina/compare/v1.42.4...v1.43.0) (2026-12-26)
 
 ### Features
