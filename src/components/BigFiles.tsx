@@ -96,6 +96,7 @@ export function BigFiles({
     () => sortFiles(currentKind ? bySize.filter((f) => f.kind === currentKind) : bySize, sort),
     [bySize, currentKind, sort],
   );
+  const totalBytes = useMemo(() => listed.reduce((sum, f) => sum + f.size, 0), [listed]);
   const rows = listed.slice(0, shown);
   const order = rows.map((f) => f.path);
 
@@ -173,8 +174,7 @@ export function BigFiles({
           </button>
           {!!listed.length && (
             <span className="text-xs text-slate-400 font-medium">
-              {countOf(listed.length, "arquivo", "arquivos")} ·{" "}
-              {formatBytes(listed.reduce((sum, f) => sum + f.size, 0))} no total
+              {countOf(listed.length, "arquivo", "arquivos")} · {formatBytes(totalBytes)} no total
             </span>
           )}
           <RangeHint rows={rows.length} />
@@ -208,7 +208,21 @@ export function BigFiles({
       )}
 
       {!!files?.length && listed.length === 0 && (
-        <p className="text-xs text-slate-400">Nenhum arquivo acima de {formatBytes(minSize)}.</p>
+        <div className="flex flex-wrap items-center gap-3 text-xs text-slate-400">
+          <span>Nenhum arquivo acima de {formatBytes(minSize)}.</span>
+          <button
+            type="button"
+            className={SECONDARY_BUTTON}
+            onClick={() => {
+              setMinSize(MIN_SIZES[0]);
+              setKind(null);
+              setShown(PAGE);
+              setPicked(new Set());
+            }}
+          >
+            Redefinir filtros
+          </button>
+        </div>
       )}
 
       <ul className="flex flex-col gap-2">

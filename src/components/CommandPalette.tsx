@@ -36,12 +36,20 @@ export default function CommandPalette({ commands, onClose }: { commands: Palett
         if (e.target === e.currentTarget) onClose();
       }}
       onKeyDown={(e) => {
+        if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+        if (!list.length) return;
         if (e.key === "ArrowDown") {
           e.preventDefault();
-          setIndex(Math.min(list.length - 1, active + 1));
+          setIndex((active + 1) % list.length);
         } else if (e.key === "ArrowUp") {
           e.preventDefault();
-          setIndex(Math.max(0, active - 1));
+          setIndex((active - 1 + list.length) % list.length);
+        } else if (e.key === "Home") {
+          e.preventDefault();
+          setIndex(0);
+        } else if (e.key === "End") {
+          e.preventDefault();
+          setIndex(list.length - 1);
         } else if (e.key === "Enter") {
           e.preventDefault();
           run(list[active]);
@@ -64,6 +72,19 @@ export default function CommandPalette({ commands, onClose }: { commands: Palett
             aria-activedescendant={list[active] ? `cmd-${list[active].id}` : undefined}
             className="w-full bg-transparent py-4 text-base text-white outline-none placeholder:text-slate-400"
           />
+          {query && (
+            <button
+              type="button"
+              aria-label="Limpar busca"
+              onClick={() => {
+                setQuery("");
+                setIndex(0);
+              }}
+              className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white"
+            >
+              <Icon name="close" size={15} />
+            </button>
+          )}
           <kbd className="kbd">Esc</kbd>
         </div>
         <div id="palette-list" role="listbox" className="max-h-80 overflow-y-auto p-2">

@@ -98,4 +98,23 @@ describe("ConfirmDialog", () => {
     expect(closed()).toBe(2);
     expect(confirmed).toEqual([]);
   });
+
+  test("switching destination cancels an in-flight dry run", async () => {
+    let resolvePreview: ((r: { freed: number; removed: number; skipped: number; failed: number }) => void) | undefined;
+    const { host, radio } = await setup(
+      () =>
+        new Promise((resolve) => {
+          resolvePreview = resolve;
+        }),
+    );
+    await click(button(host, "Simular"));
+    expect(button(host, "Simulando…").disabled).toBe(true);
+
+    await click(radio(/Excluir permanentemente/));
+    expect(button(host, "Simular").disabled).toBe(false);
+
+    resolvePreview?.({ freed: 999, removed: 1, skipped: 0, failed: 0 });
+    await Promise.resolve();
+    expect(host.querySelector('[role="status"]')).toBeNull();
+  });
 });

@@ -15,7 +15,7 @@ import {
   SIZE_STEPS,
   toQuery,
 } from "../lib/search";
-import { PRIMARY_BUTTON, SELECT, TOOLBAR } from "./controls";
+import { PRIMARY_BUTTON, SECONDARY_BUTTON, SELECT, TOOLBAR } from "./controls";
 import EmptyState from "./EmptyState";
 import ErrorAlert from "./ErrorAlert";
 import FileRow from "./FileRow";
@@ -26,6 +26,14 @@ import ShowMore from "./ShowMore";
 import type { Swallow } from "./types";
 
 const PAGE = 100;
+const MB = 1024 * 1024;
+const SEARCH_PRESETS: { label: string; form: SearchForm }[] = [
+  { label: "Mídia ≥ 100 MB", form: { ...EMPTY_FORM, kind: "media", minSize: 100 * MB } },
+  { label: "Compactados ≥ 10 MB", form: { ...EMPTY_FORM, kind: "archives", minSize: 10 * MB } },
+  { label: "Parados há 1+ ano", form: { ...EMPTY_FORM, ageMonths: 12 } },
+  { label: "Logs (*.log)", form: { ...EMPTY_FORM, text: "*.log" } },
+  { label: "Arquivos ≥ 1 GB", form: { ...EMPTY_FORM, minSize: 1024 * MB } },
+];
 
 /**
  * Instant search over the scanned map: name (with `*` and `?`), size, kind and "untouched for N
@@ -47,6 +55,7 @@ export function Search({
 }) {
   const [form, setForm] = useState<SearchForm>(EMPTY_FORM);
   const [hits, setHits] = useState<SearchHit[] | null>(null);
+  const [searching, setSearching] = useState(false);
   const [shown, setShown] = useState(PAGE);
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
@@ -69,10 +78,12 @@ export function Search({
     setNote("");
     if (!root || blank) {
       setHits(null);
+      setSearching(false);
       setError("");
       return;
     }
     let live = true;
+    setSearching(true);
     const t = setTimeout(async () => {
       try {
         const r = await api.searchFiles(query);
@@ -87,6 +98,8 @@ export function Search({
         setHits(null);
         setPicked(new Set());
         setError(String(e));
+      } finally {
+        if (live) setSearching(false);
       }
     }, 150);
     return () => {
@@ -96,8 +109,9 @@ export function Search({
   }, [query, blank, root, setPicked]);
 
   const patch = (p: Partial<SearchForm>) => setForm((f) => ({ ...f, ...p }));
+  const resetForm = () => setForm(EMPTY_FORM);
   const list = hits ?? [];
-  const total = list.reduce((n, h) => n + h.size, 0);
+  const total = useMemo(() => list.reduce((n, h) => n + h.size, 0), [list]);
   const rows = list.slice(0, shown);
   const order = rows.map((h) => h.path);
 
@@ -188,7 +202,12 @@ export function Search({
                 </option>
               ))}
             </select>
-            <label className="flex items-center gap-2 text-xs font-semibold text-slate-300">
+            <label
+              className={`flex items-center gap-2 text-xs font-semibold ${
+                form.ageMonths > 0 ? "text-slate-500" : "text-slate-300"
+              }`}
+              title={form.ageMonths > 0 ? "Filtro por idade aplica-se apenas a arquivos" : undefined}
+            >
               <input
                 type="checkbox"
                 checked={form.includeDirs && form.ageMonths === 0}
@@ -198,18 +217,45 @@ export function Search({
               />
               Incluir pastas
             </label>
+            {!blank && (
+              <button type="button" className={SECONDARY_BUTTON} onClick={resetForm}>
+                Limpar filtros
+              </button>
+            )}
           </div>
 
           {blank && (
+            <div className="flex flex-col gap-3">
+              <p className="text-xs text-slate-400" role="status">
+                Digite um nome, escolha um filtro ou use um atalho para começar.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {SEARCH_PRESETS.map((preset) => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => setForm(preset.form)}
+                    className="cursor-pointer rounded-full border border-slate-700 bg-slate-800/80 px-3 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-amber-400/50 hover:text-white"
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {!blank && searching && !hits && (
             <p className="text-xs text-slate-400" role="status">
-              Digite um nome ou escolha um filtro para começar.
+              Buscando no mapa…
             </p>
           )}
 
           {!blank && hits && (
             <div className={TOOLBAR}>
               <span className="text-xs font-medium text-slate-400" role="status">
-                {countOf(list.length, "resultado", "resultados")} · {formatBytes(total)}
+                {searching
+                  ? "Atualizando…"
+                  : `${countOf(list.length, "resultado", "resultados")} · ${formatBytes(total)}`}
               </span>
               <RangeHint rows={rows.length} />
               <div className="ml-auto flex flex-wrap items-center gap-2">
@@ -237,7 +283,14 @@ export function Search({
           )}
           <ErrorAlert message={error} />
 
-          {!blank && hits?.length === 0 && <p className="text-xs text-slate-400">Nada encontrado com esses filtros.</p>}
+          {!blank && !searching && hits?.length === 0 && (
+            <div className="flex flex-wrap items-center gap-3 text-xs text-slate-400">
+              <span>Nada encontrado com esses filtros.</span>
+              <button type="button" className={SECONDARY_BUTTON} onClick={resetForm}>
+                Limpar filtros
+              </button>
+            </div>
+          )}
 
           <ul className="flex flex-col gap-2">
             {rows.map((h) => (
