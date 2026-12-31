@@ -115,6 +115,10 @@ export default function Orbit({
       <aside ref={tray} aria-label="Órbita" className={`orbit-tray ${open ? "is-open" : ""}`} inert={!docked && !open}>
         <div className="relative h-48 shrink-0 overflow-hidden border-b border-slate-800" data-orbit-target="">
           <HoleCanvas mass={Math.min(1, total / (60 * GB))} pulse={pulse} eating={eating} motion={motion} />
+          <div
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-slate-950/90 via-slate-950/35 to-transparent"
+            aria-hidden="true"
+          />
           <div className="absolute top-3 left-4">
             <h2 className="text-lg font-semibold text-white">Órbita</h2>
             <p className="text-xs text-slate-400">
@@ -130,7 +134,7 @@ export default function Orbit({
           >
             <Icon name="close" size={16} />
           </button>
-          <div className="absolute right-4 bottom-2 font-display text-2xl font-extrabold tracking-tight text-white tabular-nums">
+          <div className="absolute right-4 bottom-2.5 font-display text-2xl font-extrabold tracking-tight text-white tabular-nums drop-shadow">
             <CountUp value={total} format={formatBytes} />
           </div>
         </div>
@@ -192,9 +196,9 @@ export default function Orbit({
         </div>
 
         <div className="grid gap-2 border-t border-slate-800 p-3">
-          <p className="flex items-center gap-2 text-xs text-slate-400">
+          <p className="flex items-center gap-2 text-2xs text-slate-400">
             <Icon name="shield" size={14} />
-            Lixeira por padrão. Você confirma o destino antes.
+            <span>Lixeira por padrão · confirmação antes de limpar.</span>
           </p>
           <div className="grid grid-cols-[auto_1fr] gap-2">
             {/* Not "Esvaziar": the trash card's "Esvaziar" sits on the same screen and deletes for good. */}

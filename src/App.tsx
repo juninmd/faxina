@@ -330,6 +330,8 @@ export default function App() {
                 queued={junk.recommendedQueued}
                 onSwallow={() => setConfirm(true)}
                 root={scan.root}
+                totalFreed={totals.removed}
+                cleanupCount={totals.cleanups}
               />
             )}
             {/* What the black hole sent to the trash still takes space: emptying it sits right here. */}

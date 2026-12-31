@@ -30,6 +30,8 @@ export default function Overview({
   queued,
   onSwallow,
   root,
+  totalFreed = 0,
+  cleanupCount = 0,
 }: {
   disk: DiskInfo | null;
   disks: DiskInfo[];
@@ -56,6 +58,10 @@ export default function Overview({
   onSwallow: () => void;
   /** Last mapped folder; growth is compared against its previous scan. */
   root: string;
+  /** Lifetime bytes removed across recorded cleanups. */
+  totalFreed?: number;
+  /** Number of recorded cleanups. */
+  cleanupCount?: number;
 }) {
   const [grown, setGrown] = useState<FolderGrowth[]>([]);
   useEffect(() => {
@@ -84,6 +90,29 @@ export default function Overview({
   const free = disk?.free ?? 0;
   const used = Math.max(0, total - free);
   const usedPct = Math.round((used / (total || 1)) * 100);
+  const freePct = Math.max(0, 100 - usedPct);
+  const health = !known
+    ? null
+    : freePct < 12
+      ? {
+          label: "Espaço crítico",
+          dot: "bg-rose-400",
+          pill: "border-rose-500/30 bg-rose-500/10 text-rose-300",
+          bar: "from-rose-500 to-amber-400",
+        }
+      : freePct < 25
+        ? {
+            label: "Atenção ao espaço",
+            dot: "bg-amber-400",
+            pill: "border-amber-500/30 bg-amber-500/10 text-amber-300",
+            bar: "from-amber-500 to-amber-300",
+          }
+        : {
+            label: "Disco saudável",
+            dot: "bg-emerald-400",
+            pill: "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
+            bar: "from-emerald-500 to-emerald-300",
+          };
 
   const groups = new Map<string, number>();
   for (const r of rules) if (r.size > 0) groups.set(r.group, (groups.get(r.group) ?? 0) + r.size);
@@ -100,8 +129,36 @@ export default function Overview({
     })),
   ];
 
+  const tools: { page: Page; icon: "grid" | "spark" | "copy" | "git"; title: string; hint: string; meta?: string }[] = [
+    {
+      page: "review",
+      icon: "spark",
+      title: "Caches e apps",
+      hint: "Revisão item a item com motivo claro.",
+      meta: scanned ? `${rules.length} itens` : undefined,
+    },
+    {
+      page: "map",
+      icon: "grid",
+      title: "Mapa do disco",
+      hint: "Treemap e anéis interativos.",
+    },
+    {
+      page: "dupes",
+      icon: "copy",
+      title: "Duplicatas",
+      hint: "Compara pelo conteúdo, mantém 1 cópia.",
+    },
+    {
+      page: "worktrees",
+      icon: "git",
+      title: "Repositórios",
+      hint: "Worktrees antigos com checagem Git.",
+    },
+  ];
+
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5">
       <PageHeading
         title={
           <>
@@ -139,10 +196,10 @@ export default function Overview({
       )}
 
       <section
-        className="grain aurora relative flex flex-col items-center gap-10 overflow-hidden rounded-3xl border border-slate-800/80 bg-gradient-to-br from-slate-900/90 via-panel-deep to-slate-950 p-5 shadow-2xl backdrop-blur-xl sm:p-10 md:flex-row md:items-stretch"
+        className="grain aurora relative flex flex-col items-center gap-8 overflow-hidden rounded-3xl border border-slate-800/80 bg-gradient-to-br from-slate-900/90 via-panel-deep to-slate-950 p-5 shadow-2xl backdrop-blur-xl sm:p-8 md:flex-row md:items-stretch"
         aria-label="Diagnóstico do disco"
       >
-        <div className="flex w-full max-w-72 shrink-0 flex-col items-center justify-center">
+        <div className="flex w-full max-w-68 shrink-0 flex-col items-center justify-center">
           <div className="relative w-full">
             <Planet
               rings={rings}
@@ -153,36 +210,36 @@ export default function Overview({
               }
             />
             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-              <span className="text-xs font-semibold text-slate-400">
+              <span className="text-2xs font-semibold text-slate-400">
                 Disco {disk?.mount ? `· ${disk.mount}` : "local"}
               </span>
-              <span className="mt-1 font-display text-3xl font-extrabold tracking-tight text-white tabular-nums">
+              <span className="mt-0.5 font-display text-3xl font-extrabold tracking-tight text-white tabular-nums drop-shadow">
                 {known ? <CountUp value={free} format={gb} /> : "—"}
               </span>
-              <span className="mt-0.5 text-xs text-slate-400">
+              <span className="mt-0.5 text-2xs text-slate-400">
                 {known ? `livres de ${gb(total)}` : "lendo o disco…"}
               </span>
             </div>
           </div>
-          <ul className="mt-3 grid w-full gap-y-1 text-2xs text-slate-400">
+          <ul className="mt-2 grid w-full gap-y-1 text-2xs text-slate-400">
             {rings.map((r) => (
               <li key={r.label} className="flex min-w-0 items-center gap-1.5">
                 <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: r.color }} />
                 <span className="truncate" title={r.label}>
                   {r.label}
                 </span>
-                <span className="ml-auto shrink-0 tabular-nums">{r.value}</span>
+                <span className="ml-auto shrink-0 font-mono tabular-nums text-slate-300">{r.value}</span>
               </li>
             ))}
           </ul>
           {disk && (
-            <div className="mt-4 flex w-full flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+            <div className="mt-3 flex w-full flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
               {disks.length > 1 ? (
                 <select
                   aria-label="Escolher unidade de disco"
                   value={disk.mount}
                   onChange={(e) => onSelectDisk(e.target.value)}
-                  className="max-w-full rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs text-slate-200 outline-none focus:border-amber-500"
+                  className="max-w-full cursor-pointer rounded-lg border border-slate-700/80 bg-slate-850 px-2.5 py-1.5 text-xs text-slate-200 outline-none transition-colors hover:border-slate-600 focus:border-amber-500"
                 >
                   {disks.map((d) => (
                     <option key={d.mount} value={d.mount}>
@@ -195,7 +252,7 @@ export default function Overview({
               )}
               <button
                 type="button"
-                className="inline-flex cursor-pointer items-center gap-1.5 font-semibold text-amber-400 hover:text-amber-300"
+                className="inline-flex cursor-pointer items-center gap-1.5 font-semibold text-amber-400 transition-colors hover:text-amber-300"
                 onClick={() => onMapDisk(disk.mount)}
               >
                 <Icon name="grid" size={14} />
@@ -207,6 +264,17 @@ export default function Overview({
 
         <div className="flex flex-1 flex-col justify-between">
           <div>
+            {health && (
+              <div className="mb-3 flex flex-wrap items-center gap-2">
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-2xs font-semibold ${health.pill}`}
+                >
+                  <span className={`h-1.5 w-1.5 rounded-full ${health.dot}`} aria-hidden="true" />
+                  {health.label}
+                </span>
+                <span className="text-2xs font-mono text-slate-400 tabular-nums">{freePct}% livre</span>
+              </div>
+            )}
             <h2 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
               {loading
                 ? "Olhando cada cantinho…"
@@ -318,6 +386,93 @@ export default function Overview({
             )}
           </div>
         </div>
+      </section>
+
+      <section aria-label="Resumo rápido" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="flex flex-col justify-between gap-2 rounded-2xl border border-slate-800/80 bg-slate-900/60 p-4 shadow-md backdrop-blur-md">
+          <div className="flex items-center justify-between text-xs text-slate-400">
+            <span className="font-semibold">Uso do disco</span>
+            <span className="font-mono text-2xs tabular-nums text-slate-300">{known ? `${usedPct}%` : "—"}</span>
+          </div>
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+            <div
+              className={`h-full rounded-full bg-gradient-to-r transition-all duration-500 ${health?.bar ?? "from-amber-500 to-amber-300"}`}
+              style={{ width: `${known ? Math.min(100, Math.max(2, usedPct)) : 0}%` }}
+            />
+          </div>
+          <span className="text-2xs text-slate-400 tabular-nums">
+            {known ? `${gb(used)} usados de ${gb(total)}` : "aguardando leitura do disco"}
+          </span>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => navigate("review")}
+          className="group flex cursor-pointer flex-col justify-between gap-1.5 rounded-2xl border border-slate-800/80 bg-slate-900/60 p-4 text-left shadow-md backdrop-blur-md transition-colors hover:border-amber-500/40 hover:bg-slate-850/70"
+        >
+          <div className="flex items-center justify-between text-xs text-slate-400">
+            <span className="font-semibold">Opcionais separados</span>
+            <span className="text-slate-500 transition-transform group-hover:translate-x-0.5 group-hover:text-amber-300">
+              →
+            </span>
+          </div>
+          <span className="font-display text-xl font-bold text-white tabular-nums">{scanned ? gb(optional) : "—"}</span>
+          <span className="text-2xs text-slate-400">
+            {scanned
+              ? optional > 0
+                ? "modelos IA, builds e backups só saem se você escolher"
+                : "nenhum item opcional pendente"
+              : "analise para descobrir"}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => navigate("report")}
+          className="group flex cursor-pointer flex-col justify-between gap-1.5 rounded-2xl border border-slate-800/80 bg-slate-900/60 p-4 text-left shadow-md backdrop-blur-md transition-colors hover:border-emerald-500/40 hover:bg-slate-850/70"
+        >
+          <div className="flex items-center justify-between text-xs text-slate-400">
+            <span className="font-semibold">Total já liberado</span>
+            <span className="text-slate-500 transition-transform group-hover:translate-x-0.5 group-hover:text-emerald-300">
+              →
+            </span>
+          </div>
+          <span className="font-display text-xl font-bold text-emerald-300 tabular-nums">{gb(totalFreed)}</span>
+          <span className="text-2xs text-slate-400">
+            {cleanupCount > 0
+              ? countOf(cleanupCount, "limpeza registrada", "limpezas registradas")
+              : "histórico salvo só neste PC"}
+          </span>
+        </button>
+      </section>
+
+      <section
+        aria-label="Acesso rápido às ferramentas"
+        className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
+      >
+        {tools.map((t) => (
+          <button
+            key={t.page}
+            type="button"
+            onClick={() => navigate(t.page)}
+            className="group flex cursor-pointer flex-col gap-2.5 rounded-2xl border border-slate-800/80 bg-slate-900/50 p-4 text-left transition-all hover:-translate-y-0.5 hover:border-slate-700 hover:bg-slate-850/70"
+          >
+            <div className="flex items-center justify-between">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-700/80 bg-slate-800/90 text-amber-400 transition-colors group-hover:border-amber-500/40 group-hover:text-amber-300">
+                <Icon name={t.icon} size={18} />
+              </span>
+              {t.meta && (
+                <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 font-mono text-2xs font-semibold text-amber-300">
+                  {t.meta}
+                </span>
+              )}
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-white group-hover:text-amber-200">{t.title}</h3>
+              <p className="mt-0.5 text-xs leading-relaxed text-slate-400">{t.hint}</p>
+            </div>
+          </button>
+        ))}
       </section>
     </div>
   );
