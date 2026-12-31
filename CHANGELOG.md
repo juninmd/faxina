@@ -1,5 +1,11 @@
 # Changelog
 
+# [1.45.0](https://github.com/juninmd/faxina/compare/v1.44.0...v1.45.0) (2026-12-31)
+
+### Features
+
+* **ui:** optimize PWA support, fix frontend bugs and polish UX ([#229](https://github.com/juninmd/faxina/issues/229)) ([aa584e1](https://github.com/juninmd/faxina/commit/aa584e1d8f23fdb5b8acf3b15b958639a3e9ab85))
+
 # [1.44.0](https://github.com/juninmd/faxina/compare/v1.43.0...v1.44.0) (2026-12-31)
 
 ### Features
