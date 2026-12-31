@@ -39,6 +39,7 @@ export default function TrendChart({ root }: { root: string }) {
   const x = (i: number) => (i * W) / (trend.points.length - 1);
   const y = (v: number) => H - 12 - ((v - lo) / span) * (H - 24);
   const line = trend.points.map((p, i) => `${x(i)},${y(p.total)}`).join(" ");
+  const area = `M ${x(0)},${H} L ${trend.points.map((p, i) => `${x(i)},${y(p.total)}`).join(" L ")} L ${x(trend.points.length - 1)},${H} Z`;
   const picked = trend.steps[step];
   const steady = new Set(trend.steady);
 
@@ -53,10 +54,57 @@ export default function TrendChart({ root }: { root: string }) {
           {formatBytes(totals[0])} → {formatBytes(totals[totals.length - 1])}
         </span>
       </div>
-      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="h-36 w-full" aria-hidden="true">
-        <rect x={x(step)} y={0} width={x(step + 1) - x(step)} height={H} rx={6} fill="rgb(255 174 74 / 0.12)" />
-        <polyline points={line} fill="none" stroke="#ff8c3a" strokeWidth={2.5} vectorEffect="non-scaling-stroke" />
-      </svg>
+      <div className="flex flex-col gap-1.5">
+        <svg viewBox={`0 0 ${W} ${H}`} className="h-40 w-full overflow-visible" aria-hidden="true">
+          <defs>
+            <linearGradient id="trend-area" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#ffae4a" stopOpacity="0.28" />
+              <stop offset="100%" stopColor="#ffae4a" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          {[0.2, 0.5, 0.8].map((t) => (
+            <line
+              key={t}
+              x1={0}
+              x2={W}
+              y1={H * t}
+              y2={H * t}
+              stroke="rgb(148 163 184 / 0.14)"
+              strokeDasharray="4 6"
+              vectorEffect="non-scaling-stroke"
+            />
+          ))}
+          <rect x={x(step)} y={4} width={x(step + 1) - x(step)} height={H - 4} rx={8} fill="rgb(255 174 74 / 0.08)" />
+          <path d={area} fill="url(#trend-area)" />
+          <polyline
+            points={line}
+            fill="none"
+            stroke="#ffae4a"
+            strokeWidth={2.5}
+            strokeLinejoin="round"
+            strokeLinecap="round"
+            vectorEffect="non-scaling-stroke"
+          />
+          {trend.points.map((p, i) => {
+            const active = i === step || i === step + 1;
+            return (
+              <circle
+                key={p.takenAt}
+                cx={x(i)}
+                cy={y(p.total)}
+                r={active ? 5 : 3.5}
+                fill={active ? "#ffae4a" : "#141522"}
+                stroke="#ffae4a"
+                strokeWidth={2}
+              />
+            );
+          })}
+        </svg>
+        <div className="flex justify-between font-mono text-2xs text-slate-400">
+          <span>{when(trend.points[0].takenAt)}</span>
+          <span>{when(trend.points[trend.points.length - 1].takenAt)}</span>
+        </div>
+      </div>
       <fieldset className="m-0 flex min-w-0 flex-wrap gap-2 border-0 p-0" aria-label="Intervalo entre análises">
         {trend.steps.map((s, i) => (
           <button

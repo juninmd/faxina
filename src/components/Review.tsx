@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { gb, type Rule, ruleOwner, totalSize, withoutSkipped } from "../domain";
+import { useCopy } from "../hooks/useCopy";
 import { countOf } from "../lib/format";
 import { groupRules } from "../lib/grouping";
 import { type ReviewSort, type ReviewStatus, reviewSections } from "../lib/review";
+import FilterChip from "./FilterChip";
 import Icon from "./Icon";
 import PageHeading from "./PageHeading";
 import RecycleBinCard from "./RecycleBinCard";
@@ -52,6 +54,7 @@ export default function Review({
   const [status, setStatus] = useState<ReviewStatus>("all");
   const [sort, setSort] = useState<ReviewSort>("size-desc");
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
+  const { copy, of: copyState } = useCopy();
 
   const displayRules = rules.filter((r) => r.size > 0 || r.blocked);
   const categoryNames = groupRules(displayRules, groups).map(([name]) => name);
@@ -61,6 +64,13 @@ export default function Review({
     .map((r) => withoutSkipped(r, skipped[r.id]))
     .filter((r): r is Rule => r !== null);
   const pickedIds = picked.map((r) => r.id);
+  const statusCounts: Record<ReviewStatus, number> = {
+    all: displayRules.length,
+    selected: pickedIds.length,
+    optin: displayRules.filter((r) => !!r.caution && !r.blocked && !excluded.includes(r.id)).length,
+    busy: displayRules.filter((r) => !!r.busy).length,
+    protected: displayRules.filter((r) => !!r.blocked || excluded.includes(r.id)).length,
+  };
   const sections = reviewSections(
     displayRules,
     groups,
@@ -78,6 +88,15 @@ export default function Review({
   const pickedOf = (id: string) => picked.find((p) => p.id === id);
   const detailPicked = pickedOf(detail.id);
   const detailLocked = !!detail.blocked || excluded.includes(detail.id);
+  const detailBadge = detail.blocked
+    ? { label: "Protegido", cls: "border-slate-600/70 bg-slate-800/80 text-slate-300" }
+    : excluded.includes(detail.id)
+      ? { label: "Ignorado", cls: "border-slate-600/70 bg-slate-800/80 text-slate-300" }
+      : detail.busy
+        ? { label: "Em uso", cls: "border-amber-500/40 bg-amber-500/15 text-amber-300" }
+        : detail.caution
+          ? { label: "Opt-in", cls: "border-amber-500/40 bg-amber-500/15 text-amber-300" }
+          : { label: "Seguro", cls: "border-emerald-500/35 bg-emerald-500/10 text-emerald-300" };
   const locations = detail.locations?.length
     ? detail.locations
     : (detail.paths?.length ? detail.paths : [detail.path]).map((path) => ({ path, size: 0, files: 0 }));
@@ -184,31 +203,31 @@ export default function Review({
                 </span>
               </div>
 
-              <div className="flex flex-col gap-3 rounded-2xl border border-slate-800/70 bg-slate-950/40 p-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="relative flex min-w-48 flex-1 items-center">
-                    <span className="absolute left-3 text-slate-400">
-                      <Icon name="search" size={15} />
-                    </span>
-                    <input
-                      aria-label="Buscar cache por nome, aplicativo, categoria ou pasta"
-                      placeholder="Nome, app ou pasta…"
-                      value={query}
-                      onChange={(e) => setQuery(e.target.value)}
-                      className="w-full rounded-xl border border-slate-700/80 bg-slate-900/80 py-2 pr-9 pl-9 text-xs text-slate-200 outline-none transition-colors focus:border-amber-500"
-                    />
-                    {query && (
-                      <button
-                        type="button"
-                        aria-label="Limpar busca"
-                        onClick={() => setQuery("")}
-                        className="absolute right-2 cursor-pointer rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
-                      >
-                        <Icon name="close" size={13} />
-                      </button>
-                    )}
-                  </div>
+              <div className="flex flex-col gap-2.5 rounded-2xl border border-slate-800/70 bg-slate-950/40 p-3">
+                <div className="relative flex w-full items-center">
+                  <span className="absolute left-3 text-slate-400">
+                    <Icon name="search" size={15} />
+                  </span>
+                  <input
+                    aria-label="Buscar cache por nome, aplicativo, categoria ou pasta"
+                    placeholder="Nome, app ou pasta…"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    className="w-full rounded-xl border border-slate-700/80 bg-slate-900/80 py-2 pr-9 pl-9 text-xs text-slate-200 outline-none transition-colors focus:border-amber-500"
+                  />
+                  {query && (
+                    <button
+                      type="button"
+                      aria-label="Limpar busca"
+                      onClick={() => setQuery("")}
+                      className="absolute right-2 cursor-pointer rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
+                    >
+                      <Icon name="close" size={13} />
+                    </button>
+                  )}
+                </div>
 
+                <div className="flex flex-wrap items-center gap-2">
                   <label className="sr-only" htmlFor="review-group">
                     Filtrar por categoria
                   </label>
@@ -216,7 +235,7 @@ export default function Review({
                     id="review-group"
                     value={activeGroup}
                     onChange={(e) => setGroup(e.target.value)}
-                    className="cursor-pointer rounded-xl border border-slate-700/80 bg-slate-900/80 px-3 py-2 text-xs font-medium text-slate-200 outline-none transition-colors focus:border-amber-500"
+                    className="min-w-0 flex-1 cursor-pointer rounded-xl border border-slate-700/80 bg-slate-900/80 px-2.5 py-2 text-xs font-medium text-slate-200 outline-none transition-colors focus:border-amber-500"
                   >
                     <option value="all">Todas as categorias</option>
                     {categoryNames.map((name) => (
@@ -226,22 +245,6 @@ export default function Review({
                     ))}
                   </select>
 
-                  <label className="sr-only" htmlFor="review-status">
-                    Filtrar por status
-                  </label>
-                  <select
-                    id="review-status"
-                    value={status}
-                    onChange={(e) => setStatus(e.target.value as ReviewStatus)}
-                    className="cursor-pointer rounded-xl border border-slate-700/80 bg-slate-900/80 px-3 py-2 text-xs font-medium text-slate-200 outline-none transition-colors focus:border-amber-500"
-                  >
-                    <option value="all">Todos os itens</option>
-                    <option value="selected">Selecionados</option>
-                    <option value="optin">Opt-in</option>
-                    <option value="busy">Em uso</option>
-                    <option value="protected">Bloqueados ou ignorados</option>
-                  </select>
-
                   <label className="sr-only" htmlFor="review-sort">
                     Ordenar itens
                   </label>
@@ -249,7 +252,7 @@ export default function Review({
                     id="review-sort"
                     value={sort}
                     onChange={(e) => setSort(e.target.value as ReviewSort)}
-                    className="cursor-pointer rounded-xl border border-slate-700/80 bg-slate-900/80 px-3 py-2 text-xs font-medium text-slate-200 outline-none transition-colors focus:border-amber-500"
+                    className="min-w-0 flex-1 cursor-pointer rounded-xl border border-slate-700/80 bg-slate-900/80 px-2.5 py-2 text-xs font-medium text-slate-200 outline-none transition-colors focus:border-amber-500"
                   >
                     <option value="size-desc">Tamanho · maior primeiro</option>
                     <option value="size-asc">Tamanho · menor primeiro</option>
@@ -257,7 +260,43 @@ export default function Review({
                     <option value="folder">Nome da pasta</option>
                     <option value="category">Categoria</option>
                   </select>
+
+                  <label className="sr-only" htmlFor="review-status">
+                    Filtrar por status
+                  </label>
+                  <select
+                    id="review-status"
+                    value={status}
+                    onChange={(e) => setStatus(e.target.value as ReviewStatus)}
+                    className="sr-only"
+                    tabIndex={-1}
+                  >
+                    <option value="all">Todos os itens</option>
+                    <option value="selected">Selecionados</option>
+                    <option value="optin">Opt-in</option>
+                    <option value="busy">Em uso</option>
+                    <option value="protected">Bloqueados ou ignorados</option>
+                  </select>
                 </div>
+
+                <fieldset
+                  className="m-0 flex min-w-0 flex-wrap items-center gap-1.5 border-0 p-0"
+                  aria-label="Filtros rápidos"
+                >
+                  {(
+                    [
+                      ["all", "Todos"],
+                      ["selected", "Selecionados"],
+                      ["optin", "Opt-in"],
+                      ["busy", "Em uso"],
+                      ["protected", "Protegidos"],
+                    ] as [ReviewStatus, string][]
+                  ).map(([value, label]) => (
+                    <FilterChip key={value} pressed={status === value} onClick={() => setStatus(value)}>
+                      {label} <span className="ml-0.5 font-mono opacity-75">{statusCounts[value]}</span>
+                    </FilterChip>
+                  ))}
+                </fieldset>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 text-2xs text-slate-400">
                   <span>
@@ -431,7 +470,12 @@ export default function Review({
             </section>
 
             <aside className="sticky top-20 flex flex-col gap-4 rounded-2xl border border-slate-800/80 bg-slate-900/80 p-6 shadow-xl backdrop-blur-md lg:col-span-5">
-              <span className="text-xs font-semibold text-amber-400">Por dentro do item</span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-amber-400">Por dentro do item</span>
+                <span className={`rounded-full border px-2.5 py-0.5 text-2xs font-semibold ${detailBadge.cls}`}>
+                  {detailBadge.label}
+                </span>
+              </div>
               <div className="flex items-center gap-3">
                 <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-slate-700 bg-slate-800 text-amber-400 shadow-sm">
                   <Icon name={detail.blocked ? "shield" : "box"} size={24} />
@@ -456,13 +500,32 @@ export default function Review({
                   {locations.length > 1 ? "Locais no disco" : "Local no disco"}
                 </h3>
                 {choosable && <p className="mt-0.5 text-xs text-slate-400">Marque só os locais que quer limpar.</p>}
-                <div className="mt-1 flex flex-col gap-1.5">
+                <div className="mt-1.5 flex flex-col gap-1.5">
                   {locations.map((loc) => {
                     const on = !!detailPicked && !skipped[detail.id]?.includes(loc.path);
+                    const copied = copyState(loc.path);
                     const code = (
-                      <code key="path" className="min-w-0 flex-1 font-mono text-xs text-slate-300 break-all select-all">
+                      <code
+                        key="path"
+                        className="min-w-0 flex-1 overflow-x-auto font-mono text-2xs leading-relaxed text-slate-300 select-all"
+                      >
                         {loc.path}
                       </code>
+                    );
+                    const copyBtn = (
+                      <button
+                        key="copy"
+                        type="button"
+                        aria-label={`Copiar caminho ${loc.path}`}
+                        title={copied === "ok" ? "Copiado!" : copied === "error" ? "Falha ao copiar" : "Copiar caminho"}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          void copy(loc.path, loc.path);
+                        }}
+                        className="shrink-0 cursor-pointer rounded-lg p-1 text-slate-400 transition-colors hover:bg-slate-800 hover:text-amber-300"
+                      >
+                        <Icon name={copied === "ok" ? "check" : "copy"} size={14} />
+                      </button>
                     );
                     return choosable ? (
                       <label
@@ -482,6 +545,7 @@ export default function Review({
                         />
                         {code}
                         <span className="shrink-0 font-mono text-2xs font-semibold text-slate-400">{gb(loc.size)}</span>
+                        {copyBtn}
                       </label>
                     ) : (
                       <div
@@ -489,6 +553,7 @@ export default function Review({
                         className="flex items-start gap-2 rounded-xl border border-slate-800 bg-slate-950/70 p-2"
                       >
                         {code}
+                        {copyBtn}
                       </div>
                     );
                   })}
@@ -522,7 +587,7 @@ export default function Review({
             </aside>
           </div>
 
-          <div className="orbit-clear sticky bottom-4 z-20 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-700/80 bg-slate-950/95 p-4 shadow-2xl backdrop-blur-xl">
+          <div className="orbit-clear sticky bottom-4 z-20 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-amber-500/25 bg-slate-950/95 p-4 shadow-2xl backdrop-blur-xl">
             <div className="flex items-center gap-4">
               <span className="font-display text-2xl font-extrabold tabular-nums text-amber-400">
                 {gb(totalSize(picked))}

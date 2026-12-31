@@ -46,24 +46,33 @@ export default function Planet({ rings, label }: { rings: Ring[]; label: string 
       }
       ctx.lineCap = "round";
       rings.forEach((r, i) => {
-        const R = S * (0.37 - i * 0.045);
-        if (R < S * 0.12) return;
-        const width = i === 0 ? S * 0.034 : S * 0.022;
-        const start = -Math.PI / 2 + i * 0.32;
+        const R = S * (0.425 - i * 0.036);
+        if (R < S * 0.215) return;
+        const width = i === 0 ? S * 0.028 : S * 0.018;
+        const start = -Math.PI / 2 + i * 0.34;
         ctx.lineWidth = width;
-        ctx.strokeStyle = "rgba(58,58,86,0.55)";
+        ctx.strokeStyle = "rgba(58,58,86,0.48)";
         ctx.beginPath();
         ctx.arc(c, c, R, 0, Math.PI * 2);
         ctx.stroke();
         const sweep = Math.max(0.02, Math.min(0.985, r.share)) * Math.PI * 2 * e;
         ctx.strokeStyle = r.color;
         ctx.shadowColor = r.color;
-        ctx.shadowBlur = i === 0 ? 18 : 8;
+        ctx.shadowBlur = i === 0 ? 14 : 7;
         ctx.beginPath();
         ctx.arc(c, c, R, start, start + sweep);
         ctx.stroke();
         ctx.shadowBlur = 0;
       });
+      // Soft dark core behind the center readout so numbers stay crisp against the glowing rings.
+      const core = ctx.createRadialGradient(c, c, S * 0.06, c, c, S * 0.21);
+      core.addColorStop(0, "rgba(11,11,19,0.92)");
+      core.addColorStop(0.75, "rgba(11,11,19,0.72)");
+      core.addColorStop(1, "rgba(11,11,19,0)");
+      ctx.fillStyle = core;
+      ctx.beginPath();
+      ctx.arc(c, c, S * 0.21, 0, Math.PI * 2);
+      ctx.fill();
       return animate;
     });
     return loop.stop;

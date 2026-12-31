@@ -221,67 +221,77 @@ export function DupesPanel({
         lead="Comparados pelo conteúdo, não pelo nome. Uma cópia de cada grupo sempre fica."
       />
 
-      <div className={TOOLBAR}>
-        <FolderPicker
-          root={root}
-          onPick={(dir) => {
-            setRoot(dir);
-            resetResults();
-          }}
-          onError={setError}
-        />
+      <div className={`${TOOLBAR} flex-col items-stretch gap-3`}>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <FolderPicker
+            root={root}
+            onPick={(dir) => {
+              setRoot(dir);
+              resetResults();
+            }}
+            onError={setError}
+          />
 
-        <select
-          value={minSize}
-          onChange={(e) => {
-            setMinSize(Number(e.target.value));
-            resetResults();
-          }}
-          className={SELECT}
-          aria-label="Tamanho mínimo"
-        >
-          {MIN_SIZES.map((s) => (
-            <option key={s.value} value={s.value}>
-              {s.label}
-            </option>
-          ))}
-        </select>
+          <select
+            value={minSize}
+            onChange={(e) => {
+              setMinSize(Number(e.target.value));
+              resetResults();
+            }}
+            className={SELECT}
+            aria-label="Tamanho mínimo"
+          >
+            {MIN_SIZES.map((s) => (
+              <option key={s.value} value={s.value}>
+                {s.label}
+              </option>
+            ))}
+          </select>
 
-        <select
-          value={rule}
-          onChange={(e) => {
-            const next = e.target.value as KeeperRule;
-            ruleRef.current = next;
-            setRule(next);
-            if (groups) setPicked(defaultPick(groups, next));
-          }}
-          className={SELECT}
-          aria-label="Qual cópia manter"
-        >
-          {KEEPER_RULES.map((r) => (
-            <option key={r.value} value={r.value}>
-              {r.label}
-            </option>
-          ))}
-        </select>
+          <select
+            value={rule}
+            onChange={(e) => {
+              const next = e.target.value as KeeperRule;
+              ruleRef.current = next;
+              setRule(next);
+              if (groups) setPicked(defaultPick(groups, next));
+            }}
+            className={SELECT}
+            aria-label="Qual cópia manter"
+          >
+            {KEEPER_RULES.map((r) => (
+              <option key={r.value} value={r.value}>
+                {r.label}
+              </option>
+            ))}
+          </select>
 
-        {tick === null ? (
-          <button type="button" disabled={!root} onClick={search} className={PRIMARY_BUTTON}>
-            Procurar
-          </button>
-        ) : (
-          <button type="button" onClick={cancel} className={SECONDARY_BUTTON}>
-            Cancelar (
-            {tick.bytesTotal
-              ? `etapa ${tick.stage}: ${formatBytes(tick.bytes)} de ${formatBytes(tick.bytesTotal)}`
-              : tick.total
-                ? `etapa ${tick.stage}: ${formatCount(tick.done)} de ${formatCount(tick.total)}`
-                : "preparando"}
-            )
-          </button>
+          {tick === null ? (
+            <button type="button" disabled={!root} onClick={search} className={`${PRIMARY_BUTTON} ml-auto`}>
+              Procurar
+            </button>
+          ) : (
+            <button type="button" onClick={cancel} className={`${SECONDARY_BUTTON} ml-auto`}>
+              Cancelar (
+              {tick.bytesTotal
+                ? `etapa ${tick.stage}: ${formatBytes(tick.bytes)} de ${formatBytes(tick.bytesTotal)}`
+                : tick.total
+                  ? `etapa ${tick.stage}: ${formatCount(tick.done)} de ${formatCount(tick.total)}`
+                  : "preparando"}
+              )
+            </button>
+          )}
+        </div>
+
+        {picked.size > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/70 pt-3">
+            <span className="text-xs text-slate-400">
+              <strong className="font-mono text-amber-300">{formatBytes(wasted)}</strong> recuperáveis em{" "}
+              {countOf(picked.size, "cópia selecionada", "cópias selecionadas")}
+            </span>
+            <PickActions count={picked.size} size={wasted} onOrbit={onOrbit && toOrbit} onRemove={remove} />
+          </div>
         )}
-
-        <PickActions count={picked.size} size={wasted} onOrbit={onOrbit && toOrbit} onRemove={remove} />
       </div>
 
       <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-300">
